@@ -1,5 +1,7 @@
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { checkRateLimit, mapStoreError, setSessionCookie } from '@/lib/mvp/api-context';
+import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
 import { sanitizeClientInstanceId } from '@/lib/mvp/device-label';
 import { pairDeviceByCode } from '@/lib/mvp/workspace-store';
 
@@ -29,6 +31,9 @@ export async function POST(req: Request) {
       return mapStoreError(result.reason, { not_found: 'Workspace not found.' });
     }
 
+    const cookieStore = await cookies();
+    const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
+
     const res = NextResponse.json({
       ok: true,
       workspaceId: result.workspace.id,
@@ -39,6 +44,10 @@ export async function POST(req: Request) {
       workspaceId: result.workspace.id,
       deviceId: result.device.id,
     });
+
+    if (auth && (!result.workspace.user_id || auth.userId !== result.workspace.user_id)) {
+      res.cookies.delete(AUTH_COOKIE_NAME);
+    }
 
     return res;
   } catch (err) {
