@@ -2,13 +2,14 @@ import { cookies } from 'next/headers';
 import { after, NextResponse } from 'next/server';
 import { setSessionCookie, withWorkspaceSession } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
-import { detectDeviceNameFromUserAgent } from '@/lib/mvp/device-label';
+import { detectDeviceNameFromUserAgent, sanitizeClientInstanceId } from '@/lib/mvp/device-label';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import {
   deleteWorkspaceAndAccount,
   getOrCreateUserWorkspace,
   getWorkspaceState,
+  resolveOrAttachUserWorkspace,
 } from '@/lib/mvp/workspace-store';
 
 function sanitizeWorkspace(workspace: Awaited<ReturnType<typeof getOrCreateUserWorkspace>>['workspace']) {
@@ -26,6 +27,17 @@ function sanitizeWorkspace(workspace: Awaited<ReturnType<typeof getOrCreateUserW
     hasWrappedKey: Boolean(wrapped_wmk),
     wmkWrapKind: wmk_wrap_kind ?? null,
   };
+}
+
+function sanitizeDevices(devices: Awaited<ReturnType<typeof getOrCreateUserWorkspace>>['devices']) {
+  return devices.map(({ id, workspace_id, label, color_slot, created_at, last_seen_at }) => ({
+    id,
+    workspace_id,
+    label,
+    color_slot: color_slot ?? null,
+    created_at,
+    last_seen_at,
+  }));
 }
 
 export async function GET(req: Request) {
@@ -52,6 +64,7 @@ export async function GET(req: Request) {
         }
         return NextResponse.json({
           ...state,
+          devices: sanitizeDevices(state.devices),
           workspace: sanitizeWorkspace(state.workspace),
           userEmail,
           deviceId: session.deviceId,
@@ -73,10 +86,33 @@ export async function GET(req: Request) {
     }
 
     const deviceLabel = detectDeviceNameFromUserAgent(req.headers.get('user-agent') ?? '');
-    const result = await getOrCreateUserWorkspace(auth.userId, deviceLabel);
+    const url = new URL(req.url);
+    const queryDeviceId = url.searchParams.get('deviceId')?.trim() || undefined;
+    const clientId = sanitizeClientInstanceId(url.searchParams.get('clientId'));
+    const result = await resolveOrAttachUserWorkspace(
+      auth.userId,
+      deviceLabel,
+      queryDeviceId,
+      clientId
+    );
+    if (!result.ok) {
+      return NextResponse.json(
+        {
+          error: 'Free plan is limited to 2 paired devices. Choose a device to replace.',
+          code: 'DEVICE_LIMIT',
+          maxDevices: result.workspace.max_devices,
+          devices: result.devices.map((d) => ({
+            id: d.id,
+            label: d.label,
+            last_seen_at: d.last_seen_at,
+          })),
+        },
+        { status: 403 }
+      );
+    }
     const res = NextResponse.json({
       workspace: sanitizeWorkspace(result.workspace),
-      devices: result.devices,
+      devices: sanitizeDevices(result.devices),
       items: result.items,
       usedBytes: result.usedBytes,
       userEmail: auth.email,

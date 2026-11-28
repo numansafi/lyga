@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { detectDeviceName } from './device-label';
+import { detectDeviceName, getOrCreateBrowserInstanceId } from './device-label';
 import { saveWorkspaceKey } from './key-store';
 import { createEphemeralQrKey, decryptWmkFromQr } from './qr-crypto';
 
@@ -63,13 +63,22 @@ export function useQrLoginSession(opts: {
       inFlight = true;
       try {
         const label = encodeURIComponent(detectDeviceName());
+        let knownDeviceId = '';
+        try {
+          knownDeviceId = window.localStorage.getItem('lyga_last_device_id')?.trim() ?? '';
+        } catch {
+          // ignore storage restriction
+        }
+        const clientId = getOrCreateBrowserInstanceId();
+        const deviceParam = knownDeviceId ? `&deviceId=${encodeURIComponent(knownDeviceId)}` : '';
+        const clientParam = clientId ? `&clientId=${encodeURIComponent(clientId)}` : '';
         const res = await fetch(
-          `/api/mvp/qr-login?id=${encodeURIComponent(qrChallenge.id)}&secret=${encodeURIComponent(qrChallenge.secret)}&label=${label}`,
+          `/api/mvp/qr-login?id=${encodeURIComponent(qrChallenge.id)}&secret=${encodeURIComponent(qrChallenge.secret)}&label=${label}${deviceParam}${clientParam}`,
           { cache: 'no-store' }
         );
         const data = (await res.json().catch(() => null)) as
           | { status: 'pending' | 'expired' }
-          | { status: 'approved'; workspaceId: string; encryptedWmk: string }
+          | { status: 'approved'; workspaceId: string; deviceId?: string; encryptedWmk: string }
           | { status: 'error'; error?: string }
           | null;
 
@@ -87,6 +96,13 @@ export function useQrLoginSession(opts: {
           try {
             const wmk = await decryptWmkFromQr(data.encryptedWmk, qrKeyRef.current);
             await saveWorkspaceKey(data.workspaceId, wmk);
+            if (data.deviceId) {
+              try {
+                window.localStorage.setItem('lyga_last_device_id', data.deviceId);
+              } catch {
+                // ignore storage restriction
+              }
+            }
             onApprovedRef.current();
           } catch {
             if (!active) return;

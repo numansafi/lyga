@@ -47,3 +47,43 @@
   line-height: 1.5;
   color: rgba(204, 251, 241, 0.74);
 }
+
+.replaceBox {
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(94, 234, 212, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.replaceHint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(204, 251, 241, 0.68);
+}
+
+.replaceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(6, 26, 24, 0.7);
+  border: 1px solid rgba(94, 234, 212, 0.2);
+}
+
+.replaceName {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f0fdfa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

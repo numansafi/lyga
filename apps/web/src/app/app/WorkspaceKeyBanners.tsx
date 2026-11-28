@@ -11,6 +11,7 @@ import {
   unwrapWorkspaceKey,
   type WrappedWorkspaceKey,
 } from '@/lib/mvp/crypto';
+import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { getWorkspaceKey, saveWorkspaceKey } from '@/lib/mvp/key-store';
 import styles from './Workspace.module.css';
 
@@ -60,7 +61,7 @@ export function WorkspaceKeyUnlockBanner({
     let active = true;
     const poll = async () => {
       try {
-        const res = await fetch(
+        const res = await workspaceFetch(
           `/api/mvp/device-approve?id=${encodeURIComponent(approvalState.id)}`,
           { cache: 'no-store' }
         );
@@ -104,7 +105,7 @@ export function WorkspaceKeyUnlockBanner({
     setUnlockingSecret(true);
     setErrorMsg(null);
     try {
-      const keyRes = await fetch('/api/mvp/workspace/key', { cache: 'no-store' });
+      const keyRes = await workspaceFetch('/api/mvp/workspace/key', { cache: 'no-store' });
       if (!keyRes.ok) {
         throw new Error('Unable to load wrapped key.');
       }
@@ -131,7 +132,7 @@ export function WorkspaceKeyUnlockBanner({
     try {
       const { publicKeyB64, privateKey } = await generateApprovalKeyPair();
       const verificationCode = await deriveShortVerificationCode(publicKeyB64, workspace.id);
-      const res = await fetch('/api/mvp/device-approve', {
+      const res = await workspaceFetch('/api/mvp/device-approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -168,12 +169,12 @@ export function WorkspaceKeyUnlockBanner({
 
       {workspace.hasWrappedKey ? (
         <form
-          className={styles.recoveryBannerRow}
-          style={{ flexWrap: 'wrap', alignItems: 'center' }}
+          className={`${styles.recoveryBannerRow} ${styles.recoveryBannerRowWrap}`}
           onSubmit={(e) => void handleSecretUnlock(e)}
         >
           <input
             type="password"
+            aria-label="Lyga password"
             className={styles.recoveryInput}
             placeholder="Enter your Lyga password"
             value={secret}
@@ -183,7 +184,6 @@ export function WorkspaceKeyUnlockBanner({
           <button
             type="submit"
             className={styles.recoveryUnlockBtn}
-            style={{ height: 38 }}
             disabled={unlockingSecret || secret.length < 6}
           >
             {unlockingSecret ? 'Unlocking…' : 'Unlock'}
@@ -191,13 +191,13 @@ export function WorkspaceKeyUnlockBanner({
         </form>
       ) : null}
 
-      <div className={styles.recoveryBannerRow} style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className={`${styles.recoveryBannerRow} ${styles.recoveryBannerRowWrap}`}>
         {approvalState ? (
-          <div className={styles.recoveryBannerText} style={{ alignItems: 'center' }}>
+          <div className={`${styles.recoveryBannerText} ${styles.recoveryVerifyRow}`}>
             <Smartphone size={14} aria-hidden="true" />
             <span>
               Waiting for approval on your other device — match code:{' '}
-              <strong style={{ color: '#5eead4', letterSpacing: '0.12em' }}>
+              <strong className={styles.recoveryVerifyCode}>
                 {approvalState.code}
               </strong>
             </span>
@@ -219,18 +219,13 @@ export function WorkspaceKeyUnlockBanner({
             disabled={requestingApproval}
             onClick={() => void handleRequestDeviceApproval()}
           >
-            {requestingApproval ? 'Requesting…' : '1-Tap Approve from Paired Device'}
+            {requestingApproval ? 'Requesting…' : 'Approve from paired device'}
           </button>
         )}
 
         <button
           type="button"
-          className={styles.recoveryUnlockBtn}
-          style={{
-            background: 'transparent',
-            color: '#ccfbf1',
-            border: '1px solid rgba(94, 234, 212, 0.28)',
-          }}
+          className={styles.recoverySecondaryBtn}
           onClick={() => setShowLinkFallback((v) => !v)}
         >
           {showLinkFallback ? 'Hide recovery link' : 'Use backup link'}
@@ -241,6 +236,7 @@ export function WorkspaceKeyUnlockBanner({
         <form className={styles.recoveryBannerRow} onSubmit={(e) => void onUnlockWithLink(e)}>
           <input
             type="password"
+            aria-label="Backup recovery link"
             className={styles.recoveryInput}
             placeholder="Paste backup recovery link (#wmk=...)"
             value={recoveryDraft}
@@ -276,7 +272,7 @@ export function WorkspaceKeySetupAndApproveBanners({
 
   const fetchPendingApprovals = useCallback(async () => {
     try {
-      const res = await fetch('/api/mvp/device-approve', { cache: 'no-store' });
+      const res = await workspaceFetch('/api/mvp/device-approve', { cache: 'no-store' });
       if (!res.ok) return;
       const data = (await res.json()) as { pending?: PendingApprovalItem[] };
       setPendingApprovals(data.pending ?? []);
@@ -300,7 +296,7 @@ export function WorkspaceKeySetupAndApproveBanners({
         throw new Error('This device does not have the workspace key.');
       }
       const encryptedPayload = await encryptWmkForPublicKey(wmk, req.publicKeyB64, req.id);
-      const res = await fetch('/api/mvp/device-approve', {
+      const res = await workspaceFetch('/api/mvp/device-approve', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: req.id, encryptedPayload }),

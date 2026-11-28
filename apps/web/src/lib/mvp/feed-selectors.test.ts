@@ -77,4 +77,21 @@ describe('mvp feed-selectors', () => {
     assert.equal(breakdown.mediaCount, 1);
     assert.equal(getDateGroupLabel(today), 'Today');
   });
+
+  it('keeps distinct device options and color_slot parity when devices share the same OS label', async () => {
+    const { buildDeviceOptions } = await import('./feed-selectors.ts');
+    const { DEVICE_PEER_COLORS } = await import('./constants.ts');
+    const opts = buildDeviceOptions(
+      [
+        { id: 'd1', label: 'Windows PC · Chrome', color_slot: 0 },
+        { id: 'd2', label: 'Windows PC · Chrome', color_slot: 2 },
+      ],
+      [],
+      'd1',
+      'Windows PC · Chrome'
+    );
+    assert.equal(opts.length, 2);
+    assert.equal(opts.find((o) => o.id === 'd1')?.dotColor, '#2dd4bf');
+    assert.equal(opts.find((o) => o.id === 'd2')?.dotColor, DEVICE_PEER_COLORS[2]);
+  });
 });

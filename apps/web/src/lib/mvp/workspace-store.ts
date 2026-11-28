@@ -60,9 +60,21 @@ function isExpired(item: FeedItemRecord, nowMs: number): boolean {
   return Boolean(item.expires_at && new Date(item.expires_at).getTime() <= nowMs);
 }
 
+function pickFreeColorSlot(devices: DeviceRecord[], preferred?: number | null): number {
+  if (typeof preferred === 'number' && Number.isInteger(preferred) && preferred >= 0 && preferred <= 3) {
+    return preferred;
+  }
+  const used = new Set(devices.map((d) => d.color_slot).filter((s): s is number => typeof s === 'number'));
+  for (let slot = 0; slot < 4; slot += 1) {
+    if (!used.has(slot)) return slot;
+  }
+  return devices.length % 4;
+}
+
 export async function createWorkspaceWithDevice(
   deviceLabel = 'Browser',
-  userId?: string
+  userId?: string,
+  clientInstanceId?: string
 ): Promise<{ workspace: WorkspaceRecord; device: DeviceRecord }> {
   const now = new Date().toISOString();
   const workspace: WorkspaceRecord = {
@@ -77,6 +89,8 @@ export async function createWorkspaceWithDevice(
     id: randomUUID(),
     workspace_id: workspace.id,
     label: deviceLabel.slice(0, 40) || 'Browser',
+    ...(clientInstanceId ? { client_instance_id: clientInstanceId } : {}),
+    color_slot: 0,
     created_at: now,
     last_seen_at: now,
   };
@@ -99,18 +113,32 @@ export async function createWorkspaceWithDevice(
   });
 }
 
-export async function getOrCreateUserWorkspace(
+export type ResolveUserWorkspaceResult =
+  | {
+      ok: true;
+      workspace: WorkspaceRecord;
+      devices: DeviceRecord[];
+      items: FeedItemRecord[];
+      usedBytes: number;
+      deviceId: string;
+    }
+  | {
+      ok: false;
+      reason: 'device_limit';
+      workspace: WorkspaceRecord;
+      devices: DeviceRecord[];
+    };
+
+export async function resolveOrAttachUserWorkspace(
   userId: string,
-  deviceLabel = 'Desktop Browser'
-): Promise<{
-  workspace: WorkspaceRecord;
-  devices: DeviceRecord[];
-  items: FeedItemRecord[];
-  usedBytes: number;
-  deviceId: string;
-}> {
+  deviceLabel = 'Desktop Browser',
+  existingDeviceId?: string,
+  clientInstanceId?: string
+): Promise<ResolveUserWorkspaceResult> {
   const supabase = getSupabaseAdmin();
   const label = deviceLabel.slice(0, 40) || 'Desktop Browser';
+  const reuseId = existingDeviceId?.trim();
+  const clientId = clientInstanceId?.trim();
 
   if (supabase) {
     const { data: existingWs, error: existingWsErr } = await supabase
@@ -146,64 +174,317 @@ export async function getOrCreateUserWorkspace(
         throw new Error(`Supabase items query error: ${itemsRes.error.message}`);
       }
       const devList = (devsRes.data ?? []) as DeviceRecord[];
-      let activeDevice = devList[0];
-      if (!activeDevice || devList.length < ws.max_devices) {
+      const matched =
+        (reuseId ? devList.find((d) => d.id === reuseId) : undefined) ??
+        (clientId ? devList.find((d) => d.client_instance_id === clientId) : undefined);
+
+      let activeDevice: DeviceRecord;
+      if (matched) {
+        const now = new Date().toISOString();
+        const updates: Record<string, unknown> = { last_seen_at: now };
+        if (clientId && !matched.client_instance_id) {
+          updates.client_instance_id = clientId;
+        }
+        const { error: updErr } = await supabase
+          .from('workspace_devices')
+          .update(updates)
+          .eq('id', matched.id)
+          .eq('workspace_id', ws.id);
+        if (updErr && updErr.code !== '23505') {
+          throw new Error(`Supabase device update error: ${updErr.message}`);
+        }
+        matched.last_seen_at = now;
+        if (clientId && !matched.client_instance_id && !updErr) {
+          matched.client_instance_id = clientId;
+        }
+        activeDevice = matched;
+      } else if (devList.length < ws.max_devices) {
         const now = new Date().toISOString();
         const created: DeviceRecord = {
           id: randomUUID(),
           workspace_id: ws.id,
           label,
+          ...(clientId ? { client_instance_id: clientId } : {}),
+          color_slot: pickFreeColorSlot(devList),
           created_at: now,
           last_seen_at: now,
         };
         const { error: devInsertErr } = await supabase.from('workspace_devices').insert(created);
         if (devInsertErr) {
-          throw new Error(`Supabase device insert error: ${devInsertErr.message}`);
+          if (devInsertErr.code === '23505' && clientId) {
+            const { data: winner } = await supabase
+              .from('workspace_devices')
+              .select('*')
+              .eq('workspace_id', ws.id)
+              .eq('client_instance_id', clientId)
+              .maybeSingle();
+            if (winner) {
+              activeDevice = winner as DeviceRecord;
+              if (!devList.some((d) => d.id === activeDevice.id)) {
+                devList.push(activeDevice);
+              }
+            } else {
+              throw new Error(`Supabase device insert conflict: ${devInsertErr.message}`);
+            }
+          } else {
+            throw new Error(`Supabase device insert error: ${devInsertErr.message}`);
+          }
+        } else {
+          activeDevice = created;
+          devList.push(created);
         }
-        activeDevice = created;
-        devList.push(created);
+      } else {
+        return { ok: false, reason: 'device_limit', workspace: ws, devices: devList };
       }
+
       const nowMs = Date.now();
       const allItems = (itemsRes.data ?? []) as FeedItemRecord[];
       const items = allItems.filter((it) => !isExpired(it, nowMs));
       const usedBytes = items.reduce((sum, it) => sum + Number(it.size_bytes || 0), 0);
-      return { workspace: ws, devices: devList, items, usedBytes, deviceId: activeDevice.id };
+      return { ok: true, workspace: ws, devices: devList, items, usedBytes, deviceId: activeDevice.id };
     }
 
-    const { workspace, device } = await createWorkspaceWithDevice(label, userId);
-    return { workspace, devices: [device], items: [], usedBytes: 0, deviceId: device.id };
+    const { workspace, device } = await createWorkspaceWithDevice(label, userId, clientId);
+    return { ok: true, workspace, devices: [device], items: [], usedBytes: 0, deviceId: device.id };
   }
 
-  const existingId = await withLocalLock(async () => {
+  const localOutcome = await withLocalLock(async () => {
     const data = await readLocalData();
     const ws = data.workspaces.find((w) => w.user_id === userId);
     if (!ws) return null;
-    let devs = data.devices.filter((d) => d.workspace_id === ws.id);
-    if (devs.length === 0 || devs.length < ws.max_devices) {
+    const devs = data.devices.filter((d) => d.workspace_id === ws.id);
+    const matched =
+      (reuseId ? devs.find((d) => d.id === reuseId) : undefined) ??
+      (clientId ? devs.find((d) => d.client_instance_id === clientId) : undefined);
+    if (matched) {
+      matched.last_seen_at = new Date().toISOString();
+      if (
+        clientId &&
+        !matched.client_instance_id &&
+        !devs.some((d) => d.id !== matched.id && d.client_instance_id === clientId)
+      ) {
+        matched.client_instance_id = clientId;
+      }
+      await writeLocalData(data);
+      return { ok: true as const, workspaceId: ws.id, deviceId: matched.id };
+    }
+    if (devs.length < ws.max_devices) {
       const now = new Date().toISOString();
       const dev: DeviceRecord = {
         id: randomUUID(),
         workspace_id: ws.id,
         label,
+        ...(clientId ? { client_instance_id: clientId } : {}),
+        color_slot: pickFreeColorSlot(devs),
         created_at: now,
         last_seen_at: now,
       };
       data.devices.push(dev);
       await writeLocalData(data);
-      return { workspaceId: ws.id, deviceId: dev.id };
+      return { ok: true as const, workspaceId: ws.id, deviceId: dev.id };
     }
-    return { workspaceId: ws.id, deviceId: devs[0].id };
+    return { ok: false as const, workspace: ws, devices: devs };
   });
 
-  if (existingId) {
-    const state = await getWorkspaceState(existingId.workspaceId, existingId.deviceId);
+  if (localOutcome) {
+    if (!localOutcome.ok) {
+      return {
+        ok: false,
+        reason: 'device_limit',
+        workspace: localOutcome.workspace,
+        devices: localOutcome.devices,
+      };
+    }
+    const state = await getWorkspaceState(localOutcome.workspaceId, localOutcome.deviceId);
     if (state) {
-      return { ...state, deviceId: existingId.deviceId };
+      return { ok: true, ...state, deviceId: localOutcome.deviceId };
     }
   }
 
-  const { workspace, device } = await createWorkspaceWithDevice(label, userId);
-  return { workspace, devices: [device], items: [], usedBytes: 0, deviceId: device.id };
+  const { workspace, device } = await createWorkspaceWithDevice(label, userId, clientId);
+  return { ok: true, workspace, devices: [device], items: [], usedBytes: 0, deviceId: device.id };
+}
+
+export async function getOrCreateUserWorkspace(
+  userId: string,
+  deviceLabel = 'Desktop Browser',
+  existingDeviceId?: string,
+  clientInstanceId?: string
+): Promise<{
+  workspace: WorkspaceRecord;
+  devices: DeviceRecord[];
+  items: FeedItemRecord[];
+  usedBytes: number;
+  deviceId: string;
+}> {
+  const res = await resolveOrAttachUserWorkspace(
+    userId,
+    deviceLabel,
+    existingDeviceId,
+    clientInstanceId
+  );
+  if (res.ok) {
+    return {
+      workspace: res.workspace,
+      devices: res.devices,
+      items: res.items,
+      usedBytes: res.usedBytes,
+      deviceId: res.deviceId,
+    };
+  }
+  if (res.devices.length > 0) {
+    const fallback = await getWorkspaceState(res.workspace.id, res.devices[0].id);
+    if (fallback) {
+      return { ...fallback, deviceId: res.devices[0].id };
+    }
+    return {
+      workspace: res.workspace,
+      devices: res.devices,
+      items: [],
+      usedBytes: 0,
+      deviceId: res.devices[0].id,
+    };
+  }
+  const created = await createWorkspaceWithDevice(deviceLabel, userId, clientInstanceId);
+  return {
+    workspace: created.workspace,
+    devices: [created.device],
+    items: [],
+    usedBytes: 0,
+    deviceId: created.device.id,
+  };
+}
+
+export async function replaceWorkspaceDeviceForUser(
+  userId: string,
+  replaceDeviceId: string,
+  deviceLabel = 'Desktop Browser',
+  clientInstanceId?: string
+): Promise<
+  | { ok: true; workspace: WorkspaceRecord; devices: DeviceRecord[]; deviceId: string }
+  | { ok: false; reason: 'not_found' }
+> {
+  const now = new Date().toISOString();
+  const label = deviceLabel.slice(0, 40) || 'Desktop Browser';
+  const clientId = clientInstanceId?.trim();
+  const supabase = getSupabaseAdmin();
+
+  if (supabase) {
+    const { data: wsData, error: wsErr } = await supabase
+      .from('workspaces')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (wsErr) throw new Error(`Supabase replace workspace lookup error: ${wsErr.message}`);
+    if (!wsData) return { ok: false, reason: 'not_found' };
+    const ws = wsData as WorkspaceRecord;
+
+    const { data: devsData, error: devsErr } = await supabase
+      .from('workspace_devices')
+      .select('*')
+      .eq('workspace_id', ws.id)
+      .order('created_at', { ascending: true });
+    if (devsErr) throw new Error(`Supabase replace devices query error: ${devsErr.message}`);
+    const devs = (devsData ?? []) as DeviceRecord[];
+
+    // If this browser already won a concurrent attach/replace race, reuse it without deleting target.
+    const existingForClient = clientId
+      ? devs.find((d) => d.id !== replaceDeviceId && d.client_instance_id === clientId)
+      : undefined;
+    if (existingForClient) {
+      await supabase
+        .from('workspace_devices')
+        .update({ last_seen_at: now })
+        .eq('id', existingForClient.id)
+        .eq('workspace_id', ws.id);
+      existingForClient.last_seen_at = now;
+      return { ok: true, workspace: ws, devices: devs, deviceId: existingForClient.id };
+    }
+
+    const target = devs.find((d) => d.id === replaceDeviceId);
+    if (!target) return { ok: false, reason: 'not_found' };
+
+    const { error: delErr } = await supabase
+      .from('workspace_devices')
+      .delete()
+      .eq('id', replaceDeviceId)
+      .eq('workspace_id', ws.id);
+    if (delErr) throw new Error(`Supabase replace delete error: ${delErr.message}`);
+
+    const remaining = devs.filter((d) => d.id !== replaceDeviceId);
+    const created: DeviceRecord = {
+      id: randomUUID(),
+      workspace_id: ws.id,
+      label,
+      ...(clientId ? { client_instance_id: clientId } : {}),
+      color_slot: pickFreeColorSlot(remaining, target.color_slot),
+      created_at: now,
+      last_seen_at: now,
+    };
+    const { error: insErr } = await supabase.from('workspace_devices').insert(created);
+    if (insErr) {
+      if (insErr.code === '23505' && clientId) {
+        const { data: winner } = await supabase
+          .from('workspace_devices')
+          .select('*')
+          .eq('workspace_id', ws.id)
+          .eq('client_instance_id', clientId)
+          .maybeSingle();
+        if (winner) {
+          publishWorkspaceEvent(ws.id);
+          return {
+            ok: true,
+            workspace: ws,
+            devices: [...remaining, winner as DeviceRecord],
+            deviceId: (winner as DeviceRecord).id,
+          };
+        }
+      }
+      throw new Error(`Supabase replace insert error: ${insErr.message}`);
+    }
+
+    publishWorkspaceEvent(ws.id);
+    return { ok: true, workspace: ws, devices: [...remaining, created], deviceId: created.id };
+  }
+
+  return withLocalLock(async () => {
+    const data = await readLocalData();
+    const ws = data.workspaces.find((w) => w.user_id === userId);
+    if (!ws) return { ok: false, reason: 'not_found' };
+    const devs = data.devices.filter((d) => d.workspace_id === ws.id);
+
+    const existingForClient = clientId
+      ? devs.find((d) => d.id !== replaceDeviceId && d.client_instance_id === clientId)
+      : undefined;
+    if (existingForClient) {
+      existingForClient.last_seen_at = now;
+      await writeLocalData(data);
+      return { ok: true, workspace: ws, devices: devs, deviceId: existingForClient.id };
+    }
+
+    const target = devs.find((d) => d.id === replaceDeviceId);
+    if (!target) return { ok: false, reason: 'not_found' };
+
+    const remaining = devs.filter((d) => d.id !== replaceDeviceId);
+    data.devices = data.devices.filter(
+      (d) => !(d.id === replaceDeviceId && d.workspace_id === ws.id)
+    );
+    const created: DeviceRecord = {
+      id: randomUUID(),
+      workspace_id: ws.id,
+      label,
+      ...(clientId ? { client_instance_id: clientId } : {}),
+      color_slot: pickFreeColorSlot(remaining, target.color_slot),
+      created_at: now,
+      last_seen_at: now,
+    };
+    data.devices.push(created);
+    await writeLocalData(data);
+    publishWorkspaceEvent(ws.id);
+    return { ok: true, workspace: ws, devices: [...remaining, created], deviceId: created.id };
+  });
 }
 
 export async function getWorkspaceState(
@@ -305,11 +586,15 @@ export async function getWorkspaceState(
 
 export async function pairDeviceByCode(
   pairCode: string,
-  deviceLabel = 'Phone Browser'
+  deviceLabel = 'Phone Browser',
+  existingDeviceId?: string,
+  clientInstanceId?: string
 ): Promise<{ ok: true; workspace: WorkspaceRecord; device: DeviceRecord } | { ok: false; reason: 'not_found' | 'device_limit' }> {
   const code = pairCode.trim().toUpperCase();
   const now = new Date().toISOString();
   const label = deviceLabel.slice(0, 40) || 'Phone Browser';
+  const reuseId = existingDeviceId?.trim();
+  const clientId = clientInstanceId?.trim();
   const supabase = getSupabaseAdmin();
 
   if (supabase) {
@@ -322,13 +607,46 @@ export async function pairDeviceByCode(
     if (!ws) return { ok: false, reason: 'not_found' };
 
     const workspace = ws as WorkspaceRecord;
-    const { count, error: countErr } = await supabase
+    const { data: devsData, error: devsErr } = await supabase
       .from('workspace_devices')
-      .select('id', { count: 'exact', head: true })
-      .eq('workspace_id', workspace.id);
-    if (countErr) throw new Error(`Supabase pair device count error: ${countErr.message}`);
+      .select('*')
+      .eq('workspace_id', workspace.id)
+      .order('created_at', { ascending: true });
+    if (devsErr) throw new Error(`Supabase pair device list error: ${devsErr.message}`);
+    const devList = (devsData ?? []) as DeviceRecord[];
 
-    if ((count ?? 0) >= workspace.max_devices) {
+    const existing =
+      (reuseId ? devList.find((d) => d.id === reuseId) : undefined) ??
+      (clientId ? devList.find((d) => d.client_instance_id === clientId) : undefined);
+
+    if (existing) {
+      const updates: Record<string, unknown> = { last_seen_at: now };
+      if (clientId && !existing.client_instance_id) {
+        updates.client_instance_id = clientId;
+      }
+      const { error: updateErr } = await supabase
+        .from('workspace_devices')
+        .update(updates)
+        .eq('id', existing.id)
+        .eq('workspace_id', workspace.id);
+      if (updateErr && updateErr.code !== '23505') {
+        throw new Error(`Supabase pair existing device update error: ${updateErr.message}`);
+      }
+      publishWorkspaceEvent(workspace.id);
+      return {
+        ok: true,
+        workspace,
+        device: {
+          ...existing,
+          last_seen_at: now,
+          ...(clientId && !existing.client_instance_id && !updateErr
+            ? { client_instance_id: clientId }
+            : {}),
+        },
+      };
+    }
+
+    if (devList.length >= workspace.max_devices) {
       return { ok: false, reason: 'device_limit' };
     }
 
@@ -336,11 +654,27 @@ export async function pairDeviceByCode(
       id: randomUUID(),
       workspace_id: workspace.id,
       label,
+      ...(clientId ? { client_instance_id: clientId } : {}),
+      color_slot: pickFreeColorSlot(devList),
       created_at: now,
       last_seen_at: now,
     };
     const { error } = await supabase.from('workspace_devices').insert(device);
-    if (error) throw new Error(`Supabase pair error: ${error.message}`);
+    if (error) {
+      if (error.code === '23505' && clientId) {
+        const { data: winner } = await supabase
+          .from('workspace_devices')
+          .select('*')
+          .eq('workspace_id', workspace.id)
+          .eq('client_instance_id', clientId)
+          .maybeSingle();
+        if (winner) {
+          publishWorkspaceEvent(workspace.id);
+          return { ok: true, workspace, device: winner as DeviceRecord };
+        }
+      }
+      throw new Error(`Supabase pair error: ${error.message}`);
+    }
     publishWorkspaceEvent(workspace.id);
     return { ok: true, workspace, device };
   }
@@ -351,6 +685,24 @@ export async function pairDeviceByCode(
     if (!workspace) return { ok: false, reason: 'not_found' };
 
     const existingDevices = data.devices.filter((d) => d.workspace_id === workspace.id);
+    const existing =
+      (reuseId ? existingDevices.find((d) => d.id === reuseId) : undefined) ??
+      (clientId ? existingDevices.find((d) => d.client_instance_id === clientId) : undefined);
+
+    if (existing) {
+      existing.last_seen_at = now;
+      if (
+        clientId &&
+        !existing.client_instance_id &&
+        !existingDevices.some((d) => d.id !== existing.id && d.client_instance_id === clientId)
+      ) {
+        existing.client_instance_id = clientId;
+      }
+      await writeLocalData(data);
+      publishWorkspaceEvent(workspace.id);
+      return { ok: true, workspace, device: existing };
+    }
+
     if (existingDevices.length >= workspace.max_devices) {
       return { ok: false, reason: 'device_limit' };
     }
@@ -359,6 +711,8 @@ export async function pairDeviceByCode(
       id: randomUUID(),
       workspace_id: workspace.id,
       label,
+      ...(clientId ? { client_instance_id: clientId } : {}),
+      color_slot: pickFreeColorSlot(existingDevices),
       created_at: now,
       last_seen_at: now,
     };
@@ -988,7 +1342,7 @@ export async function getWorkspaceWrappedKey(
       salt: row.wmk_salt,
       iv: row.wmk_iv,
       iterations: row.wmk_kdf_iterations,
-      kind: 'password',
+      kind: row.wmk_wrap_kind === 'passphrase' ? 'passphrase' : 'password',
       fingerprint: row.wmk_fingerprint ?? '',
     };
   }
@@ -1003,7 +1357,7 @@ export async function getWorkspaceWrappedKey(
     salt: ws.wmk_salt,
     iv: ws.wmk_iv,
     iterations: ws.wmk_kdf_iterations,
-    kind: 'password',
+    kind: ws.wmk_wrap_kind === 'passphrase' ? 'passphrase' : 'password',
     fingerprint: ws.wmk_fingerprint ?? '',
   };
 }

@@ -166,7 +166,7 @@ export function QrUnlockPanel({
 
       <h2 className={styles.qrTitle}>Scan with your phone</h2>
       <p className={styles.qrCopy}>
-        Already signed in on your phone? Open Lyga and scan to unlock this browser.
+        Point your phone&apos;s camera at this code to sign in and unlock this browser.
       </p>
     </aside>
   );

@@ -65,6 +65,16 @@ describe('mvp session & workspace-store', () => {
     const paired3 = await pairDeviceByCode(workspace.pair_code, 'Third Device');
     assert.deepEqual(paired3, { ok: false, reason: 'device_limit' });
 
+    const reused = await pairDeviceByCode(
+      workspace.pair_code,
+      'iPhone Safari',
+      paired2.ok ? paired2.device.id : undefined
+    );
+    assert.equal(reused.ok, true);
+    if (reused.ok && paired2.ok) {
+      assert.equal(reused.device.id, paired2.device.id);
+    }
+
     const tooBig = await addFeedItem({
       workspaceId: workspace.id,
       deviceId: device.id,
@@ -311,5 +321,165 @@ describe('mvp session & workspace-store', () => {
       fingerprint: 'fp-different',
     });
     assert.deepEqual(clobber, { ok: false, reason: 'fingerprint_mismatch' });
+  });
+
+  it('reuses existingDeviceId in getOrCreateUserWorkspace and formats OS + browser labels', async () => {
+    const { getOrCreateUserWorkspace } = await import('./workspace-store.ts');
+    const { detectDeviceNameFromUserAgent } = await import('./device-label.ts');
+
+    assert.equal(
+      detectDeviceNameFromUserAgent(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+      ),
+      'Windows PC · Chrome'
+    );
+    assert.equal(
+      detectDeviceNameFromUserAgent(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0'
+      ),
+      'Windows PC · Edge'
+    );
+    assert.equal(
+      detectDeviceNameFromUserAgent(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+      ),
+      'iPhone · Safari'
+    );
+
+    const first = await getOrCreateUserWorkspace('user-reuse-1', 'Windows PC · Chrome');
+    assert.equal(first.devices.length, 1);
+
+    const second = await getOrCreateUserWorkspace(
+      'user-reuse-1',
+      'Windows PC · Chrome',
+      first.deviceId
+    );
+    assert.equal(second.deviceId, first.deviceId);
+    assert.equal(second.devices.length, 1);
+  });
+
+  it('resolves by clientInstanceId, backfills null client_instance_id, enforces device_limit, and replaces device for user', async () => {
+    const {
+      resolveOrAttachUserWorkspace,
+      pairDeviceByCode,
+      replaceWorkspaceDeviceForUser,
+    } = await import('./workspace-store.ts');
+
+    const browserA = 'browser_instance_aaaaaaaaaaaaaaaa';
+    const browserB = 'browser_instance_bbbbbbbbbbbbbbbb';
+    const browserC = 'browser_instance_cccccccccccccccc';
+
+    // Browser A creates workspace without clientInstanceId first (legacy device)
+    const first = await resolveOrAttachUserWorkspace('user-ident-1', 'Windows PC · Chrome');
+    assert.equal(first.ok, true);
+    if (!first.ok) return;
+    assert.equal(first.devices.length, 1);
+    assert.equal(typeof first.devices[0].color_slot, 'number');
+
+    // Backfill client_instance_id when Browser A returns with existingDeviceId + clientInstanceId
+    const backfilled = await resolveOrAttachUserWorkspace(
+      'user-ident-1',
+      'Windows PC · Chrome',
+      first.deviceId,
+      browserA
+    );
+    assert.equal(backfilled.ok, true);
+    if (!backfilled.ok) return;
+    assert.equal(backfilled.deviceId, first.deviceId);
+    assert.equal(backfilled.devices[0].client_instance_id, browserA);
+
+    // Browser B joins (2 of 2) with clientInstanceId
+    const second = await resolveOrAttachUserWorkspace(
+      'user-ident-1',
+      'iPhone · Safari',
+      undefined,
+      browserB
+    );
+    assert.equal(second.ok, true);
+    if (!second.ok) return;
+    assert.equal(second.devices.length, 2);
+    assert.notEqual(second.devices[0].color_slot, second.devices[1].color_slot);
+
+    // Browser A signs out (no deviceId) and returns with only clientInstanceId -> reuses slot!
+    const aReturned = await resolveOrAttachUserWorkspace(
+      'user-ident-1',
+      'Windows PC · Chrome',
+      undefined,
+      browserA
+    );
+    assert.equal(aReturned.ok, true);
+    if (!aReturned.ok) return;
+    assert.equal(aReturned.deviceId, first.deviceId);
+    assert.equal(aReturned.devices.length, 2);
+
+    // Browser B re-pairs via QR with only clientInstanceId at 2/2 -> reuses slot!
+    const bQrReuse = await pairDeviceByCode(
+      first.workspace.pair_code,
+      'iPhone · Safari',
+      undefined,
+      browserB
+    );
+    assert.equal(bQrReuse.ok, true);
+    if (bQrReuse.ok) {
+      assert.equal(bQrReuse.device.id, second.deviceId);
+    }
+
+    // Browser C (unknown) hits explicit device_limit instead of hijacking devices[0]
+    const blocked = await resolveOrAttachUserWorkspace(
+      'user-ident-1',
+      'Mac · Safari',
+      undefined,
+      browserC
+    );
+    assert.equal(blocked.ok, false);
+    if (!blocked.ok) {
+      assert.equal(blocked.reason, 'device_limit');
+      assert.equal(blocked.devices.length, 2);
+    }
+
+    // Browser C replaces Browser A and inherits Browser A's color_slot
+    const oldSlot = first.devices[0].color_slot;
+    const replaced = await replaceWorkspaceDeviceForUser(
+      'user-ident-1',
+      first.deviceId,
+      'Mac · Safari',
+      browserC
+    );
+    assert.equal(replaced.ok, true);
+    if (replaced.ok) {
+      assert.equal(replaced.devices.length, 2);
+      const newDev = replaced.devices.find((d) => d.id === replaced.deviceId);
+      assert.equal(newDev?.client_instance_id, browserC);
+      assert.equal(newDev?.color_slot, oldSlot);
+    }
+
+    // Cross-user isolation: another user cannot replace user-ident-1's devices
+    const crossUser = await replaceWorkspaceDeviceForUser(
+      'other-user-999',
+      second.deviceId,
+      'Evil Browser',
+      'evil_client_instance_1234'
+    );
+    assert.deepEqual(crossUser, { ok: false, reason: 'not_found' });
+
+    // Replacing with a clientInstanceId already owned by a surviving device reuses it without deleting target
+    const concurrentReuse = await replaceWorkspaceDeviceForUser(
+      'user-ident-1',
+      second.deviceId,
+      'Mac · Safari',
+      browserC
+    );
+    assert.equal(concurrentReuse.ok, true);
+    if (concurrentReuse.ok) {
+      assert.equal(concurrentReuse.deviceId, replaced.ok ? replaced.deviceId : '');
+      assert.equal(concurrentReuse.devices.some((d) => d.id === second.deviceId), true);
+    }
+
+    // sanitizeClientInstanceId boundary validation
+    const { sanitizeClientInstanceId } = await import('./device-label.ts');
+    assert.equal(sanitizeClientInstanceId('too_short'), undefined);
+    assert.equal(sanitizeClientInstanceId('a'.repeat(65)), undefined);
+    assert.equal(sanitizeClientInstanceId('bad/chars?in!id_123456'), undefined);
+    assert.equal(sanitizeClientInstanceId('valid_id-12345678'), 'valid_id-12345678');
   });
 });

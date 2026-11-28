@@ -17,10 +17,22 @@ import {
   importWorkspaceKey,
   type DecryptedItemMeta,
 } from '@/lib/mvp/crypto';
-import { getSavedDeviceName } from '@/lib/mvp/device-label';
+import { detectDeviceName, getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
 import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import { getWorkspaceKey, saveWorkspaceKey } from '@/lib/mvp/key-store';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
+
+export interface WorkspaceDeviceSummary {
+  id: string;
+  label: string;
+  color_slot?: number | null;
+  last_seen_at?: string;
+}
+
+export interface DeviceLimitState {
+  maxDevices: number;
+  devices: WorkspaceDeviceSummary[];
+}
 
 interface UseWorkspaceSyncArgs {
   router: AppRouterInstance;
@@ -28,7 +40,8 @@ interface UseWorkspaceSyncArgs {
   setWorkspace: Dispatch<SetStateAction<WorkspaceRecord | null>>;
   setUserEmail: Dispatch<SetStateAction<string | null>>;
   setDeviceId: Dispatch<SetStateAction<string | null>>;
-  setDevices: Dispatch<SetStateAction<Array<{ id: string; label: string }>>>;
+  setDevices: Dispatch<SetStateAction<WorkspaceDeviceSummary[]>>;
+  setDeviceLimitState: Dispatch<SetStateAction<DeviceLimitState | null>>;
   setMyDeviceName: Dispatch<SetStateAction<string>>;
   setDeviceCount: Dispatch<SetStateAction<number>>;
   setUsedBytes: Dispatch<SetStateAction<number>>;
@@ -48,6 +61,7 @@ export function useWorkspaceSync({
   setUserEmail,
   setDeviceId,
   setDevices,
+  setDeviceLimitState,
   setMyDeviceName,
   setDeviceCount,
   setUsedBytes,
@@ -101,9 +115,35 @@ export function useWorkspaceSync({
     const runSingleLoad = () => {
       const task = (async () => {
         try {
-          const res = await fetch('/api/mvp/workspace', { cache: 'no-store' });
+          let knownDeviceId = '';
+          try {
+            knownDeviceId = window.localStorage.getItem('lyga_last_device_id')?.trim() ?? '';
+          } catch {
+            knownDeviceId = '';
+          }
+          const clientId = getOrCreateBrowserInstanceId();
+          const wsParams = new URLSearchParams();
+          if (knownDeviceId) wsParams.set('deviceId', knownDeviceId);
+          if (clientId) wsParams.set('clientId', clientId);
+          const wsQuery = wsParams.toString();
+          const wsUrl = wsQuery ? `/api/mvp/workspace?${wsQuery}` : '/api/mvp/workspace';
+          const res = await fetch(wsUrl, { cache: 'no-store' });
 
       if (!res.ok) {
+        if (res.status === 403) {
+          const err = (await res.json().catch(() => null)) as {
+            code?: string;
+            maxDevices?: number;
+            devices?: WorkspaceDeviceSummary[];
+          } | null;
+          if (err?.code === 'DEVICE_LIMIT' && Array.isArray(err.devices)) {
+            setDeviceLimitState({
+              maxDevices: err.maxDevices ?? 2,
+              devices: err.devices,
+            });
+            return;
+          }
+        }
         if (res.status === 401) {
           const err = (await res.json().catch(() => null)) as { code?: string } | null;
           if (err?.code === 'AUTH_REQUIRED') {
@@ -119,9 +159,10 @@ export function useWorkspaceSync({
         }
         return;
       }
+      setDeviceLimitState(null);
       const data = (await res.json()) as {
         workspace: WorkspaceRecord;
-        devices: Array<{ id: string; label: string }>;
+        devices: WorkspaceDeviceSummary[];
         items: FeedItemRecord[];
         usedBytes: number;
         userEmail?: string;
@@ -131,8 +172,14 @@ export function useWorkspaceSync({
       setWorkspace(data.workspace);
       setUserEmail(data.userEmail ?? null);
       setDeviceId(data.deviceId);
+      try {
+        window.localStorage.setItem('lyga_last_device_id', data.deviceId);
+      } catch {
+        // ignore storage restriction
+      }
       setDevices(data.devices);
-      setMyDeviceName(getSavedDeviceName(data.deviceId));
+      const serverSelf = data.devices.find((d) => d.id === data.deviceId);
+      setMyDeviceName(serverSelf?.label?.trim() || detectDeviceName());
       setDeviceCount(data.devices.length);
       setUsedBytes(data.usedBytes);
 
@@ -198,6 +245,7 @@ export function useWorkspaceSync({
     setCryptoKey,
     setDeviceCount,
     setDeviceId,
+    setDeviceLimitState,
     setDevices,
     setErrorMsg,
     setHkdfKey,

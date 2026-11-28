@@ -2,18 +2,18 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { setSessionCookie } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
-import { detectDeviceNameFromUserAgent } from '@/lib/mvp/device-label';
+import { detectDeviceNameFromUserAgent, sanitizeClientInstanceId } from '@/lib/mvp/device-label';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import {
-  getOrCreateUserWorkspace,
   getWorkspaceState,
   getWorkspaceWrappedKey,
+  resolveOrAttachUserWorkspace,
   saveWorkspaceWrappedKey,
 } from '@/lib/mvp/workspace-store';
 
 async function resolveWorkspaceContext(req: Request): Promise<
-  | { workspaceId: string; newDeviceId?: string }
-  | null
+  | { ok: true; workspaceId: string; deviceId: string; newDeviceId?: string; hasExistingData: boolean }
+  | { ok: false; reason: 'auth_required' | 'device_limit' }
 > {
   const cookieStore = await cookies();
   const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
@@ -22,30 +22,60 @@ async function resolveWorkspaceContext(req: Request): Promise<
   if (session) {
     const state = await getWorkspaceState(session.workspaceId, session.deviceId);
     if (state && (!auth || !state.workspace.user_id || state.workspace.user_id === auth.userId)) {
-      return { workspaceId: session.workspaceId };
+      return {
+        ok: true,
+        workspaceId: session.workspaceId,
+        deviceId: session.deviceId,
+        hasExistingData: state.items.length > 0 || state.devices.length > 1,
+      };
     }
   }
 
-  if (!auth) return null;
+  if (!auth) return { ok: false, reason: 'auth_required' };
 
   const deviceLabel = detectDeviceNameFromUserAgent(req.headers.get('user-agent') ?? '');
-  const created = await getOrCreateUserWorkspace(auth.userId, deviceLabel);
+  const url = new URL(req.url);
+  const queryDeviceId = url.searchParams.get('deviceId')?.trim() || undefined;
+  const clientId = sanitizeClientInstanceId(url.searchParams.get('clientId'));
+  const created = await resolveOrAttachUserWorkspace(
+    auth.userId,
+    deviceLabel,
+    queryDeviceId,
+    clientId
+  );
+  if (!created.ok) {
+    return { ok: false, reason: 'device_limit' };
+  }
   return {
+    ok: true,
     workspaceId: created.workspace.id,
+    deviceId: created.deviceId,
     newDeviceId: created.deviceId,
+    hasExistingData: created.items.length > 0 || created.devices.length > 1,
   };
 }
 
 export async function GET(req: Request) {
   try {
     const ctx = await resolveWorkspaceContext(req);
-    if (!ctx) {
-      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    if (!ctx.ok) {
+      return NextResponse.json(
+        {
+          error:
+            ctx.reason === 'device_limit'
+              ? 'Free plan is limited to 2 paired devices.'
+              : 'Authentication required.',
+          code: ctx.reason === 'device_limit' ? 'DEVICE_LIMIT' : 'AUTH_REQUIRED',
+        },
+        { status: ctx.reason === 'device_limit' ? 403 : 401 }
+      );
     }
     const wrappedKey = await getWorkspaceWrappedKey(ctx.workspaceId);
     const res = NextResponse.json({
       workspaceId: ctx.workspaceId,
+      deviceId: ctx.deviceId,
       hasWrappedKey: Boolean(wrappedKey),
+      hasExistingData: ctx.hasExistingData,
       wrappedKey,
     });
     if (ctx.newDeviceId) {
@@ -61,8 +91,17 @@ export async function GET(req: Request) {
 export async function PUT(req: Request) {
   try {
     const ctx = await resolveWorkspaceContext(req);
-    if (!ctx) {
-      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    if (!ctx.ok) {
+      return NextResponse.json(
+        {
+          error:
+            ctx.reason === 'device_limit'
+              ? 'Free plan is limited to 2 paired devices.'
+              : 'Authentication required.',
+          code: ctx.reason === 'device_limit' ? 'DEVICE_LIMIT' : 'AUTH_REQUIRED',
+        },
+        { status: ctx.reason === 'device_limit' ? 403 : 401 }
+      );
     }
 
     const body = (await req.json().catch(() => null)) as {

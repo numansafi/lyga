@@ -77,6 +77,31 @@ export async function createQrLoginChallenge(now = Date.now()): Promise<{
   return { id, secret, expiresAt };
 }
 
+export async function isQrLoginChallengePending(
+  id: string,
+  now = Date.now()
+): Promise<boolean> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('qr_login_challenges')
+      .select('id')
+      .eq('id', id)
+      .eq('status', 'pending')
+      .gt('expires_at', new Date(now).toISOString())
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Failed to check QR challenge: ${error.message}`);
+    }
+    return Boolean(data);
+  }
+
+  pruneExpired(now);
+  const entry = getStore().get(id);
+  return Boolean(entry && entry.status === 'pending' && entry.expiresAt > now);
+}
+
 export async function approveQrLoginChallenge(
   id: string,
   pairCode: string,
@@ -93,6 +118,7 @@ export async function approveQrLoginChallenge(
         encrypted_wmk: encryptedWmk,
       })
       .eq('id', id)
+      .eq('status', 'pending')
       .gt('expires_at', new Date(now).toISOString())
       .select('id')
       .maybeSingle();
@@ -105,7 +131,7 @@ export async function approveQrLoginChallenge(
 
   pruneExpired(now);
   const entry = getStore().get(id);
-  if (!entry || entry.expiresAt <= now) return false;
+  if (!entry || entry.status !== 'pending' || entry.expiresAt <= now) return false;
 
   entry.status = 'approved';
   entry.pairCode = pairCode;
@@ -152,6 +178,7 @@ export async function pollQrLoginChallenge(
       .eq('id', id)
       .eq('secret', secret)
       .eq('status', 'approved')
+      .gt('expires_at', new Date(now).toISOString())
       .select('pair_code, encrypted_wmk')
       .maybeSingle();
 

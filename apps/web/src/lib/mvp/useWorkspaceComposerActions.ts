@@ -14,6 +14,7 @@ import {
   type DecryptedItemMeta,
 } from '@/lib/mvp/crypto';
 import { uploadFileMultipart } from '@/lib/mvp/multipart-client';
+import { workspaceFetch } from '@/lib/mvp/client-auth';
 import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 
 export interface UploadStatusState {
@@ -134,7 +135,7 @@ export function useWorkspaceComposerActions({
         }
 
         const [prepRes, encryptedMeta] = await Promise.all([
-          fetch('/api/mvp/upload-url', {
+          workspaceFetch('/api/mvp/upload-url', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ sizeBytes: file.size }),
@@ -143,6 +144,7 @@ export function useWorkspaceComposerActions({
         ]);
 
         if (!prepRes.ok) {
+          if (prepRes.status === 401) break;
           const err = (await prepRes.json().catch(() => null)) as {
             error?: string;
             code?: string;
@@ -218,7 +220,7 @@ export function useWorkspaceComposerActions({
           pct: 92,
         });
 
-        const saveRes = await fetch('/api/mvp/items', {
+        const saveRes = await workspaceFetch('/api/mvp/items', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -232,6 +234,7 @@ export function useWorkspaceComposerActions({
         });
 
         if (!saveRes.ok) {
+          if (saveRes.status === 401) break;
           const err = (await saveRes.json().catch(() => null)) as { error?: string } | null;
           setErrorMsg(err?.error ?? 'Unable to save file.');
           break;
@@ -314,7 +317,7 @@ export function useWorkspaceComposerActions({
         encryptString(cryptoKey, text),
       ]);
 
-      const res = await fetch('/api/mvp/items', {
+      const res = await workspaceFetch('/api/mvp/items', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -327,6 +330,7 @@ export function useWorkspaceComposerActions({
       });
 
       if (!res.ok) {
+        if (res.status === 401) return;
         const err = (await res.json().catch(() => null)) as { error?: string } | null;
         setDraft(text);
         setErrorMsg(err?.error ?? 'Unable to send message.');

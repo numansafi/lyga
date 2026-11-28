@@ -1,0 +1,179 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
+  test('replaces a device at 2-device limit via /qr-approve and redirects disconnected browser on 401', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const email = `e2e-qr-replace-${Date.now()}@lyga.app`;
+
+    // Context 1: Phone (primary device)
+    const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const phonePage = await phoneCtx.newPage();
+    await phonePage.goto('/login');
+    const auth1 = await phonePage.request.post('/api/auth/session', { data: { devEmail: email } });
+    expect(auth1.status()).toBe(200);
+    await phonePage.goto('/app');
+    await expect(phonePage.getByLabel('Send a note, link, or file')).toBeVisible();
+
+    // Context 2: Desktop (2nd device, hits 2/2 limit)
+    const desktopCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const desktopPage = await desktopCtx.newPage();
+    await desktopPage.goto('/login');
+    const auth2 = await desktopPage.request.post('/api/auth/session', { data: { devEmail: email } });
+    expect(auth2.status()).toBe(200);
+    await desktopPage.goto('/app');
+    await expect(desktopPage.getByText('2 of 2 devices')).toBeVisible();
+
+    // Same-browser QR re-login at 2/2: Desktop clears cookies (keeps lyga_browser_id), scans QR,
+    // and Phone taps "Already paired this browser? Unlock without replacing"
+    await desktopPage.request.delete('/api/auth/session');
+    const desktopQrStart = await desktopPage.request.post('/api/mvp/qr-login');
+    expect(desktopQrStart.status()).toBe(200);
+    const desktopChallenge = (await desktopQrStart.json()) as { id: string; secret: string };
+    const desktopQrKey = await desktopPage.evaluate(() => {
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      return btoa(String.fromCharCode(...bytes))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    });
+    const desktopClientId = await desktopPage.evaluate(
+      () => window.localStorage.getItem('lyga_browser_id') ?? ''
+    );
+    await phonePage.goto(
+      `/qr-approve?id=${encodeURIComponent(desktopChallenge.id)}#k=${encodeURIComponent(desktopQrKey)}`
+    );
+    await phonePage
+      .getByRole('button', { name: /Already paired\? Unlock/i })
+      .click();
+    await expect(phonePage.getByText('Browser unlocked')).toBeVisible();
+    const sameBrowserPoll = await desktopPage.request.get(
+      `/api/mvp/qr-login?id=${encodeURIComponent(desktopChallenge.id)}&secret=${encodeURIComponent(desktopChallenge.secret)}&label=Desktop&clientId=${encodeURIComponent(desktopClientId)}`
+    );
+    expect(sameBrowserPoll.status()).toBe(200);
+    expect(((await sameBrowserPoll.json()) as { status: string }).status).toBe('approved');
+    await desktopPage.goto('/app');
+    await expect(desktopPage.getByText('2 of 2 devices')).toBeVisible();
+
+    // Context 3: Incognito / 3rd browser starts a QR login challenge with a 32-byte AES-GCM key
+    const incognitoCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const incognitoPage = await incognitoCtx.newPage();
+    await incognitoPage.goto('/login');
+    const qrKeyB64Url = await incognitoPage.evaluate(() => {
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      return btoa(String.fromCharCode(...bytes))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    });
+    const qrStart = await incognitoPage.request.post('/api/mvp/qr-login');
+    expect(qrStart.status()).toBe(200);
+    const { id: challengeId, secret } = (await qrStart.json()) as { id: string; secret: string };
+
+    // Attempting to replace with an expired/nonexistent challenge returns 410 and keeps all 2 devices
+    const expiredApprove = await phonePage.request.post('/api/mvp/qr-login/approve', {
+      data: {
+        id: 'expired-challenge-id',
+        encryptedWmk: 'dummy',
+        replaceDeviceId: 'nonexistent',
+      },
+    });
+    expect(expiredApprove.status()).toBe(410);
+
+    // Phone opens /qr-approve UI and sees 2/2 device replacement options with zero horizontal overflow
+    await phonePage.goto(
+      `/qr-approve?id=${encodeURIComponent(challengeId)}#k=${encodeURIComponent(qrKeyB64Url)}`
+    );
+    await expect(phonePage.getByText(/2 of 2 devices are already paired/i)).toBeVisible();
+    const mobileOverflow = await phonePage.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(mobileOverflow).toBe(false);
+    await phonePage.setViewportSize({ width: 768, height: 1024 });
+    const tabletOverflow = await phonePage.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(tabletOverflow).toBe(false);
+    await phonePage.setViewportSize({ width: 390, height: 844 });
+    const replaceBtn = phonePage.getByRole('button', { name: 'Replace & Unlock' }).first();
+    await expect(replaceBtn).toBeVisible();
+    await replaceBtn.click();
+    await expect(phonePage.getByText('Browser unlocked')).toBeVisible();
+
+    // Incognito polls /api/mvp/qr-login and succeeds into the freed slot
+    const pollRes = await incognitoPage.request.get(
+      `/api/mvp/qr-login?id=${encodeURIComponent(challengeId)}&secret=${encodeURIComponent(secret)}&label=Incognito`
+    );
+    expect(pollRes.status()).toBe(200);
+    const pollData = (await pollRes.json()) as { status: string };
+    expect(pollData.status).toBe('approved');
+
+    // Replaced Desktop browser redirects to /login?disconnected=1 (via SSE refresh or on its next /api/mvp/* action)
+    const approveBtn = desktopPage.getByRole('button', {
+      name: 'Approve from paired device',
+    });
+    if (await approveBtn.isVisible().catch(() => false)) {
+      await approveBtn.click();
+    }
+    await expect(desktopPage).toHaveURL(/\/login\?disconnected=1/, { timeout: 10_000 });
+
+    await incognitoCtx.close();
+    await desktopCtx.close();
+    await phoneCtx.close();
+  });
+
+  test('reuses device slot on email re-login via lyga_browser_id and shows Replace & Continue at 2-device limit for 3rd browser', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const email = `e2e-email-limit-${Date.now()}@lyga.app`;
+
+    // Browser 1 signs in
+    const ctx1 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page1 = await ctx1.newPage();
+    await page1.goto('/login');
+    expect((await page1.request.post('/api/auth/session', { data: { devEmail: email } })).status()).toBe(200);
+    await page1.goto('/app');
+    await expect(page1.getByLabel('Send a note, link, or file')).toBeVisible();
+
+    // Browser 2 signs in (reaches 2 of 2 devices)
+    const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page2 = await ctx2.newPage();
+    await page2.goto('/login');
+    expect((await page2.request.post('/api/auth/session', { data: { devEmail: email } })).status()).toBe(200);
+    await page2.goto('/app');
+    await expect(page2.getByText('2 of 2 devices')).toBeVisible();
+
+    // Browser 1 signs out (clears cookies, keeps lyga_browser_id in localStorage) and signs back in
+    await page1.request.delete('/api/auth/session');
+    expect((await page1.request.post('/api/auth/session', { data: { devEmail: email } })).status()).toBe(200);
+    await page1.goto('/app');
+    await expect(page1.getByText('2 of 2 devices')).toBeVisible();
+
+    // Browser 3 (fresh Incognito) signs in via email at 2/2 -> sees Replace & Continue prompt
+    const ctx3 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page3 = await ctx3.newPage();
+    await page3.goto('/login');
+    expect((await page3.request.post('/api/auth/session', { data: { devEmail: email } })).status()).toBe(200);
+    await page3.goto('/app');
+    await expect(page3.getByText(/2 of 2 devices paired/i)).toBeVisible();
+
+    const replaceBtn = page3.getByRole('button', { name: 'Replace & Continue' }).first();
+    await replaceBtn.click();
+    await expect(page3.getByText(/2 of 2 devices paired/i)).toBeHidden({ timeout: 10_000 });
+    await expect(page3.getByText('2 of 2 devices', { exact: true })).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // Replaced Browser 1's SSE stream now returns 401
+    const sseRes = await page1.request.get('/api/mvp/events');
+    expect(sseRes.status()).toBe(401);
+
+    await ctx3.close();
+    await ctx2.close();
+    await ctx1.close();
+  });
+});

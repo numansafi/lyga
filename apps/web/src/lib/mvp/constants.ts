@@ -49,10 +49,28 @@ export function getWorkspaceLimits(
   };
 }
 
+export const DEVICE_PEER_COLORS = ['#7dd3fc', '#6ee7b7', '#93c5fd', '#5eead4'] as const;
+
+export function resolveDeviceColorSlot(
+  colorSlot: number | null | undefined,
+  fallbackKey: string
+): 0 | 1 | 2 | 3 {
+  if (typeof colorSlot === 'number' && Number.isInteger(colorSlot) && colorSlot >= 0 && colorSlot <= 3) {
+    return colorSlot as 0 | 1 | 2 | 3;
+  }
+  let hash = 0;
+  for (let i = 0; i < fallbackKey.length; i += 1) {
+    hash = (hash * 31 + fallbackKey.charCodeAt(i)) | 0;
+  }
+  return (Math.abs(hash) % 4) as 0 | 1 | 2 | 3;
+}
+
 export interface DeviceRecord {
   id: string;
   workspace_id: string;
   label: string;
+  client_instance_id?: string | null;
+  color_slot?: number | null;
   created_at: string;
   last_seen_at: string;
 }

@@ -1,4 +1,4 @@
-export function detectDeviceNameFromUserAgent(ua: string): string {
+function detectOsName(ua: string): string {
   if (/iPhone/i.test(ua)) return 'iPhone';
   if (/iPad/i.test(ua)) return 'iPad';
   if (/Android/i.test(ua)) return 'Android';
@@ -6,6 +6,44 @@ export function detectDeviceNameFromUserAgent(ua: string): string {
   if (/Windows/i.test(ua)) return 'Windows PC';
   if (/Linux/i.test(ua)) return 'Linux PC';
   return 'Browser';
+}
+
+function detectBrowserName(ua: string): string | null {
+  if (/Edg(?:A|iOS)?\//i.test(ua)) return 'Edge';
+  if (/OPR\/|OPT\//i.test(ua)) return 'Opera';
+  if (/Firefox\/|FxiOS\//i.test(ua)) return 'Firefox';
+  if (/Chrome\/|CriOS\//i.test(ua)) return 'Chrome';
+  if (/Safari\//i.test(ua)) return 'Safari';
+  return null;
+}
+
+export function sanitizeClientInstanceId(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const clean = raw.trim();
+  return /^[a-zA-Z0-9_-]{16,64}$/.test(clean) ? clean : undefined;
+}
+
+export function getOrCreateBrowserInstanceId(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    const existing = sanitizeClientInstanceId(window.localStorage.getItem('lyga_browser_id'));
+    if (existing) return existing;
+    const created =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `br_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+    window.localStorage.setItem('lyga_browser_id', created);
+    return created;
+  } catch {
+    return undefined;
+  }
+}
+
+export function detectDeviceNameFromUserAgent(ua: string): string {
+  const os = detectOsName(ua);
+  const browser = detectBrowserName(ua);
+  if (!browser || os === 'Browser') return browser ?? os;
+  return `${os} · ${browser}`;
 }
 
 export function detectDeviceName(): string {
