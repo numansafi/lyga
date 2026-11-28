@@ -36,7 +36,8 @@ function makeItem(overrides: Partial<DecryptedFeedItem['raw']> & { title?: strin
 
 describe('mvp feed-selectors', () => {
   it('formats bytes and classifies preview kinds', () => {
-    assert.equal(formatBytes(512), '512 B');
+    assert.equal(formatBytes(0), '0 B');
+    assert.equal(formatBytes(512), '< 1 KB');
     assert.equal(formatBytes(2048), '2 KB');
     assert.equal(formatBytes(5 * 1024 * 1024), '5.0 MB');
     assert.equal(getPreviewKind(makeItem({ title: 'clip.MOV', kind: 'media' })), 'video');
@@ -135,5 +136,24 @@ describe('mvp feed-selectors', () => {
       ]),
       false
     );
+  });
+
+  it('splits filename stem and extension and middle-truncates long bubble filenames', async () => {
+    const { formatBubbleFileName, splitFileNameParts } = await import('./feed-selectors.ts');
+    assert.deepEqual(splitFileNameParts('Blueprint.docx'), {
+      stem: 'Blueprint',
+      ext: '.docx',
+    });
+    assert.deepEqual(splitFileNameParts('README'), {
+      stem: 'README',
+      ext: '',
+    });
+
+    const longName =
+      'SaaS Project Blueprint_ Cross-Platform File & Chat Sync App With Zero-Knowledge E2EE.docx';
+    const formatted = formatBubbleFileName(longName, 50);
+    assert.equal(formatted.endsWith('….docx'), true);
+    assert.equal(formatted.length <= 50, true);
+    assert.equal(formatBubbleFileName('short.pdf'), 'short.pdf');
   });
 });

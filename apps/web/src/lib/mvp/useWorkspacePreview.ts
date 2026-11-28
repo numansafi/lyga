@@ -13,8 +13,14 @@ import { downloadV2Streamed } from '@/lib/mvp/multipart-client';
 import {
   getLinkPreviewInfo,
   getPreviewKind,
+  getPreviewSizeLimit,
   type DecryptedFeedItem,
 } from '@/lib/mvp/feed-selectors';
+import {
+  clearVideoStreams,
+  registerVideoStream,
+  unregisterVideoStream,
+} from '@/lib/mvp/sw-preview-client';
 import {
   convertHeicIfNeeded,
   fetchDecryptedPlainBlob as fetchPlainBlobWithKey,
@@ -104,16 +110,56 @@ export function useWorkspacePreview({
     const urlsMap = previewUrlsRef.current;
     return () => {
       for (const url of Object.values(urlsMap)) {
-        URL.revokeObjectURL(url);
+        if (url.startsWith('blob:')) {
+          URL.revokeObjectURL(url);
+        }
       }
+      void clearVideoStreams();
     };
   }, []);
+
+  useEffect(() => {
+    if (!hkdfKey) {
+      void clearVideoStreams();
+    }
+  }, [hkdfKey]);
+
+  const activeStreamIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const prevId = activeStreamIdRef.current;
+    const nextId = previewItem?.raw.id ?? null;
+    if (prevId && prevId !== nextId) {
+      void unregisterVideoStream(prevId);
+    }
+    activeStreamIdRef.current = nextId;
+  }, [previewItem]);
 
   const handlePreview = useCallback(
     async (item: DecryptedFeedItem) => {
       setPreviewItem(item);
       setPreviewText(null);
       if (item.raw.kind === 'link') {
+        setPreviewLoading(false);
+        return;
+      }
+      const pKind = getPreviewKind(item);
+      if (pKind === 'video' && item.meta.formatVersion === 2 && hkdfKey && item.raw.blob_key) {
+        setPreviewLoading(true);
+        try {
+          const swUrl = await registerVideoStream(item, hkdfKey);
+          if (swUrl) {
+            previewUrlsRef.current[item.raw.id] = swUrl;
+            setPreviewUrls((curr) => ({ ...curr, [item.raw.id]: swUrl }));
+            return;
+          }
+        } finally {
+          setPreviewLoading(false);
+        }
+      }
+
+      const maxPreviewBytes = getPreviewSizeLimit(pKind);
+      if (maxPreviewBytes !== null && item.raw.size_bytes > maxPreviewBytes) {
         setPreviewLoading(false);
         return;
       }
@@ -124,15 +170,21 @@ export function useWorkspacePreview({
           setErrorMsg('Unable to decrypt file preview.');
           return;
         }
-        if (getPreviewKind(item) === 'text') {
+        if (pKind === 'text') {
           const txt = await (await fetch(url)).text();
-          setPreviewText(txt.slice(0, 50000));
+          setPreviewText(
+            txt.length > 50000
+              ? `${txt.slice(0, 50000)}\n\n… (Preview truncated to first 50,000 characters. Use Save to view the full file.)`
+              : txt
+          );
         }
+      } catch {
+        setErrorMsg('Unable to load file preview.');
       } finally {
         setPreviewLoading(false);
       }
     },
-    [getDecryptedBlobUrl, setErrorMsg]
+    [getDecryptedBlobUrl, hkdfKey, setErrorMsg]
   );
 
   const previewableItems = useMemo(

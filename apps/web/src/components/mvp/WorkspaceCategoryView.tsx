@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
-import { Loader } from '@mantine/core';
+import { Loader, Menu } from '@mantine/core';
 import {
   ArrowDownToLine,
   Check,
@@ -13,6 +13,7 @@ import {
   Link2,
   List,
   Minus,
+  MoreHorizontal,
   Pencil,
   Pin,
   Search,
@@ -28,6 +29,7 @@ import {
   getLinkPreviewInfo,
   getPreviewKind,
   isOwnFeedItem,
+  splitFileNameParts,
   type DecryptedFeedItem,
   type DeviceOption,
   type TabFilter,
@@ -419,246 +421,309 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
               </div>
             ) : (
               <div className={styles.groupCard}>
-                {group.items.map((item) => {
-                  const kind = item.raw.kind;
-                  const isFile = kind === 'media' || kind === 'file';
-                  const isSelf = isOwnFeedItem(item, deviceId, myDeviceName, deviceOptions);
-                  const senderId = item.meta.senderDeviceId ?? deviceId ?? '';
-                  const senderOpt = deviceOptionMap.get(senderId);
-                  const senderName = isSelf
-                    ? myDeviceName
-                    : senderOpt?.label || item.meta.senderLabel || 'Paired device';
-                  const dotColor = senderOpt?.dotColor ?? '#7dd3fc';
-                  const copyValue = item.bodyText ?? item.meta.title;
-                  const ext = getFileExtension(item.meta.fileName || item.meta.title);
-                  const isDownloading = downloadingId === item.raw.id;
-                  const pKind = isFile ? getPreviewKind(item) : null;
-                  const thumbUrl = isFile ? previewUrls[item.raw.id] : undefined;
-                  const linkInfo =
-                    kind === 'link' && item.bodyText ? getLinkPreviewInfo(item.bodyText) : null;
-                  const isSelected = selectedIds.includes(item.raw.id);
-
+                {(() => {
+                  const showSizeCol = filter === 'file' || filter === 'media';
                   return (
-                    <div
-                      key={item.raw.id}
-                      className={`${styles.groupRow} ${isSelected ? styles.groupRowSelected : ''}`}
-                    >
-                      <div className={styles.groupRowLeft}>
-                        <button
-                          type="button"
-                          className={styles.rowCheckBtn}
-                          aria-label={
-                            isSelected
-                              ? `Deselect ${item.meta.title || 'item'}`
-                              : `Select ${item.meta.title || 'item'}`
-                          }
-                          aria-pressed={isSelected}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleSelect(item.raw.id);
-                          }}
-                        >
-                          <span
-                            className={`${styles.itemCheckbox} ${
-                              isSelected ? styles.itemCheckboxChecked : ''
-                            }`}
-                            aria-hidden="true"
+                    <>
+                      <div
+                        className={`${styles.groupTableHead} ${
+                          showSizeCol ? styles.groupTableColsFile : styles.groupTableColsNote
+                        }`}
+                      >
+                        <div />
+                        <div>Name</div>
+                        <div>Device</div>
+                        {showSizeCol && <div>Size</div>}
+                        <div>Time</div>
+                        <div />
+                      </div>
+                      {group.items.map((item) => {
+                        const kind = item.raw.kind;
+                        const isFile = kind === 'media' || kind === 'file';
+                        const isSelf = isOwnFeedItem(item, deviceId, myDeviceName, deviceOptions);
+                        const senderId = item.meta.senderDeviceId ?? deviceId ?? '';
+                        const senderOpt = deviceOptionMap.get(senderId);
+                        const senderName = isSelf
+                          ? myDeviceName
+                          : senderOpt?.label || item.meta.senderLabel || 'Paired device';
+                        const dotColor = senderOpt?.dotColor ?? '#7dd3fc';
+                        const copyValue = item.bodyText ?? item.meta.title;
+                        const ext = getFileExtension(item.meta.fileName || item.meta.title);
+                        const isDownloading = downloadingId === item.raw.id;
+                        const pKind = isFile ? getPreviewKind(item) : null;
+                        const thumbUrl = isFile ? previewUrls[item.raw.id] : undefined;
+                        const linkInfo =
+                          kind === 'link' && item.bodyText ? getLinkPreviewInfo(item.bodyText) : null;
+                        const isSelected = selectedIds.includes(item.raw.id);
+                        const isPinned = pinnedIds.includes(item.raw.id);
+                        const canPreview = Boolean((isFile && pKind) || linkInfo?.youtubeEmbedUrl);
+
+                        return (
+                          <div
+                            key={item.raw.id}
+                            className={`${styles.groupRow} ${
+                              showSizeCol ? styles.groupTableColsFile : styles.groupTableColsNote
+                            } ${isSelected ? styles.groupRowSelected : ''}`}
                           >
-                            {isSelected ? <Check size={11} strokeWidth={3} /> : null}
-                          </span>
-                        </button>
-                        {isFile ? (
-                          thumbUrl ? (
                             <button
                               type="button"
-                              className={styles.thumbBtn}
-                              aria-label={`Preview ${item.meta.fileName || item.meta.title}`}
-                              onClick={() => onPreview(item)}
+                              className={styles.rowCheckBtn}
+                              aria-label={
+                                isSelected
+                                  ? `Deselect ${item.meta.title || 'item'}`
+                                  : `Select ${item.meta.title || 'item'}`
+                              }
+                              aria-pressed={isSelected}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleSelect(item.raw.id);
+                              }}
                             >
-                              <img
-                                src={thumbUrl}
-                                alt={item.meta.fileName || item.meta.title}
-                                loading="lazy"
-                                decoding="async"
-                                className={styles.thumbImg}
-                              />
+                              <span
+                                className={`${styles.itemCheckbox} ${
+                                  isSelected ? styles.itemCheckboxChecked : ''
+                                }`}
+                                aria-hidden="true"
+                              >
+                                {isSelected ? <Check size={11} strokeWidth={3} /> : null}
+                              </span>
                             </button>
-                          ) : (
-                            <div className={styles.fileIconWrap} aria-hidden="true">
-                              <DarkFileBadge ext={ext} />
-                            </div>
-                          )
-                        ) : linkInfo?.youtubeThumbUrl ? (
-                          <a
-                            href={linkInfo.safeHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={styles.linkThumbWrap}
-                          >
-                            <img
-                              src={linkInfo.youtubeThumbUrl}
-                              alt={linkInfo.hostname}
-                              loading="lazy"
-                              decoding="async"
-                              className={styles.thumbImg}
-                            />
-                          </a>
-                        ) : linkInfo ? (
-                          <div className={styles.groupRowIcon} aria-hidden="true">
-                            <img
-                              src={linkInfo.faviconUrl}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              className={styles.linkFavicon}
-                            />
-                          </div>
-                        ) : (
-                          <div className={styles.groupRowIcon} aria-hidden="true">
-                            {kind === 'link' && <Link2 size={16} />}
-                            {kind === 'code' && <Code2 size={16} />}
-                            {kind === 'text' && <StickyNote size={16} />}
-                          </div>
-                        )}
 
-                        <div className={styles.groupRowBody}>
-                          {kind === 'link' && item.bodyText ? (
-                            <>
-                              {linkInfo && (
-                                <div className={styles.linkHost}>{linkInfo.hostname}</div>
-                              )}
-                              {linkInfo ? (
+                            <div className={styles.groupRowLeft}>
+                              {isFile ? (
+                                thumbUrl ? (
+                                  <button
+                                    type="button"
+                                    className={styles.thumbBtn}
+                                    aria-label={`Preview ${item.meta.fileName || item.meta.title}`}
+                                    onClick={() => onPreview(item)}
+                                  >
+                                    <img
+                                      src={thumbUrl}
+                                      alt={item.meta.fileName || item.meta.title}
+                                      loading="lazy"
+                                      decoding="async"
+                                      className={styles.thumbImg}
+                                    />
+                                  </button>
+                                ) : (
+                                  <div className={styles.fileIconWrap} aria-hidden="true">
+                                    <DarkFileBadge ext={ext} />
+                                  </div>
+                                )
+                              ) : linkInfo?.youtubeThumbUrl ? (
                                 <a
                                   href={linkInfo.safeHref}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className={styles.groupRowLink}
+                                  className={styles.linkThumbWrap}
                                 >
-                                  {item.bodyText}
+                                  <img
+                                    src={linkInfo.youtubeThumbUrl}
+                                    alt={linkInfo.hostname}
+                                    loading="lazy"
+                                    decoding="async"
+                                    className={styles.thumbImg}
+                                  />
                                 </a>
+                              ) : linkInfo ? (
+                                <div className={styles.groupRowIcon} aria-hidden="true">
+                                  <img
+                                    src={linkInfo.faviconUrl}
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                    className={styles.linkFavicon}
+                                  />
+                                </div>
                               ) : (
-                                <span className={styles.groupRowTitle}>{item.bodyText}</span>
+                                <div className={styles.groupRowIcon} aria-hidden="true">
+                                  {kind === 'link' && <Link2 size={14} />}
+                                  {kind === 'code' && <Code2 size={14} />}
+                                  {kind === 'text' && <StickyNote size={14} />}
+                                </div>
                               )}
-                            </>
-                          ) : (
-                            <div className={styles.groupRowTitle}>
-                              {isFile
-                                ? item.meta.fileName || item.meta.title
-                                : item.bodyText || item.meta.title}
-                            </div>
-                          )}
 
-                          <div className={styles.groupRowMeta}>
-                            <span className={styles.groupDeviceTag}>
+                              <div className={styles.groupRowBody}>
+                                {(() => {
+                                  const displayTitle = isFile
+                                    ? item.meta.fileName || item.meta.title
+                                    : item.bodyText || item.meta.title;
+                                  if (kind === 'link' && item.bodyText) {
+                                    return linkInfo ? (
+                                      <a
+                                        href={linkInfo.safeHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className={styles.groupRowLink}
+                                        title={item.bodyText}
+                                      >
+                                        {item.bodyText}
+                                      </a>
+                                    ) : (
+                                      <span className={styles.groupRowTitle} title={item.bodyText}>
+                                        {item.bodyText}
+                                      </span>
+                                    );
+                                  }
+
+                                  const nameContent = isFile ? (() => {
+                                    const { stem, ext: nameExt } = splitFileNameParts(displayTitle);
+                                    return (
+                                      <span className={styles.nameSplit}>
+                                        <span className={styles.nameStem}>{stem}</span>
+                                        {nameExt && (
+                                          <span className={styles.nameExt}>{nameExt}</span>
+                                        )}
+                                      </span>
+                                    );
+                                  })() : (
+                                    displayTitle
+                                  );
+
+                                  return canPreview ? (
+                                    <button
+                                      type="button"
+                                      className={styles.groupRowTitleBtn}
+                                      title={displayTitle}
+                                      onClick={() => onPreview(item)}
+                                    >
+                                      {nameContent}
+                                    </button>
+                                  ) : (
+                                    <div className={styles.groupRowTitle} title={displayTitle}>
+                                      {nameContent}
+                                    </div>
+                                  );
+                                })()}
+                              </div>
+                            </div>
+
+                            <div className={styles.groupRowDevice}>
                               <span
                                 className={styles.deviceDot}
                                 style={{ backgroundColor: dotColor }}
                                 aria-hidden="true"
                               />
-                              <span>{senderName}</span>
-                            </span>
-                            {isFile && <span>{formatBytes(item.raw.size_bytes)}</span>}
-                            <span>{formatTime(item.raw.created_at)}</span>
-                          </div>
-                        </div>
-                      </div>
+                              <span className={styles.groupRowDeviceText}>{senderName}</span>
+                            </div>
 
-                      <div className={styles.groupRowActions}>
-                        {isFile && pKind && (
-                          <button
-                            type="button"
-                            className={styles.previewBtn}
-                            aria-label={`Preview ${item.meta.fileName || item.meta.title}`}
-                            onClick={() => onPreview(item)}
-                          >
-                            <Eye size={13} aria-hidden="true" />
-                            <span>Preview</span>
-                          </button>
-                        )}
-                        {kind === 'link' && item.bodyText && linkInfo?.youtubeEmbedUrl && (
-                          <button
-                            type="button"
-                            className={styles.previewBtn}
-                            aria-label="Watch video preview"
-                            onClick={() => onPreview(item)}
-                          >
-                            <Eye size={13} aria-hidden="true" />
-                            <span>Preview</span>
-                          </button>
-                        )}
-                        {kind === 'link' && linkInfo && (
-                          <a
-                            href={linkInfo.safeHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={styles.previewBtn}
-                            aria-label="Open link"
-                          >
-                            <ExternalLink size={13} aria-hidden="true" />
-                            <span>Open</span>
-                          </a>
-                        )}
-                        {isFile ? (
-                          <button
-                            type="button"
-                            className={styles.saveBtnIn}
-                            disabled={isDownloading}
-                            onClick={() => onDownload(item)}
-                          >
-                            {isDownloading ? (
-                              <Loader size={12} color="currentColor" />
-                            ) : (
-                              <ArrowDownToLine
-                                size={14}
-                                strokeWidth={2.2}
-                                aria-hidden="true"
-                              />
+                            {showSizeCol && (
+                              <div className={styles.groupRowMono}>
+                                {formatBytes(item.raw.size_bytes)}
+                              </div>
                             )}
-                            <span>{isDownloading ? 'Saving…' : 'Save'}</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className={styles.copyRowBtn}
-                            onClick={() => onCopyText(item.raw.id, copyValue)}
-                          >
-                            {copiedId === item.raw.id ? <Check size={13} /> : <Copy size={13} />}
-                            <span>{copiedId === item.raw.id ? 'Copied' : 'Copy'}</span>
-                          </button>
-                        )}
 
-                        <button
-                          type="button"
-                          className={`${styles.actionIconBtn} ${
-                            pinnedIds.includes(item.raw.id) ? styles.pinActiveBtn : ''
-                          }`}
-                          aria-label={pinnedIds.includes(item.raw.id) ? 'Unpin item' : 'Pin item'}
-                          onClick={() => togglePin(item.raw.id)}
-                        >
-                          <Pin size={14} />
-                        </button>
-                        {(kind === 'text' || kind === 'code') && item.bodyText && (
-                          <button
-                            type="button"
-                            className={styles.actionIconBtn}
-                            aria-label="Edit item"
-                            onClick={() => onEditItem(item)}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className={`${styles.actionIconBtn} ${styles.actionDeleteBtn}`}
-                          aria-label="Delete item"
-                          onClick={() => onDeleteItem(item.raw.id)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
+                            <div className={styles.groupRowMono}>
+                              {formatTime(item.raw.created_at)}
+                            </div>
+
+                            <div className={styles.groupRowActions}>
+                              {isFile ? (
+                                <button
+                                  type="button"
+                                  className={`${styles.actionIconBtn} ${styles.actionPrimaryBtn}`}
+                                  aria-label={isDownloading ? 'Saving' : 'Save'}
+                                  title={isDownloading ? 'Saving…' : 'Save'}
+                                  disabled={isDownloading}
+                                  onClick={() => onDownload(item)}
+                                >
+                                  {isDownloading ? (
+                                    <Loader size={13} color="currentColor" />
+                                  ) : (
+                                    <ArrowDownToLine size={14} />
+                                  )}
+                                </button>
+                              ) : kind === 'link' && linkInfo ? (
+                                <a
+                                  href={linkInfo.safeHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`${styles.actionIconBtn} ${styles.actionPrimaryBtn}`}
+                                  aria-label="Open link"
+                                  title="Open link"
+                                >
+                                  <ExternalLink size={14} />
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className={styles.actionIconBtn}
+                                  aria-label={copiedId === item.raw.id ? 'Copied' : 'Copy'}
+                                  title={copiedId === item.raw.id ? 'Copied' : 'Copy'}
+                                  onClick={() => onCopyText(item.raw.id, copyValue)}
+                                >
+                                  {copiedId === item.raw.id ? (
+                                    <Check size={14} />
+                                  ) : (
+                                    <Copy size={14} />
+                                  )}
+                                </button>
+                              )}
+
+                              <Menu position="bottom-end" withinPortal shadow="md">
+                                <Menu.Target>
+                                  <button
+                                    type="button"
+                                    className={styles.actionIconBtn}
+                                    aria-label="More actions"
+                                    title="More actions"
+                                  >
+                                    <MoreHorizontal size={14} />
+                                  </button>
+                                </Menu.Target>
+                                <Menu.Dropdown className={styles.bubbleMenuDropdown}>
+                                  {canPreview && (
+                                    <Menu.Item
+                                      className={styles.bubbleMenuItem}
+                                      leftSection={<Eye size={13} />}
+                                      onClick={() => onPreview(item)}
+                                    >
+                                      Preview
+                                    </Menu.Item>
+                                  )}
+                                  {!isFile && (
+                                    <Menu.Item
+                                      className={styles.bubbleMenuItem}
+                                      leftSection={<Copy size={13} />}
+                                      onClick={() => onCopyText(item.raw.id, copyValue)}
+                                    >
+                                      Copy
+                                    </Menu.Item>
+                                  )}
+                                  <Menu.Item
+                                    className={styles.bubbleMenuItem}
+                                    leftSection={<Pin size={13} />}
+                                    onClick={() => togglePin(item.raw.id)}
+                                  >
+                                    {isPinned ? 'Unpin' : 'Pin'}
+                                  </Menu.Item>
+                                  {(kind === 'text' || kind === 'code') && item.bodyText && (
+                                    <Menu.Item
+                                      className={styles.bubbleMenuItem}
+                                      leftSection={<Pencil size={13} />}
+                                      onClick={() => onEditItem(item)}
+                                    >
+                                      Edit
+                                    </Menu.Item>
+                                  )}
+                                  <Menu.Item
+                                    className={styles.bubbleMenuItem}
+                                    data-danger="true"
+                                    leftSection={<Trash2 size={13} />}
+                                    onClick={() => onDeleteItem(item.raw.id)}
+                                  >
+                                    Delete
+                                  </Menu.Item>
+                                </Menu.Dropdown>
+                              </Menu>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </>
                   );
-                })}
+                })()}
               </div>
             )}
           </div>

@@ -14,6 +14,7 @@ import {
   formatBytes,
   getLinkPreviewInfo,
   getPreviewKind,
+  getPreviewSizeLimit,
   type DecryptedFeedItem,
 } from '@/lib/mvp/feed-selectors';
 import styles from '@/app/app/Workspace.module.css';
@@ -54,7 +55,15 @@ export function WorkspacePreviewModal({
       : null;
   const pKind = previewItem && !isLink ? getPreviewKind(previewItem) : null;
   const url = previewItem && !isLink ? previewUrls[previewItem.raw.id] : undefined;
-  const openHref = isLink ? (linkInfo?.safeHref ?? undefined) : url;
+  const isSwStream = Boolean(url?.startsWith('/sw-preview/'));
+  const maxPreviewBytes = getPreviewSizeLimit(pKind);
+  const isTooLargeToPreview =
+    Boolean(previewItem) &&
+    !isLink &&
+    !isSwStream &&
+    maxPreviewBytes !== null &&
+    (previewItem?.raw.size_bytes ?? 0) > maxPreviewBytes;
+  const openHref = isLink ? (linkInfo?.safeHref ?? undefined) : isSwStream ? undefined : url;
 
   useEffect(() => {
     if (!previewItem || previewableCount <= 1) return;
@@ -99,11 +108,20 @@ export function WorkspacePreviewModal({
               allowFullScreen
               className={styles.previewFrame}
             />
+          ) : isTooLargeToPreview && previewItem ? (
+            <div className={styles.previewLoadingBox}>
+              <span>
+                File is too large for in-app preview ({formatBytes(previewItem.raw.size_bytes)}).
+                Use Save to download it.
+              </span>
+            </div>
           ) : previewLoading && !url ? (
             <div className={styles.previewLoadingBox}>
               <Loader color="#5eead4" size="md" />
               <span>Decrypting preview…</span>
             </div>
+          ) : pKind === 'text' && previewText ? (
+            <pre className={styles.previewCode}>{previewText}</pre>
           ) : !url ? (
             <div className={styles.previewLoadingBox}>
               <span>Preview unavailable. Use Save to download the file.</span>
