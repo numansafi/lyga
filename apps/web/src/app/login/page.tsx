@@ -96,6 +96,8 @@ export default function LoginPage() {
     }
     if (params.get('disconnected') === '1') {
       setInfoMsg('This device was disconnected from the workspace.');
+    } else if (params.get('confirmed') === '1') {
+      setInfoMsg('Email confirmed! Sign in with your password to unlock your workspace.');
     }
 
     const mediaQuery = window.matchMedia('(min-width: 761px)');
