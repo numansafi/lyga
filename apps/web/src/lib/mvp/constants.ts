@@ -49,7 +49,7 @@ export function getWorkspaceLimits(
   };
 }
 
-export const DEVICE_PEER_COLORS = ['#7dd3fc', '#6ee7b7', '#93c5fd', '#5eead4'] as const;
+export const DEVICE_PEER_COLORS = ['#7dd3fc', '#c4b5fd', '#fcd34d', '#fda4af'] as const;
 
 export function resolveDeviceColorSlot(
   colorSlot: number | null | undefined,
