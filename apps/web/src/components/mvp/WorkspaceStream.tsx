@@ -1,6 +1,6 @@
 'use client';
 
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { memo, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { Loader } from '@mantine/core';
 import {
   ArrowDownToLine,
@@ -17,10 +17,12 @@ import {
 import { DarkFileBadge } from '@/components/mvp/DarkFileBadge';
 import {
   formatBytes,
+  formatExpiryRemaining,
   formatTime,
   getFileExtension,
   getLinkPreviewInfo,
   getPreviewKind,
+  isOwnFeedItem,
   type DecryptedFeedItem,
   type DeviceOption,
 } from '@/lib/mvp/feed-selectors';
@@ -40,21 +42,18 @@ interface WorkspaceStreamProps {
   selectedBubbleId: string | null;
   setSelectedBubbleId: Dispatch<SetStateAction<string | null>>;
   downloadingId: string | null;
-  workspaceLimits: {
-    plan: 'free' | 'pro';
-    maxStorageBytes: number;
-    expiryDays: number | null;
-  };
+  previewUrls: Record<string, string>;
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
   onTriggerUpload?: () => void;
   onTriggerPair?: () => void;
+  showQr?: boolean;
   bottomRef: RefObject<HTMLDivElement | null>;
 }
 
-export function WorkspaceStream({
+export const WorkspaceStream = memo(function WorkspaceStream({
   chronologicalItems,
   deviceId,
   activeDevices,
@@ -68,13 +67,14 @@ export function WorkspaceStream({
   selectedBubbleId,
   setSelectedBubbleId,
   downloadingId,
-  workspaceLimits,
+  previewUrls,
   onPreview,
   onDownload,
   onEditItem,
   onDeleteItem,
   onTriggerUpload,
   onTriggerPair,
+  showQr = false,
   bottomRef,
 }: WorkspaceStreamProps) {
   return (
@@ -110,7 +110,7 @@ export function WorkspaceStream({
               {onTriggerPair && activeDevices.length < 2 && (
                 <button
                   type="button"
-                  className={styles.emptyActionBtn}
+                  className={`${styles.emptyActionBtn} ${showQr ? styles.emptyPairMobileOnly : ''}`}
                   onClick={onTriggerPair}
                 >
                   Pair another device
@@ -124,20 +124,7 @@ export function WorkspaceStream({
           const kind = item.raw.kind;
           const isFile = kind === 'media' || kind === 'file';
           const copyValue = item.bodyText ?? item.meta.title;
-          const senderId = item.meta.senderDeviceId;
-          const isKnownActiveDevice = Boolean(
-            senderId && activeDevices.some((d) => d.id === senderId)
-          );
-          const hasDuplicateMyName =
-            Boolean(myDeviceName) &&
-            activeDevices.filter((d) => d.label === myDeviceName).length > 1;
-          const isSelf =
-            !senderId ||
-            senderId === deviceId ||
-            (!isKnownActiveDevice &&
-              Boolean(myDeviceName) &&
-              !hasDuplicateMyName &&
-              item.meta.senderLabel === myDeviceName);
+          const isSelf = isOwnFeedItem(item, deviceId, myDeviceName, activeDevices);
 
           const actions = (
             <div className={styles.bubbleActions}>
@@ -146,6 +133,7 @@ export function WorkspaceStream({
                 className={`${styles.actionIconBtn} ${
                   pinnedIds.includes(item.raw.id) ? styles.pinActiveBtn : ''
                 }`}
+                title={pinnedIds.includes(item.raw.id) ? 'Unpin' : 'Pin'}
                 aria-label={pinnedIds.includes(item.raw.id) ? 'Unpin' : 'Pin'}
                 onClick={() => togglePin(item.raw.id)}
               >
@@ -155,6 +143,7 @@ export function WorkspaceStream({
                 <button
                   type="button"
                   className={styles.actionIconBtn}
+                  title="Edit message"
                   aria-label="Edit message"
                   onClick={() => onEditItem(item)}
                 >
@@ -165,6 +154,7 @@ export function WorkspaceStream({
                 <button
                   type="button"
                   className={styles.actionIconBtn}
+                  title={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
                   aria-label={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
                   onClick={() => onCopyText(item.raw.id, copyValue)}
                 >
@@ -174,6 +164,7 @@ export function WorkspaceStream({
               <button
                 type="button"
                 className={`${styles.actionIconBtn} ${styles.actionDeleteBtn}`}
+                title="Delete message"
                 aria-label="Delete message"
                 onClick={() => onDeleteItem(item.raw.id)}
               >
@@ -296,7 +287,9 @@ export function WorkspaceStream({
                       const ext = getFileExtension(fileName);
                       const isDownloading = downloadingId === item.raw.id;
                       const pKind = getPreviewKind(item);
-                      return (
+                      const thumbUrl = pKind === 'image' ? previewUrls[item.raw.id] : undefined;
+                      const expiry = formatExpiryRemaining(item.raw.expires_at);
+                      const card = (
                         <div className={styles.attachmentCard}>
                           <div className={styles.fileIconWrap} aria-hidden="true">
                             <DarkFileBadge ext={ext} />
@@ -307,9 +300,9 @@ export function WorkspaceStream({
                             </div>
                             <div className={styles.attachmentSub}>
                               {formatBytes(item.raw.size_bytes)} ·{' '}
-                              {item.raw.expires_at
-                                ? `${workspaceLimits.expiryDays ?? 3}d left`
-                                : 'Never expires'}
+                              <span className={expiry.urgent ? styles.expiryUrgent : undefined}>
+                                {expiry.label}
+                              </span>
                             </div>
                           </div>
                           <div className={styles.bubbleIconRow}>
@@ -345,6 +338,26 @@ export function WorkspaceStream({
                           </div>
                         </div>
                       );
+                      if (!thumbUrl) return card;
+                      return (
+                        <div className={styles.attachmentStack}>
+                          <button
+                            type="button"
+                            className={styles.bubbleThumbBtn}
+                            aria-label={`Preview ${fileName}`}
+                            onClick={() => onPreview(item)}
+                          >
+                            <img
+                              src={thumbUrl}
+                              alt={fileName}
+                              loading="lazy"
+                              decoding="async"
+                              className={styles.bubbleThumbImg}
+                            />
+                          </button>
+                          {card}
+                        </div>
+                      );
                     })()}
 
                   <div className={styles.bubbleFooter}>
@@ -361,4 +374,4 @@ export function WorkspaceStream({
       <div ref={bottomRef} />
     </>
   );
-}
+});

@@ -283,7 +283,7 @@ describe('mvp session & workspace-store', () => {
       saveWorkspaceWrappedKey,
     } = await import('./workspace-store.ts');
 
-    const { workspace } = await createWorkspaceWithDevice('Primary Laptop');
+    const { workspace, device } = await createWorkspaceWithDevice('Primary Laptop');
     assert.equal(await getWorkspaceWrappedKey(workspace.id), null);
 
     const first = await saveWorkspaceWrappedKey(workspace.id, {
@@ -321,6 +321,42 @@ describe('mvp session & workspace-store', () => {
       fingerprint: 'fp-different',
     });
     assert.deepEqual(clobber, { ok: false, reason: 'fingerprint_mismatch' });
+
+    // Explicit reset clears existing items and rotates wrapped key to a new fingerprint
+    const {
+      addFeedItem,
+      getWorkspaceState,
+      resetWorkspaceKeyAndFeed,
+    } = await import('./workspace-store.ts');
+    const stateBefore = await getWorkspaceState(workspace.id, device.id);
+    assert.ok(stateBefore);
+    const added = await addFeedItem({
+      workspaceId: workspace.id,
+      deviceId: device.id,
+      kind: 'text',
+      encryptedMeta: 'meta-old',
+      encryptedBody: 'body-old',
+      blobKey: null,
+      sizeBytes: 0,
+      chunkCount: 0,
+    });
+    assert.equal(added.ok, true);
+
+    const resetOk = await resetWorkspaceKeyAndFeed(workspace.id, device.id, {
+      wrappedWmk: 'cipher-new',
+      salt: 'salt-new',
+      iv: 'iv-new',
+      iterations: 600_000,
+      kind: 'password',
+      fingerprint: 'fp-new',
+    });
+    assert.equal(resetOk, true);
+
+    const stateAfter = await getWorkspaceState(workspace.id, device.id);
+    assert.equal(stateAfter?.items.length, 0);
+    const reloadedKey = await getWorkspaceWrappedKey(workspace.id);
+    assert.equal(reloadedKey?.wrappedWmk, 'cipher-new');
+    assert.equal(reloadedKey?.fingerprint, 'fp-new');
   });
 
   it('reuses existingDeviceId in getOrCreateUserWorkspace and formats OS + browser labels', async () => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { Loader, Modal } from '@mantine/core';
 import {
   ArrowDownToLine,
@@ -55,6 +56,23 @@ export function WorkspacePreviewModal({
   const url = previewItem && !isLink ? previewUrls[previewItem.raw.id] : undefined;
   const openHref = isLink ? (linkInfo?.safeHref ?? undefined) : url;
 
+  useEffect(() => {
+    if (!previewItem || previewableCount <= 1) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        onStep(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        onStep(1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewItem, previewableCount, onStep]);
+
   return (
     <Modal
       opened={Boolean(previewItem)}
@@ -62,6 +80,7 @@ export function WorkspacePreviewModal({
       title={previewItem?.meta.fileName || previewItem?.meta.title || 'Preview'}
       size="lg"
       centered
+      closeButtonProps={{ 'aria-label': 'Close modal' }}
       classNames={{
         content: styles.darkModalContent,
         header: styles.darkModalHeader,
@@ -82,7 +101,7 @@ export function WorkspacePreviewModal({
             />
           ) : previewLoading && !url ? (
             <div className={styles.previewLoadingBox}>
-              <Loader color="spruce" size="md" />
+              <Loader color="#5eead4" size="md" />
               <span>Decrypting preview…</span>
             </div>
           ) : !url ? (
@@ -114,6 +133,7 @@ export function WorkspacePreviewModal({
                   <button
                     type="button"
                     className={styles.previewBtn}
+                    title="Previous (←)"
                     aria-label="Previous item"
                     onClick={() => onStep(-1)}
                   >
@@ -125,6 +145,7 @@ export function WorkspacePreviewModal({
                   <button
                     type="button"
                     className={styles.previewBtn}
+                    title="Next (→)"
                     aria-label="Next item"
                     onClick={() => onStep(1)}
                   >

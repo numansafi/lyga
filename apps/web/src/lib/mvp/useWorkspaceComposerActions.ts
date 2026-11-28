@@ -72,6 +72,7 @@ export function useWorkspaceComposerActions({
     setErrorMsg(null);
 
     let uploadedAny = false;
+    uploadCancelledRef.current = false;
     setSending(true);
     try {
       for (const file of Array.from(fileList)) {
@@ -174,6 +175,11 @@ export function useWorkspaceComposerActions({
           });
         });
 
+        if (uploadCancelledRef.current) {
+          setInfoMsg('Upload cancelled.');
+          break;
+        }
+
         setUploadStatus({
           fileName: file.name,
           sizeBytes: file.size,
@@ -181,7 +187,6 @@ export function useWorkspaceComposerActions({
           pct: 50,
         });
 
-        uploadCancelledRef.current = false;
         const putOk = await new Promise<boolean>((resolve) => {
           const xhr = new XMLHttpRequest();
           uploadXhrRef.current = xhr;

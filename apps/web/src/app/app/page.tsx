@@ -2,10 +2,8 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button } from '@mantine/core';
-import { AlertCircle, ArrowDownToLine, Check, Lock, Sparkles, UploadCloud, X } from 'lucide-react';
+import { AlertCircle, Lock, Search, Sparkles, UploadCloud, X } from 'lucide-react';
 import {
   getWorkspaceLimits,
   resolveDeviceColorSlot,
@@ -17,7 +15,6 @@ import {
   buildDeviceOptions,
   computeVaultBreakdown,
   countFeedKinds,
-  formatBytes,
   type DecryptedFeedItem,
   type TabFilter,
 } from '@/lib/mvp/feed-selectors';
@@ -29,7 +26,6 @@ import {
   type DeviceLimitState,
   type WorkspaceDeviceSummary,
 } from '@/lib/mvp/useWorkspaceSync';
-import pairStyles from '../pair/Pair.module.css';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { WorkspaceCategoryView } from '@/components/mvp/WorkspaceCategoryView';
 import { WorkspaceComposer } from '@/components/mvp/WorkspaceComposer';
@@ -56,6 +52,10 @@ const ClearFeedModal = dynamic(
 );
 const DeleteAccountModal = dynamic(
   () => import('@/components/mvp/WorkspaceModals').then((m) => m.DeleteAccountModal),
+  { ssr: false }
+);
+const ProUpgradeModal = dynamic(
+  () => import('@/components/mvp/WorkspaceModals').then((m) => m.ProUpgradeModal),
   { ssr: false }
 );
 const EditItemModal = dynamic(
@@ -116,6 +116,7 @@ export default function WorkspacePage() {
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [selectedBubbleId, setSelectedBubbleId] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(true);
+  const qrInitializedRef = useRef(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [exportingZip, setExportingZip] = useState(false);
   const [clearFeedOpen, setClearFeedOpen] = useState(false);
@@ -128,7 +129,35 @@ export default function WorkspacePage() {
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [allSearchOpen, setAllSearchOpen] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
+  const allSearchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setIsOffline(!navigator.onLine);
+    const goOnline = () => setIsOffline(false);
+    const goOffline = () => setIsOffline(true);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+  const copyTimerRef = useRef<number | null>(null);
+  const recoveryTimerRef = useRef<number | null>(null);
+  const pairTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (recoveryTimerRef.current !== null) window.clearTimeout(recoveryTimerRef.current);
+      if (pairTimerRef.current !== null) window.clearTimeout(pairTimerRef.current);
+    };
+  }, []);
   const [missingKey, setMissingKey] = useState(false);
+  const [needsPasswordSync, setNeedsPasswordSync] = useState(false);
   const [recoveryDraft, setRecoveryDraft] = useState('');
   const [unlockingKey, setUnlockingKey] = useState(false);
   const [confirmDisconnectId, setConfirmDisconnectId] = useState<string | null>(null);
@@ -180,6 +209,14 @@ export default function WorkspacePage() {
 
   useEffect(() => {
     if (!workspaceId) return;
+    if (!qrInitializedRef.current && devices.length >= 2) {
+      qrInitializedRef.current = true;
+      setShowQr(false);
+    }
+  }, [workspaceId, devices.length]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
     try {
       const raw = localStorage.getItem(`lyga:pinned:${workspaceId}`);
       setPinnedIds(raw ? (JSON.parse(raw) as string[]) : []);
@@ -212,9 +249,10 @@ export default function WorkspacePage() {
 
   useEffect(() => {
     if (filter === 'all' && streamRef.current) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       streamRef.current.scrollTo({
         top: streamRef.current.scrollHeight,
-        behavior: 'smooth',
+        behavior: reduced ? 'auto' : 'smooth',
       });
     }
   }, [items.length, filter]);
@@ -245,8 +283,8 @@ export default function WorkspacePage() {
       root.style.overscrollBehavior = prevOverscroll;
     };
 
-    root.style.backgroundColor = '#061a18';
-    document.body.style.backgroundColor = '#061a18';
+    root.style.backgroundColor = '#0a0f0e';
+    document.body.style.backgroundColor = '#0a0f0e';
     root.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
     root.style.overscrollBehavior = 'none';
@@ -302,16 +340,9 @@ export default function WorkspacePage() {
         setAttachMenuOpen(false);
       }
     };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setAttachMenuOpen(false);
-      }
-    };
     document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [attachMenuOpen]);
 
@@ -325,18 +356,36 @@ export default function WorkspacePage() {
         setAccountMenuOpen(false);
       }
     };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setAccountMenuOpen(false);
-      }
-    };
     document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [accountMenuOpen]);
+
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && allSearchOpen) {
+        setAllSearchOpen(false);
+        setSearchQuery('');
+        return;
+      }
+      if (
+        e.key === '/' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        filter === 'all'
+      ) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        e.preventDefault();
+        setAllSearchOpen(true);
+        window.setTimeout(() => allSearchInputRef.current?.focus(), 0);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, [allSearchOpen, filter]);
 
   const {
     previewUrls,
@@ -483,6 +532,7 @@ export default function WorkspacePage() {
     setRecoveryDraft,
     setUnlockingKey,
     setMissingKey,
+    setNeedsPasswordSync,
     setUndoDelete,
     setErrorMsg,
     setInfoMsg,
@@ -495,12 +545,132 @@ export default function WorkspacePage() {
     loadWorkspace,
   });
 
-  const chronologicalItems = useMemo(() => {
-    const base = filter === 'all' ? items : items.filter((it) => it.raw.kind === filter);
-    return [...base].reverse();
-  }, [filter, items]);
-
   const deferredSearchQuery = useDeferredValue(searchQuery);
+
+  const chronologicalItems = useMemo(() => {
+    const q = allSearchOpen ? deferredSearchQuery.trim().toLowerCase() : '';
+    const base =
+      filter === 'all'
+        ? q
+          ? items.filter((it) => {
+              const hay = `${it.meta.fileName ?? ''} ${it.meta.title ?? ''} ${it.bodyText ?? ''}`.toLowerCase();
+              return hay.includes(q);
+            })
+          : items
+        : items.filter((it) => it.raw.kind === filter);
+    return [...base].reverse();
+  }, [allSearchOpen, deferredSearchQuery, filter, items]);
+
+  const copyToClipboard = useCallback((text: string, onSuccess: () => void) => {
+    if (!navigator.clipboard?.writeText) {
+      setErrorMsg('Clipboard access is unavailable in this browser.');
+      return;
+    }
+    navigator.clipboard
+      .writeText(text)
+      .then(onSuccess)
+      .catch(() => setErrorMsg('Unable to copy to clipboard.'));
+  }, []);
+
+  const latestActionsRef = useRef({
+    handleInstallPwa,
+    handleExportZip,
+    handleManageBilling,
+    handlePreview,
+    handleDownload,
+    handleBulkDownload,
+    handleBulkDelete,
+    handleDelete,
+    handleRemoveDevice,
+  });
+  latestActionsRef.current = {
+    handleInstallPwa,
+    handleExportZip,
+    handleManageBilling,
+    handlePreview,
+    handleDownload,
+    handleBulkDownload,
+    handleBulkDelete,
+    handleDelete,
+    handleRemoveDevice,
+  };
+
+  const onCopyItemText = useCallback(
+    (id: string, value: string) => {
+      copyToClipboard(value, () => {
+        setCopiedId(id);
+        if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1200);
+      });
+    },
+    [copyToClipboard]
+  );
+
+  const onPreviewItem = useCallback((item: DecryptedFeedItem) => {
+    void latestActionsRef.current.handlePreview(item);
+  }, []);
+
+  const onDownloadItem = useCallback((item: DecryptedFeedItem) => {
+    void latestActionsRef.current.handleDownload(item);
+  }, []);
+
+  const onBulkDownloadItems = useCallback(() => {
+    void latestActionsRef.current.handleBulkDownload();
+  }, []);
+
+  const onBulkDeleteItems = useCallback(() => {
+    void latestActionsRef.current.handleBulkDelete();
+  }, []);
+
+  const onEditItemModal = useCallback((item: DecryptedFeedItem) => {
+    setEditingItem(item);
+    setEditDraft(item.bodyText ?? '');
+  }, []);
+
+  const onDeleteItemById = useCallback((id: string) => {
+    void latestActionsRef.current.handleDelete(id);
+  }, []);
+
+  const onRemoveDeviceCb = useCallback((id: string) => {
+    void latestActionsRef.current.handleRemoveDevice(id);
+  }, []);
+
+  const onTriggerUpload = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const onTriggerPair = useCallback(() => {
+    setShowQr(true);
+    if (typeof window !== 'undefined' && window.innerWidth <= 920) {
+      setQrModalOpen(true);
+    }
+  }, []);
+
+  const onCopyPairUrl = useCallback(() => {
+    copyToClipboard(pairUrl, () => {
+      setPairCopied(true);
+      if (pairTimerRef.current !== null) window.clearTimeout(pairTimerRef.current);
+      pairTimerRef.current = window.setTimeout(() => setPairCopied(false), 1800);
+    });
+  }, [copyToClipboard, pairUrl]);
+
+  const onToggleAllSearch = useCallback(() => {
+    setAllSearchOpen((prev) => {
+      const next = !prev;
+      if (!next) setSearchQuery('');
+      else window.setTimeout(() => allSearchInputRef.current?.focus(), 0);
+      return next;
+    });
+  }, []);
+
+  const onOpenDevicesModal = useCallback(() => {
+    setShowQr(true);
+    setQrModalOpen(true);
+  }, []);
+
+  const onCloseQrModal = useCallback(() => {
+    setQrModalOpen(false);
+  }, []);
 
   const counts = useMemo(() => countFeedKinds(items), [items]);
 
@@ -556,42 +726,68 @@ export default function WorkspacePage() {
     [items, pinnedIds]
   );
 
-  const commonMenuProps = {
-    accountMenuOpen,
-    setAccountMenuOpen,
-    userEmail,
-    workspacePlan: workspace?.plan,
-    deferredInstallPrompt,
-    onInstallPwa: () => void handleInstallPwa(),
-    pairUrl,
-    recoveryCopied,
-    onCopyRecoveryLink: () => {
-      void navigator.clipboard.writeText(pairUrl);
-      setRecoveryCopied(true);
-      window.setTimeout(() => setRecoveryCopied(false), 1600);
-    },
-    itemsCount: items.length,
-    exportingZip,
-    onExportZip: () => void handleExportZip(),
-    onOpenFeedback: () => {
-      setFeedbackSent(false);
-      setFeedbackOpen(true);
-    },
-    onManageBilling: () => void handleManageBilling(),
-    onStartCheckout: (interval: 'monthly' | 'yearly') => void handleStartCheckout(interval),
-    onSignOut: () => {
-      void (async () => {
-        await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
-        await fetch('/api/auth/session', { method: 'DELETE' });
-        router.replace('/login');
-      })();
-    },
-    onOpenClearFeed: () => setClearFeedOpen(true),
-    onOpenDeleteAccount: () => {
-      setDeleteConfirmText('');
-      setDeleteAccountOpen(true);
-    },
-  };
+  const commonMenuProps = useMemo(
+    () => ({
+      accountMenuOpen,
+      setAccountMenuOpen,
+      userEmail,
+      workspacePlan: workspace?.plan,
+      deferredInstallPrompt,
+      onInstallPwa: () => void latestActionsRef.current.handleInstallPwa(),
+      pairUrl,
+      recoveryCopied,
+      onCopyRecoveryLink: () => {
+        copyToClipboard(pairUrl, () => {
+          setRecoveryCopied(true);
+          if (recoveryTimerRef.current !== null) window.clearTimeout(recoveryTimerRef.current);
+          recoveryTimerRef.current = window.setTimeout(() => setRecoveryCopied(false), 1600);
+        });
+      },
+      itemsCount: items.length,
+      exportingZip,
+      onExportZip: () => void latestActionsRef.current.handleExportZip(),
+      onOpenFeedback: () => {
+        setFeedbackSent(false);
+        setFeedbackOpen(true);
+      },
+      onManageBilling: () => void latestActionsRef.current.handleManageBilling(),
+      onOpenUpgradeModal: () => setUpgradeModalOpen(true),
+      onSignOut: () => {
+        void (async () => {
+          await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
+          await fetch('/api/auth/session', { method: 'DELETE' });
+          router.replace('/login');
+        })();
+      },
+      onOpenClearFeed: () => setClearFeedOpen(true),
+      onOpenDeleteAccount: () => {
+        setDeleteConfirmText('');
+        setDeleteAccountOpen(true);
+      },
+    }),
+    [
+      accountMenuOpen,
+      copyToClipboard,
+      deferredInstallPrompt,
+      exportingZip,
+      items.length,
+      pairUrl,
+      recoveryCopied,
+      router,
+      userEmail,
+      workspace?.plan,
+    ]
+  );
+
+  const desktopMenuProps = useMemo(
+    () => ({ ...commonMenuProps, menuRef: accountMenuDesktopRef, showLabel: true }),
+    [commonMenuProps]
+  );
+
+  const mobileAccountMenu = useMemo(
+    () => <WorkspaceAccountMenu {...commonMenuProps} menuRef={accountMenuMobileRef} />,
+    [commonMenuProps]
+  );
 
   const workspaceLimits = getWorkspaceLimits(workspace);
 
@@ -632,41 +828,42 @@ export default function WorkspacePage() {
 
   if (deviceLimitState) {
     return (
-      <main className={pairStyles.page} aria-label="Device limit reached">
-        <div className={pairStyles.card}>
-          <span className={pairStyles.badge}>
+      <main className={styles.initialLoadingShell} aria-label="Device limit reached">
+        <div className={styles.deviceLimitCard}>
+          <span className={styles.deviceLimitBadge}>
             <Lock size={12} aria-hidden="true" />
             End-to-End Encrypted
           </span>
-          <h1 className={pairStyles.title}>
+          <h1 className={styles.emptyTitle}>
             {deviceLimitState.devices.length} of {deviceLimitState.maxDevices} devices paired
           </h1>
-          <p className={pairStyles.desc}>
+          <p className={styles.emptyCopy}>
             Your Free plan includes {deviceLimitState.maxDevices} paired devices. Choose a device to
             replace so this browser can connect.
           </p>
-          {errorMsg && <p className={pairStyles.desc}>{errorMsg}</p>}
-          <div className={pairStyles.replaceBox}>
+          {errorMsg && (
+            <p className={styles.inlineFieldError} role="alert">
+              {errorMsg}
+            </p>
+          )}
+          <div className={styles.deviceLimitList}>
             {deviceLimitState.devices.map((dev) => (
-              <div key={dev.id} className={pairStyles.replaceRow}>
-                <span className={pairStyles.replaceName}>{dev.label}</span>
-                <Button
-                  size="xs"
-                  color="spruce"
-                  loading={replacingDeviceId === dev.id}
+              <div key={dev.id} className={styles.deviceLimitRow}>
+                <span className={styles.deviceLimitName}>{dev.label}</span>
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
                   disabled={Boolean(replacingDeviceId)}
                   onClick={() => void handleReplaceDeviceAtLimit(dev.id)}
                 >
-                  Replace &amp; Continue
-                </Button>
+                  {replacingDeviceId === dev.id ? 'Replacing…' : 'Replace & Continue'}
+                </button>
               </div>
             ))}
           </div>
-          <Button
-            fullWidth
-            size="xs"
-            variant="subtle"
-            color="spruce"
+          <button
+            type="button"
+            className={styles.secondaryBtn}
             disabled={Boolean(replacingDeviceId)}
             onClick={() => {
               void (async () => {
@@ -677,7 +874,7 @@ export default function WorkspacePage() {
             }}
           >
             Sign out
-          </Button>
+          </button>
         </div>
       </main>
     );
@@ -735,12 +932,35 @@ export default function WorkspacePage() {
     );
   }
 
+  if (!workspace && errorMsg) {
+    return (
+      <main className={styles.initialLoadingShell} aria-label="Workspace error">
+        <div className={styles.errorFallbackCard}>
+          <AlertCircle size={24} className={styles.floatingToastIconError} aria-hidden="true" />
+          <h1 className={styles.emptyTitle}>Couldn&apos;t load your workspace</h1>
+          <p className={styles.emptyCopy}>{errorMsg}</p>
+          <button
+            type="button"
+            className={styles.primaryBtn}
+            onClick={() => {
+              setErrorMsg(null);
+              void loadWorkspace();
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <div className={styles.appShell}>
       <main
         className={styles.chatPane}
         aria-label="Personal encrypted chat"
         onDragOver={(e) => {
+          if (missingKey) return;
           e.preventDefault();
           setDragging(true);
         }}
@@ -752,6 +972,7 @@ export default function WorkspacePage() {
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
+          if (missingKey) return;
           void handleSendFiles(e.dataTransfer.files);
         }}
       >
@@ -770,13 +991,45 @@ export default function WorkspacePage() {
           totalItems={items.length}
           counts={counts}
           filter={filter}
+          searchOpen={allSearchOpen}
+          onToggleSearch={onToggleAllSearch}
           onSelectFilter={setFilter}
-          onOpenDevicesModal={() => {
-            setShowQr(true);
-            setQrModalOpen(true);
-          }}
-          mobileAccountMenu={<WorkspaceAccountMenu {...commonMenuProps} menuRef={accountMenuMobileRef} />}
+          onOpenDevicesModal={onOpenDevicesModal}
+          mobileAccountMenu={mobileAccountMenu}
         />
+
+        {filter === 'all' && allSearchOpen && (
+          <div className={styles.allSearchBar}>
+            <div className={styles.searchBox}>
+              <Search size={14} aria-hidden="true" />
+              <input
+                ref={allSearchInputRef}
+                type="search"
+                aria-label="Search all encrypted items"
+                className={styles.searchInput}
+                placeholder="Search notes, links, media, and files…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.currentTarget.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className={styles.floatingToastClose}
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {isOffline && (
+          <div className={styles.offlineBanner} role="status" aria-live="polite">
+            You&apos;re offline — sending and uploads are paused until your connection returns.
+          </div>
+        )}
 
         {(errorMsg || infoMsg || undoDelete) && (
           <div className={styles.toastAnchor}>
@@ -836,14 +1089,23 @@ export default function WorkspacePage() {
             setRecoveryDraft={setRecoveryDraft}
             unlockingKey={unlockingKey}
             onUnlockWithLink={handleUnlockWithLink}
-            onUnlocked={loadWorkspace}
+            onUnlocked={async (source) => {
+              if (source === 'device') {
+                setNeedsPasswordSync(true);
+              } else if (source === 'reset') {
+                setNeedsPasswordSync(false);
+                setItems([]);
+              }
+              await loadWorkspace();
+            }}
             setErrorMsg={setErrorMsg}
             setInfoMsg={setInfoMsg}
           />
         ) : workspace ? (
           <WorkspaceKeySetupAndApproveBanners
             workspace={workspace}
-            onWrappedSaved={loadWorkspace}
+            needsPasswordSync={needsPasswordSync}
+            onDismissPasswordSync={() => setNeedsPasswordSync(false)}
             setErrorMsg={setErrorMsg}
             setInfoMsg={setInfoMsg}
           />
@@ -882,20 +1144,13 @@ export default function WorkspacePage() {
               togglePin={togglePin}
               downloadingId={downloadingId}
               copiedId={copiedId}
-              onCopyText={(id, value) => {
-                void navigator.clipboard.writeText(value);
-                setCopiedId(id);
-                window.setTimeout(() => setCopiedId(null), 1200);
-              }}
-              onPreview={(item) => void handlePreview(item)}
-              onDownload={(item) => void handleDownload(item)}
-              onBulkDownload={() => void handleBulkDownload()}
-              onBulkDelete={() => void handleBulkDelete()}
-              onEditItem={(item) => {
-                setEditingItem(item);
-                setEditDraft(item.bodyText ?? '');
-              }}
-              onDeleteItem={(id) => void handleDelete(id)}
+              onCopyText={onCopyItemText}
+              onPreview={onPreviewItem}
+              onDownload={onDownloadItem}
+              onBulkDownload={onBulkDownloadItems}
+              onBulkDelete={onBulkDeleteItems}
+              onEditItem={onEditItemModal}
+              onDeleteItem={onDeleteItemById}
             />
           ) : (
             <WorkspaceStream
@@ -908,29 +1163,18 @@ export default function WorkspacePage() {
               pinnedIds={pinnedIds}
               togglePin={togglePin}
               copiedId={copiedId}
-              onCopyText={(id, value) => {
-                void navigator.clipboard.writeText(value);
-                setCopiedId(id);
-                window.setTimeout(() => setCopiedId(null), 1200);
-              }}
+              onCopyText={onCopyItemText}
               selectedBubbleId={selectedBubbleId}
               setSelectedBubbleId={setSelectedBubbleId}
               downloadingId={downloadingId}
-              workspaceLimits={workspaceLimits}
-              onPreview={(item) => void handlePreview(item)}
-              onDownload={(item) => void handleDownload(item)}
-              onEditItem={(item) => {
-                setEditingItem(item);
-                setEditDraft(item.bodyText ?? '');
-              }}
-              onDeleteItem={(id) => void handleDelete(id)}
-              onTriggerUpload={() => fileInputRef.current?.click()}
-              onTriggerPair={() => {
-                setShowQr(true);
-                if (typeof window !== 'undefined' && window.innerWidth <= 920) {
-                  setQrModalOpen(true);
-                }
-              }}
+              previewUrls={previewUrls}
+              onPreview={onPreviewItem}
+              onDownload={onDownloadItem}
+              onEditItem={onEditItemModal}
+              onDeleteItem={onDeleteItemById}
+              onTriggerUpload={onTriggerUpload}
+              onTriggerPair={onTriggerPair}
+              showQr={showQr}
               bottomRef={bottomRef}
             />
           )}
@@ -944,7 +1188,7 @@ export default function WorkspacePage() {
           uploadStatus !== null) && (
           <WorkspaceComposer
             filter={filter}
-            sending={sending}
+            sending={sending || isOffline}
             draft={draft}
             setDraft={setDraft}
             uploadStatus={uploadStatus}
@@ -965,15 +1209,11 @@ export default function WorkspacePage() {
       </main>
 
       <WorkspaceRailPanel
-        desktopMenuProps={{ ...commonMenuProps, menuRef: accountMenuDesktopRef, showLabel: true }}
+        desktopMenuProps={desktopMenuProps}
         pinnedItems={pinnedItems}
         copiedId={copiedId}
-        onCopyPinned={(id, value) => {
-          void navigator.clipboard.writeText(value);
-          setCopiedId(id);
-          window.setTimeout(() => setCopiedId(null), 1200);
-        }}
-        onPreview={(item) => void handlePreview(item)}
+        onCopyPinned={onCopyItemText}
+        onPreview={onPreviewItem}
         usedBytes={usedBytes}
         workspaceLimits={workspaceLimits}
         vaultBreakdown={vaultBreakdown}
@@ -990,18 +1230,14 @@ export default function WorkspacePage() {
         setNameDraft={setNameDraft}
         confirmDisconnectId={confirmDisconnectId}
         setConfirmDisconnectId={setConfirmDisconnectId}
-        onRemoveDevice={(id) => void handleRemoveDevice(id)}
+        onRemoveDevice={onRemoveDeviceCb}
         showQr={showQr}
         setShowQr={setShowQr}
         pairUrl={pairUrl}
         pairCopied={pairCopied}
-        onCopyPairUrl={() => {
-          void navigator.clipboard.writeText(pairUrl);
-          setPairCopied(true);
-          window.setTimeout(() => setPairCopied(false), 1800);
-        }}
+        onCopyPairUrl={onCopyPairUrl}
         qrModalOpen={qrModalOpen}
-        onCloseQrModal={() => setQrModalOpen(false)}
+        onCloseQrModal={onCloseQrModal}
       />
 
       <FeedbackModal
@@ -1031,6 +1267,12 @@ export default function WorkspacePage() {
         onClose={() => setDeleteAccountOpen(false)}
         onConfirmTextChange={setDeleteConfirmText}
         onConfirm={() => void handleDeleteAccount()}
+      />
+
+      <ProUpgradeModal
+        opened={upgradeModalOpen}
+        onClose={() => setUpgradeModalOpen(false)}
+        onContinue={(interval) => void handleStartCheckout(interval)}
       />
 
       <WorkspacePreviewModal

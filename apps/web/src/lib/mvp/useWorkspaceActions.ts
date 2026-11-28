@@ -58,6 +58,7 @@ interface UseWorkspaceActionsArgs {
   setRecoveryDraft: Dispatch<SetStateAction<string>>;
   setUnlockingKey: Dispatch<SetStateAction<boolean>>;
   setMissingKey: Dispatch<SetStateAction<boolean>>;
+  setNeedsPasswordSync?: Dispatch<SetStateAction<boolean>>;
   setUndoDelete: Dispatch<SetStateAction<{ id: string; label: string } | null>>;
   setErrorMsg: Dispatch<SetStateAction<string | null>>;
   setInfoMsg: Dispatch<SetStateAction<string | null>>;
@@ -115,6 +116,7 @@ export function useWorkspaceActions({
   setRecoveryDraft,
   setUnlockingKey,
   setMissingKey,
+  setNeedsPasswordSync,
   setUndoDelete,
   setErrorMsg,
   setInfoMsg,
@@ -494,6 +496,7 @@ export function useWorkspaceActions({
       await saveWorkspaceKey(workspace.id, candidate);
       setRecoveryDraft('');
       setMissingKey(false);
+      setNeedsPasswordSync?.(true);
       setInfoMsg('Workspace unlocked.');
       await loadWorkspace();
     } catch {

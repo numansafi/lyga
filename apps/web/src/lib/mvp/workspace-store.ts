@@ -1364,8 +1364,10 @@ export async function getWorkspaceWrappedKey(
 
 export async function saveWorkspaceWrappedKey(
   workspaceId: string,
-  input: WorkspaceWrappedKeyRow
+  input: WorkspaceWrappedKeyRow,
+  options?: { allowRotate?: boolean }
 ): Promise<{ ok: true } | { ok: false; reason: 'not_found' | 'fingerprint_mismatch' }> {
+  const allowRotate = options?.allowRotate === true;
   const patch: Partial<WorkspaceRecord> = {
     wrapped_wmk: input.wrappedWmk,
     wmk_salt: input.salt,
@@ -1385,7 +1387,12 @@ export async function saveWorkspaceWrappedKey(
     if (fetchErr) throw new Error(`Supabase wrapped key read error: ${fetchErr.message}`);
     if (!existing) return { ok: false, reason: 'not_found' };
     const row = existing as Pick<WorkspaceRecord, 'id' | 'wrapped_wmk' | 'wmk_fingerprint'>;
-    if (row.wrapped_wmk && row.wmk_fingerprint && row.wmk_fingerprint !== input.fingerprint) {
+    if (
+      !allowRotate &&
+      row.wrapped_wmk &&
+      row.wmk_fingerprint &&
+      row.wmk_fingerprint !== input.fingerprint
+    ) {
       return { ok: false, reason: 'fingerprint_mismatch' };
     }
     const { error: updateErr } = await supabase
@@ -1401,7 +1408,12 @@ export async function saveWorkspaceWrappedKey(
     const data = await readLocalData();
     const ws = data.workspaces.find((w) => w.id === workspaceId);
     if (!ws) return { ok: false, reason: 'not_found' };
-    if (ws.wrapped_wmk && ws.wmk_fingerprint && ws.wmk_fingerprint !== input.fingerprint) {
+    if (
+      !allowRotate &&
+      ws.wrapped_wmk &&
+      ws.wmk_fingerprint &&
+      ws.wmk_fingerprint !== input.fingerprint
+    ) {
       return { ok: false, reason: 'fingerprint_mismatch' };
     }
     Object.assign(ws, patch);
@@ -1409,4 +1421,19 @@ export async function saveWorkspaceWrappedKey(
     publishWorkspaceEvent(workspaceId);
     return { ok: true };
   });
+}
+
+/**
+ * Permanently clear all encrypted workspace items/blobs and replace the wrapped master key
+ * when the user has lost all recovery methods and chooses to start fresh.
+ */
+export async function resetWorkspaceKeyAndFeed(
+  workspaceId: string,
+  deviceId: string,
+  input: WorkspaceWrappedKeyRow
+): Promise<boolean> {
+  const cleared = await clearWorkspaceFeed(workspaceId, deviceId);
+  if (!cleared) return false;
+  const saved = await saveWorkspaceWrappedKey(workspaceId, input, { allowRotate: true });
+  return saved.ok;
 }

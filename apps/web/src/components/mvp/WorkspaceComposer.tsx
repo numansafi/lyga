@@ -60,9 +60,14 @@ export function WorkspaceComposer({
   onCancelUpload,
 }: WorkspaceComposerProps) {
   const attachBtnRef = useRef<HTMLButtonElement | null>(null);
+  const attachPopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!attachMenuOpen) return;
+    const firstItem = attachPopoverRef.current?.querySelector<HTMLButtonElement>(
+      '[role="menuitem"]:not(:disabled)'
+    );
+    firstItem?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAttachMenuOpen(false);
@@ -88,7 +93,7 @@ export function WorkspaceComposer({
               <span className={styles.uploadStatusMeta}>
                 {uploadStatus.stage} · {uploadStatus.pct}%
               </span>
-              {uploadStatus.stage === 'Uploading' && (
+              {uploadStatus.stage !== 'Saving' && (
                 <button
                   type="button"
                   className={styles.uploadCancelBtn}
@@ -150,11 +155,36 @@ export function WorkspaceComposer({
         }}
       />
 
-      {filter === 'all' ? (
+      {filter === 'all' || filter === 'text' || filter === 'link' ? (
         <div className={styles.composerBar}>
           <div className={styles.attachMenuWrap} ref={attachMenuWrapRef}>
             {attachMenuOpen && (
-              <div className={styles.attachPopover} role="menu" aria-label="Attach to My Lyga">
+              <div
+                ref={attachPopoverRef}
+                className={styles.attachPopover}
+                role="menu"
+                aria-label="Attach to My Lyga"
+                onKeyDown={(e) => {
+                  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+                  const items = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                      '[role="menuitem"]:not(:disabled)'
+                    )
+                  );
+                  if (items.length === 0) return;
+                  e.preventDefault();
+                  const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+                  const nextIdx =
+                    e.key === 'Home'
+                      ? 0
+                      : e.key === 'End'
+                        ? items.length - 1
+                        : e.key === 'ArrowDown'
+                          ? (idx + 1) % items.length
+                          : (idx - 1 + items.length) % items.length;
+                  items[nextIdx]?.focus();
+                }}
+              >
                 <button
                   type="button"
                   role="menuitem"
@@ -231,9 +261,21 @@ export function WorkspaceComposer({
           <textarea
             ref={textareaRef}
             rows={1}
-            aria-label="Send a note, link, or file"
+            aria-label={
+              filter === 'text'
+                ? 'Write a note'
+                : filter === 'link'
+                  ? 'Paste a link'
+                  : 'Send a note, link, or file'
+            }
             className={styles.composerInput}
-            placeholder="Send a note, link, or file…"
+            placeholder={
+              filter === 'text'
+                ? 'Write a note…'
+                : filter === 'link'
+                  ? 'Paste a link…'
+                  : 'Send a note, link, or file…'
+            }
             value={draft}
             onChange={(e) => setDraft(e.currentTarget.value)}
             onPaste={(e) => {
@@ -272,8 +314,7 @@ export function WorkspaceComposer({
       ) : filter === 'file' || filter === 'media' ? (
         <div className={styles.uploadDockBar}>
           <span className={styles.uploadDockText}>
-            Drop {filter === 'media' ? 'photos or 4K videos' : 'files'} anywhere here to encrypt
-            &amp; upload
+            Add {filter === 'media' ? 'photos or 4K videos' : 'files'} to encrypt &amp; upload
           </span>
           <button
             type="button"

@@ -94,4 +94,46 @@ describe('mvp feed-selectors', () => {
     assert.equal(opts.find((o) => o.id === 'd1')?.dotColor, '#2dd4bf');
     assert.equal(opts.find((o) => o.id === 'd2')?.dotColor, DEVICE_PEER_COLORS[2]);
   });
+
+  it('formats remaining expiry time and flags urgent items under 24h', async () => {
+    const { formatExpiryRemaining } = await import('./feed-selectors.ts');
+    const now = Date.parse('2026-11-28T12:00:00.000Z');
+    assert.deepEqual(formatExpiryRemaining(null, now), {
+      label: 'Never expires',
+      urgent: false,
+    });
+    assert.deepEqual(formatExpiryRemaining('2026-11-28T12:30:00.000Z', now), {
+      label: '<1h left',
+      urgent: true,
+    });
+    assert.deepEqual(formatExpiryRemaining('2026-11-28T18:00:00.000Z', now), {
+      label: '6h left',
+      urgent: true,
+    });
+    assert.deepEqual(formatExpiryRemaining('2026-12-01T12:00:00.000Z', now), {
+      label: '3d left',
+      urgent: false,
+    });
+  });
+
+  it('determines own feed item consistently across active and disconnected devices', async () => {
+    const { isOwnFeedItem } = await import('./feed-selectors.ts');
+    const item = makeItem({ id: 'x', kind: 'text', title: 'hi' });
+    item.meta.senderDeviceId = 'old-win';
+    item.meta.senderLabel = 'Windows PC · Chrome';
+
+    assert.equal(
+      isOwnFeedItem(item, 'new-win', 'Windows PC · Chrome', [
+        { id: 'new-win', label: 'Windows PC · Chrome' },
+      ]),
+      true
+    );
+    assert.equal(
+      isOwnFeedItem(item, 'new-win', 'Windows PC · Chrome', [
+        { id: 'new-win', label: 'Windows PC · Chrome' },
+        { id: 'old-win', label: 'Windows PC · Chrome' },
+      ]),
+      false
+    );
+  });
 });

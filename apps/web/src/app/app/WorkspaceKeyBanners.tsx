@@ -8,12 +8,34 @@ import {
   deriveShortVerificationCode,
   encryptWmkForPublicKey,
   generateApprovalKeyPair,
+  generateWorkspaceKey,
   unwrapWorkspaceKey,
+  wrapWorkspaceKey,
   type WrappedWorkspaceKey,
 } from '@/lib/mvp/crypto';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { getWorkspaceKey, saveWorkspaceKey } from '@/lib/mvp/key-store';
+import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import styles from './Workspace.module.css';
+
+async function verifyAndWrapWithAccountPassword(
+  wmk: string,
+  password: string,
+  workspaceId: string
+): Promise<WrappedWorkspaceKey> {
+  const supabase = getSupabaseBrowser();
+  if (supabase) {
+    const { data: userData } = await supabase.auth.getUser();
+    const email = userData.user?.email;
+    if (email) {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        throw new Error('Incorrect Lyga password. Enter your current account password.');
+      }
+    }
+  }
+  return wrapWorkspaceKey(wmk, password, workspaceId, 'password');
+}
 
 interface PendingApprovalItem {
   id: string;
@@ -23,6 +45,8 @@ interface PendingApprovalItem {
   expiresAt: number;
 }
 
+export type UnlockSource = 'password' | 'device' | 'link' | 'reset';
+
 interface UnlockBannerProps {
   workspace: WorkspaceRecord;
   myDeviceName: string;
@@ -30,7 +54,7 @@ interface UnlockBannerProps {
   setRecoveryDraft: (v: string) => void;
   unlockingKey: boolean;
   onUnlockWithLink: (e: FormEvent) => Promise<void>;
-  onUnlocked: () => Promise<void>;
+  onUnlocked: (source?: UnlockSource) => Promise<void>;
   setErrorMsg: (msg: string | null) => void;
   setInfoMsg: (msg: string | null) => void;
 }
@@ -47,8 +71,14 @@ export function WorkspaceKeyUnlockBanner({
   setInfoMsg,
 }: UnlockBannerProps) {
   const [secret, setSecret] = useState('');
+  const [secretError, setSecretError] = useState<string | null>(null);
   const [unlockingSecret, setUnlockingSecret] = useState(false);
   const [showLinkFallback, setShowLinkFallback] = useState(!workspace.hasWrappedKey);
+  const [showResetFallback, setShowResetFallback] = useState(false);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirm, setResetConfirm] = useState('');
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resettingWorkspace, setResettingWorkspace] = useState(false);
   const [approvalState, setApprovalState] = useState<{
     id: string;
     code: string;
@@ -86,7 +116,7 @@ export function WorkspaceKeyUnlockBanner({
           approvalPrivateKeyRef.current = null;
           setApprovalState(null);
           setInfoMsg('Workspace unlocked from your paired device.');
-          await onUnlocked();
+          await onUnlocked('device');
         }
       } catch {
         // Keep polling until expiry or success.
@@ -103,6 +133,7 @@ export function WorkspaceKeyUnlockBanner({
     e.preventDefault();
     if (!secret.trim()) return;
     setUnlockingSecret(true);
+    setSecretError(null);
     setErrorMsg(null);
     try {
       const keyRes = await workspaceFetch('/api/mvp/workspace/key', { cache: 'no-store' });
@@ -117,10 +148,18 @@ export function WorkspaceKeyUnlockBanner({
       const wmk = await unwrapWorkspaceKey(data.wrappedKey, secret, workspace.id);
       await saveWorkspaceKey(workspace.id, wmk);
       setSecret('');
+      setSecretError(null);
       setInfoMsg('Workspace unlocked.');
-      await onUnlocked();
-    } catch {
-      setErrorMsg('Incorrect Lyga password. Try again, or use a paired device.');
+      await onUnlocked('password');
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        (err.message.includes('load wrapped key') || err.message.includes('No wrapped key'))
+      ) {
+        setSecretError(err.message);
+      } else {
+        setSecretError('Incorrect Lyga password. Try again, or approve from a paired device.');
+      }
     } finally {
       setUnlockingSecret(false);
     }
@@ -154,6 +193,37 @@ export function WorkspaceKeyUnlockBanner({
     }
   };
 
+  const handleResetWorkspaceKey = async (e: FormEvent) => {
+    e.preventDefault();
+    if (resetConfirm.trim().toUpperCase() !== 'RESET' || resetPassword.length < 6) return;
+    setResettingWorkspace(true);
+    setResetError(null);
+    setErrorMsg(null);
+    try {
+      const newWmk = await generateWorkspaceKey();
+      const wrapped = await verifyAndWrapWithAccountPassword(newWmk, resetPassword, workspace.id);
+      const res = await workspaceFetch('/api/mvp/workspace/key', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...wrapped, reset: true }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(err?.error ?? 'Unable to reset workspace key.');
+      }
+      await saveWorkspaceKey(workspace.id, newWmk);
+      setResetPassword('');
+      setResetConfirm('');
+      setShowResetFallback(false);
+      setInfoMsg('Workspace reset with a new encryption key.');
+      await onUnlocked('reset');
+    } catch (err) {
+      setResetError(err instanceof Error ? err.message : 'Unable to reset workspace key.');
+    } finally {
+      setResettingWorkspace(false);
+    }
+  };
+
   return (
     <div className={styles.recoveryBanner}>
       <div className={styles.recoveryBannerText}>
@@ -171,14 +241,20 @@ export function WorkspaceKeyUnlockBanner({
         <form
           className={`${styles.recoveryBannerRow} ${styles.recoveryBannerRowWrap}`}
           onSubmit={(e) => void handleSecretUnlock(e)}
+          noValidate
         >
           <input
             type="password"
             aria-label="Lyga password"
+            aria-invalid={Boolean(secretError)}
+            aria-describedby={secretError ? 'unlock-secret-error' : undefined}
             className={styles.recoveryInput}
             placeholder="Enter your Lyga password"
             value={secret}
-            onChange={(e) => setSecret(e.currentTarget.value)}
+            onChange={(e) => {
+              setSecret(e.currentTarget.value);
+              if (secretError) setSecretError(null);
+            }}
             autoComplete="current-password"
           />
           <button
@@ -188,6 +264,11 @@ export function WorkspaceKeyUnlockBanner({
           >
             {unlockingSecret ? 'Unlocking…' : 'Unlock'}
           </button>
+          {secretError && (
+            <p id="unlock-secret-error" role="alert" className={styles.inlineFieldError}>
+              {secretError}
+            </p>
+          )}
         </form>
       ) : null}
 
@@ -230,15 +311,78 @@ export function WorkspaceKeyUnlockBanner({
         >
           {showLinkFallback ? 'Hide recovery link' : 'Use backup link'}
         </button>
+
+        <button
+          type="button"
+          className={styles.recoverySecondaryBtn}
+          onClick={() => {
+            setShowResetFallback((v) => !v);
+            setResetError(null);
+          }}
+        >
+          {showResetFallback ? 'Cancel reset' : 'Reset encrypted data'}
+        </button>
       </div>
+
+      {showResetFallback ? (
+        <form
+          className={styles.recoveryDangerCard}
+          onSubmit={(e) => void handleResetWorkspaceKey(e)}
+          noValidate
+        >
+          <p className={styles.recoveryDangerText}>
+            Lost your old password, paired devices, and backup link? This permanently deletes all
+            existing encrypted items and creates a brand-new encryption key.
+          </p>
+          <div className={`${styles.recoveryBannerRow} ${styles.recoveryBannerRowWrap}`}>
+            <input
+              type="password"
+              aria-label="Current Lyga password"
+              className={styles.recoveryInput}
+              placeholder="Enter your current Lyga password"
+              value={resetPassword}
+              onChange={(e) => {
+                setResetPassword(e.currentTarget.value);
+                if (resetError) setResetError(null);
+              }}
+              autoComplete="current-password"
+            />
+            <input
+              type="text"
+              aria-label="Type RESET to confirm"
+              className={styles.recoveryInput}
+              placeholder="Type RESET to confirm"
+              value={resetConfirm}
+              onChange={(e) => setResetConfirm(e.currentTarget.value)}
+            />
+            <button
+              type="submit"
+              className={styles.dangerBtn}
+              disabled={
+                resettingWorkspace ||
+                resetPassword.length < 6 ||
+                resetConfirm.trim().toUpperCase() !== 'RESET'
+              }
+            >
+              {resettingWorkspace ? 'Resetting…' : 'Reset & start fresh'}
+            </button>
+          </div>
+          {resetError && (
+            <p role="alert" className={styles.inlineFieldError}>
+              {resetError}
+            </p>
+          )}
+        </form>
+      ) : null}
 
       {showLinkFallback ? (
         <form className={styles.recoveryBannerRow} onSubmit={(e) => void onUnlockWithLink(e)}>
           <input
             type="password"
             aria-label="Backup recovery link"
+            autoComplete="off"
             className={styles.recoveryInput}
-            placeholder="Paste backup recovery link (#wmk=...)"
+            placeholder="Paste your saved recovery link"
             value={recoveryDraft}
             onChange={(e) => setRecoveryDraft(e.currentTarget.value)}
           />
@@ -251,24 +395,40 @@ export function WorkspaceKeyUnlockBanner({
           </button>
         </form>
       ) : null}
+
+      <details className={styles.keyHelpDetails}>
+        <summary>How encryption keys work</summary>
+        <p>
+          Your encryption key stays on your devices and is never stored unencrypted on Lyga servers.
+          Unlock this browser using your Lyga password, 1-tap approval from an already paired
+          device, or the backup recovery link you saved.
+        </p>
+      </details>
     </div>
   );
 }
 
 interface SetupAndApproveProps {
   workspace: WorkspaceRecord;
-  onWrappedSaved: () => Promise<void>;
+  needsPasswordSync?: boolean;
+  onDismissPasswordSync?: () => void;
   setErrorMsg: (msg: string | null) => void;
   setInfoMsg: (msg: string | null) => void;
 }
 
 export function WorkspaceKeySetupAndApproveBanners({
   workspace,
+  needsPasswordSync = false,
+  onDismissPasswordSync,
   setErrorMsg,
   setInfoMsg,
 }: SetupAndApproveProps) {
   const [pendingApprovals, setPendingApprovals] = useState<PendingApprovalItem[]>([]);
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const [syncPassword, setSyncPassword] = useState('');
+  const [syncingPassword, setSyncingPassword] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const fetchPendingApprovals = useCallback(async () => {
     try {
@@ -283,8 +443,21 @@ export function WorkspaceKeySetupAndApproveBanners({
 
   useEffect(() => {
     void fetchPendingApprovals();
-    const timer = window.setInterval(() => void fetchPendingApprovals(), 5000);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        void fetchPendingApprovals();
+      }
+    }, 5000);
+    const onVisibility = () => {
+      if (!document.hidden) {
+        void fetchPendingApprovals();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [fetchPendingApprovals]);
 
   const handleApproveDevice = async (req: PendingApprovalItem) => {
@@ -313,35 +486,131 @@ export function WorkspaceKeySetupAndApproveBanners({
     }
   };
 
-  if (pendingApprovals.length === 0) return null;
+  const handleSyncPassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (syncPassword.length < 6) return;
+    setSyncingPassword(true);
+    setSyncError(null);
+    setErrorMsg(null);
+    try {
+      const wmk = await getWorkspaceKey(workspace.id);
+      if (!wmk) {
+        throw new Error('This device does not have the workspace key.');
+      }
+      const wrapped = await verifyAndWrapWithAccountPassword(wmk, syncPassword, workspace.id);
+      const res = await workspaceFetch('/api/mvp/workspace/key', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(wrapped),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(err?.error ?? 'Unable to sync encryption key.');
+      }
+      setSyncPassword('');
+      onDismissPasswordSync?.();
+      setInfoMsg('Encryption key synced with your current password.');
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Unable to sync encryption key.');
+    } finally {
+      setSyncingPassword(false);
+    }
+  };
+
+  const visibleApprovals = pendingApprovals.filter((req) => !dismissedIds.includes(req.id));
+  if (!needsPasswordSync && visibleApprovals.length === 0) return null;
 
   return (
     <>
-      {pendingApprovals.map((req) => (
+      {needsPasswordSync ? (
+        <div className={styles.recoveryBanner}>
+          <div className={styles.recoveryBannerText}>
+            <Lock size={14} aria-hidden="true" />
+            <span>
+              Sync your encryption key with your current Lyga password so future logins unlock
+              automatically.
+            </span>
+          </div>
+          <form
+            className={`${styles.recoveryBannerRow} ${styles.recoveryBannerRowWrap}`}
+            onSubmit={(e) => void handleSyncPassword(e)}
+            noValidate
+          >
+            <input
+              type="password"
+              aria-label="Current Lyga password"
+              aria-invalid={Boolean(syncError)}
+              aria-describedby={syncError ? 'sync-password-error' : undefined}
+              className={styles.recoveryInput}
+              placeholder="Enter your current Lyga password"
+              value={syncPassword}
+              onChange={(e) => {
+                setSyncPassword(e.currentTarget.value);
+                if (syncError) setSyncError(null);
+              }}
+              autoComplete="current-password"
+            />
+            <button
+              type="submit"
+              className={styles.recoveryUnlockBtn}
+              disabled={syncingPassword || syncPassword.length < 6}
+            >
+              {syncingPassword ? 'Syncing…' : 'Sync key'}
+            </button>
+            <button
+              type="button"
+              className={styles.recoverySecondaryBtn}
+              disabled={syncingPassword}
+              onClick={() => {
+                setSyncPassword('');
+                setSyncError(null);
+                onDismissPasswordSync?.();
+              }}
+            >
+              Dismiss
+            </button>
+            {syncError && (
+              <p id="sync-password-error" role="alert" className={styles.inlineFieldError}>
+                {syncError}
+              </p>
+            )}
+          </form>
+        </div>
+      ) : null}
+      {visibleApprovals.map((req) => (
         <div key={req.id} className={styles.recoveryBanner}>
           <div
-            className={styles.recoveryBannerRow}
-            style={{ alignItems: 'center', justifyContent: 'space-between' }}
+            className={`${styles.recoveryBannerRow} ${styles.recoveryBannerRowBetween}`}
           >
             <div className={styles.recoveryBannerText}>
               <ShieldCheck size={14} aria-hidden="true" />
               <span>
                 <strong>{req.requesterLabel}</strong> wants to unlock your encrypted workspace.
                 Verify match code:{' '}
-                <strong style={{ color: '#5eead4', letterSpacing: '0.12em' }}>
+                <strong className={styles.recoveryVerifyCode}>
                   {req.verificationCode}
                 </strong>
               </span>
             </div>
-            <button
-              type="button"
-              className={styles.recoveryUnlockBtn}
-              disabled={approvingId === req.id}
-              onClick={() => void handleApproveDevice(req)}
-            >
-              <Check size={14} style={{ marginRight: 4, verticalAlign: 'text-bottom' }} />
-              {approvingId === req.id ? 'Approving…' : 'Approve'}
-            </button>
+            <div className={styles.approvalActions}>
+              <button
+                type="button"
+                className={styles.recoverySecondaryBtn}
+                disabled={approvingId === req.id}
+                onClick={() => setDismissedIds((curr) => [...curr, req.id])}
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                className={styles.recoveryUnlockBtn}
+                disabled={approvingId === req.id}
+                onClick={() => void handleApproveDevice(req)}
+              >
+                <Check size={14} className={styles.inlineBtnIcon} aria-hidden="true" />
+                {approvingId === req.id ? 'Approving…' : 'Approve'}
+              </button>
+            </div>
           </div>
         </div>
       ))}

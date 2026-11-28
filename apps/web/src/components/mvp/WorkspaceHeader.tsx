@@ -1,7 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { Lock, Smartphone } from 'lucide-react';
+import { memo, type ReactNode } from 'react';
+import { Lock, Search, Smartphone } from 'lucide-react';
 import type { FeedItemKind } from '@/lib/mvp/constants';
 import type { TabFilter } from '@/lib/mvp/feed-selectors';
 import styles from '@/app/app/Workspace.module.css';
@@ -12,17 +12,21 @@ interface WorkspaceHeaderProps {
   totalItems: number;
   counts: Record<FeedItemKind, number>;
   filter: TabFilter;
+  searchOpen: boolean;
+  onToggleSearch: () => void;
   onSelectFilter: (filter: TabFilter) => void;
   onOpenDevicesModal: () => void;
   mobileAccountMenu: ReactNode;
 }
 
-export function WorkspaceHeader({
+export const WorkspaceHeader = memo(function WorkspaceHeader({
   deviceCount,
   maxDevices,
   totalItems,
   counts,
   filter,
+  searchOpen,
+  onToggleSearch,
   onSelectFilter,
   onOpenDevicesModal,
   mobileAccountMenu,
@@ -42,7 +46,7 @@ export function WorkspaceHeader({
           </svg>
         </div>
         <div className={styles.chatIdentityText}>
-          <h1 className={styles.chatTitle} style={{ margin: 0 }}>
+          <h1 className={styles.chatTitle}>
             My Lyga
           </h1>
           <div className={styles.chatSub}>
@@ -62,7 +66,30 @@ export function WorkspaceHeader({
       </div>
 
       <div className={styles.headerRight}>
-        <div className={styles.filterStrip} role="tablist" aria-label="Filter messages">
+        <div
+          className={styles.filterStrip}
+          role="tablist"
+          aria-label="Filter messages"
+          onKeyDown={(e) => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+            const tabs = Array.from(
+              e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+            );
+            const idx = tabs.indexOf(e.target as HTMLButtonElement);
+            if (idx < 0 || tabs.length === 0) return;
+            e.preventDefault();
+            const nextIdx =
+              e.key === 'Home'
+                ? 0
+                : e.key === 'End'
+                  ? tabs.length - 1
+                  : e.key === 'ArrowRight'
+                    ? (idx + 1) % tabs.length
+                    : (idx - 1 + tabs.length) % tabs.length;
+            tabs[nextIdx]?.focus();
+            tabs[nextIdx]?.click();
+          }}
+        >
           {(
             [
               ['all', 'All', totalItems],
@@ -89,17 +116,32 @@ export function WorkspaceHeader({
         </div>
 
         <div className={styles.headerActions}>
+          {filter === 'all' && (
+            <button
+              type="button"
+              className={`${styles.headerSearchBtn} ${
+                searchOpen ? styles.headerSearchBtnActive : ''
+              }`}
+              aria-label={searchOpen ? 'Close search' : 'Search all items'}
+              aria-expanded={searchOpen}
+              title="Search (/)"
+              onClick={onToggleSearch}
+            >
+              <Search size={14} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             className={styles.mobilePairBtn}
+            aria-label="Open workspace devices, storage, and pinned items"
             onClick={onOpenDevicesModal}
           >
             <Smartphone size={14} aria-hidden="true" />
-            <span>Devices</span>
+            <span>Workspace</span>
           </button>
           <div className={styles.mobileAccountWrap}>{mobileAccountMenu}</div>
         </div>
       </div>
     </header>
   );
-}
+});

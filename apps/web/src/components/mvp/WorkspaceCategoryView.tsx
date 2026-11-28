@@ -1,6 +1,6 @@
 'use client';
 
-import type { Dispatch, SetStateAction } from 'react';
+import { memo, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { Loader } from '@mantine/core';
 import {
   ArrowDownToLine,
@@ -27,6 +27,7 @@ import {
   getFileExtension,
   getLinkPreviewInfo,
   getPreviewKind,
+  isOwnFeedItem,
   type DecryptedFeedItem,
   type DeviceOption,
   type TabFilter,
@@ -65,7 +66,7 @@ interface WorkspaceCategoryViewProps {
   onDeleteItem: (id: string) => void;
 }
 
-export function WorkspaceCategoryView({
+export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
   filter,
   searchQuery,
   setSearchQuery,
@@ -96,8 +97,21 @@ export function WorkspaceCategoryView({
   onEditItem,
   onDeleteItem,
 }: WorkspaceCategoryViewProps) {
-  const visibleIds = Array.from(
-    new Set(categoryGroups.flatMap((g) => g.items.map((it) => it.raw.id)))
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+
+  useEffect(() => {
+    if (selectedIds.length === 0) setConfirmBulkDelete(false);
+  }, [selectedIds.length]);
+
+  useEffect(() => {
+    if (!confirmBulkDelete) return;
+    const timer = window.setTimeout(() => setConfirmBulkDelete(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmBulkDelete]);
+
+  const visibleIds = useMemo(
+    () => Array.from(new Set(categoryGroups.flatMap((g) => g.items.map((it) => it.raw.id)))),
+    [categoryGroups]
   );
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
   const someSelected = !allSelected && visibleIds.some((id) => selectedIds.includes(id));
@@ -256,11 +270,20 @@ export function WorkspaceCategoryView({
               )}
               <button
                 type="button"
-                className={styles.bulkDeleteBtn}
-                onClick={onBulkDelete}
+                className={`${styles.bulkDeleteBtn} ${
+                  confirmBulkDelete ? styles.removeDevConfirm : ''
+                }`}
+                onClick={() => {
+                  if (confirmBulkDelete) {
+                    setConfirmBulkDelete(false);
+                    onBulkDelete();
+                  } else {
+                    setConfirmBulkDelete(true);
+                  }
+                }}
               >
                 <Trash2 size={13} />
-                <span>Delete</span>
+                <span>{confirmBulkDelete ? 'Confirm delete?' : 'Delete'}</span>
               </button>
               <button
                 type="button"
@@ -348,6 +371,7 @@ export function WorkspaceCategoryView({
                       <button
                         type="button"
                         className={styles.mediaTilePreview}
+                        aria-label={`Preview ${item.meta.fileName || item.meta.title}`}
                         onClick={() => onPreview(item)}
                       >
                         {thumbUrl ? (
@@ -398,8 +422,7 @@ export function WorkspaceCategoryView({
                 {group.items.map((item) => {
                   const kind = item.raw.kind;
                   const isFile = kind === 'media' || kind === 'file';
-                  const isSelf =
-                    !item.meta.senderDeviceId || item.meta.senderDeviceId === deviceId;
+                  const isSelf = isOwnFeedItem(item, deviceId, myDeviceName, deviceOptions);
                   const senderId = item.meta.senderDeviceId ?? deviceId ?? '';
                   const senderOpt = deviceOptionMap.get(senderId);
                   const senderName = isSelf
@@ -643,4 +666,4 @@ export function WorkspaceCategoryView({
       )}
     </div>
   );
-}
+});

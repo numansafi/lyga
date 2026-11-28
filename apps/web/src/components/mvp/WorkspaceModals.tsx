@@ -1,6 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { Modal } from '@mantine/core';
+import { Check, Sparkles } from 'lucide-react';
+import { PLANS } from '@/lib/pricingplan';
 import styles from '@/app/app/Workspace.module.css';
 
 const DARK_MODAL_CLASSNAMES = {
@@ -39,6 +42,7 @@ export function FeedbackModal({
       title="Send feedback"
       centered
       classNames={DARK_MODAL_CLASSNAMES}
+      closeButtonProps={{ 'aria-label': 'Close modal' }}
     >
       {sent ? (
         <p className={`${styles.modalConfirmCopy} ${styles.modalConfirmSuccess}`}>
@@ -75,6 +79,12 @@ export function FeedbackModal({
             placeholder="Tell us what's working, what broke, or what you'd love next…"
             value={text}
             onChange={(e) => onTextChange(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !submitting && text.trim()) {
+                e.preventDefault();
+                onSubmit();
+              }
+            }}
           />
           <div className={styles.modalActions}>
             <button type="button" className={styles.secondaryBtn} onClick={onClose}>
@@ -115,6 +125,7 @@ export function ClearFeedModal({
       title="Clear all storage?"
       centered
       classNames={DARK_MODAL_CLASSNAMES}
+      closeButtonProps={{ 'aria-label': 'Close modal' }}
     >
       <div className={styles.modalStack}>
         <p className={styles.modalConfirmCopy}>
@@ -162,6 +173,7 @@ export function DeleteAccountModal({
       title="Delete account"
       centered
       classNames={DARK_MODAL_CLASSNAMES}
+      closeButtonProps={{ 'aria-label': 'Close modal' }}
     >
       <div className={styles.modalStack}>
         <p className={styles.modalConfirmCopy}>
@@ -216,6 +228,7 @@ export function EditItemModal({
       title="Edit message"
       centered
       classNames={DARK_MODAL_CLASSNAMES}
+      closeButtonProps={{ 'aria-label': 'Close modal' }}
     >
       <div className={styles.previewModalBody}>
         <textarea
@@ -224,6 +237,12 @@ export function EditItemModal({
           aria-label="Edit message text"
           value={draft}
           onChange={(e) => onDraftChange(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !saving && draft.trim()) {
+              e.preventDefault();
+              onSave();
+            }
+          }}
         />
         <div className={styles.previewFooter}>
           <span className={styles.previewMetaText}>Re-encrypts for all paired devices</span>
@@ -240,6 +259,90 @@ export function EditItemModal({
               <span>{saving ? 'Saving…' : 'Save changes'}</span>
             </button>
           </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function ProUpgradeModal({
+  opened,
+  onClose,
+  onContinue,
+}: {
+  opened: boolean;
+  onClose: () => void;
+  onContinue: (interval: 'monthly' | 'yearly') => void;
+}) {
+  const [interval, setInterval] = useState<'monthly' | 'yearly'>('yearly');
+
+  return (
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title="Upgrade to Lyga Pro"
+      centered
+      classNames={DARK_MODAL_CLASSNAMES}
+      closeButtonProps={{ 'aria-label': 'Close modal' }}
+    >
+      <div className={styles.modalStack}>
+        <div className={styles.feedbackPills} role="group" aria-label="Billing interval">
+          <button
+            type="button"
+            aria-pressed={interval === 'yearly'}
+            className={`${styles.feedbackPill} ${
+              interval === 'yearly' ? styles.feedbackPillActive : ''
+            }`}
+            onClick={() => setInterval('yearly')}
+          >
+            Yearly · £3.75/mo (Save 25%)
+          </button>
+          <button
+            type="button"
+            aria-pressed={interval === 'monthly'}
+            className={`${styles.feedbackPill} ${
+              interval === 'monthly' ? styles.feedbackPillActive : ''
+            }`}
+            onClick={() => setInterval('monthly')}
+          >
+            Monthly · £5/mo
+          </button>
+        </div>
+
+        <ul className={styles.proFeatureList}>
+          <li>
+            <Check size={14} aria-hidden="true" />
+            <span>{PLANS.pro.maxFileLabel} max per file (original quality)</span>
+          </li>
+          <li>
+            <Check size={14} aria-hidden="true" />
+            <span>{PLANS.pro.maxStorageLabel} encrypted storage</span>
+          </li>
+          <li>
+            <Check size={14} aria-hidden="true" />
+            <span>Files never auto-expire</span>
+          </li>
+          <li>
+            <Check size={14} aria-hidden="true" />
+            <span>Up to {PLANS.pro.maxDevices} paired devices</span>
+          </li>
+        </ul>
+
+        <div className={styles.modalActions}>
+          <button type="button" className={styles.secondaryBtn} onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles.primaryBtn}
+            onClick={() => {
+              onClose();
+              onContinue(interval);
+            }}
+          >
+            <Sparkles size={13} className={styles.inlineBtnIcon} aria-hidden="true" />
+            <span>Continue to checkout →</span>
+          </button>
         </div>
       </div>
     </Modal>
