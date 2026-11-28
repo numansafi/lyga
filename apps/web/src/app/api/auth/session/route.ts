@@ -2,16 +2,24 @@ import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { AUTH_COOKIE_NAME, decodeAuthToken, encodeAuthToken } from '@/lib/mvp/auth';
-import { SESSION_COOKIE_NAME } from '@/lib/mvp/session';
+import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
+import { getWorkspaceState } from '@/lib/mvp/workspace-store';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 
 export async function GET() {
   const cookieStore = await cookies();
   const session = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
-  if (!session) {
-    return NextResponse.json({ authenticated: false }, { status: 401 });
+  if (session) {
+    return NextResponse.json({ authenticated: true, user: session });
   }
-  return NextResponse.json({ authenticated: true, user: session });
+  const wsSession = decodeSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  if (wsSession) {
+    const state = await getWorkspaceState(wsSession.workspaceId, wsSession.deviceId);
+    if (state) {
+      return NextResponse.json({ authenticated: true, workspaceId: wsSession.workspaceId });
+    }
+  }
+  return NextResponse.json({ authenticated: false }, { status: 401 });
 }
 
 export async function POST(req: Request) {

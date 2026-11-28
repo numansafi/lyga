@@ -1,7 +1,7 @@
 'use client';
 
 import type { Dispatch, SetStateAction } from 'react';
-import { Button, Loader } from '@mantine/core';
+import { Loader } from '@mantine/core';
 import {
   ArrowDownToLine,
   Check,
@@ -161,6 +161,7 @@ export function WorkspaceCategoryView({
             </button>
             <button
               type="button"
+              aria-pressed={deviceFilter === 'all'}
               className={`${styles.devicePill} ${
                 deviceFilter === 'all' ? styles.devicePillActive : ''
               }`}
@@ -172,6 +173,7 @@ export function WorkspaceCategoryView({
               <button
                 key={dev.id}
                 type="button"
+                aria-pressed={deviceFilter === dev.id}
                 className={`${styles.devicePill} ${
                   deviceFilter === dev.id ? styles.devicePillActive : ''
                 }`}
@@ -200,6 +202,7 @@ export function WorkspaceCategoryView({
               <button
                 key={key}
                 type="button"
+                aria-pressed={sortBy === key}
                 className={`${styles.sortBtn} ${sortBy === key ? styles.sortBtnActive : ''}`}
                 onClick={() => setSortBy(key)}
               >
@@ -275,18 +278,28 @@ export function WorkspaceCategoryView({
 
       {categoryGroups.length === 0 ? (
         <div className={styles.emptyThread}>
-          <div>No matching items in this category.</div>
+          <div className={styles.emptyCopy}>
+            {searchQuery || deviceFilter !== 'all'
+              ? 'No items match your current filter.'
+              : filter === 'text'
+                ? 'No notes saved yet. Send a note from the All tab to keep it here.'
+                : filter === 'media'
+                  ? 'No photos or videos yet. Upload full-quality media below.'
+                  : filter === 'link'
+                    ? 'No saved links yet. Paste a URL in All to capture it here.'
+                    : 'No files yet. Drop or upload documents below.'}
+          </div>
           {(searchQuery || deviceFilter !== 'all') && (
-            <Button
-              size="xs"
-              variant="light"
+            <button
+              type="button"
+              className={styles.secondaryBtn}
               onClick={() => {
                 setSearchQuery('');
                 setDeviceFilter('all');
               }}
             >
               Clear filters
-            </Button>
+            </button>
           )}
         </div>
       ) : (
@@ -341,6 +354,8 @@ export function WorkspaceCategoryView({
                           <img
                             src={thumbUrl}
                             alt={item.meta.fileName || item.meta.title}
+                            loading="lazy"
+                            decoding="async"
                             className={styles.mediaTileImg}
                           />
                         ) : (
@@ -440,6 +455,8 @@ export function WorkspaceCategoryView({
                               <img
                                 src={thumbUrl}
                                 alt={item.meta.fileName || item.meta.title}
+                                loading="lazy"
+                                decoding="async"
                                 className={styles.thumbImg}
                               />
                             </button>
@@ -458,6 +475,8 @@ export function WorkspaceCategoryView({
                             <img
                               src={linkInfo.youtubeThumbUrl}
                               alt={linkInfo.hostname}
+                              loading="lazy"
+                              decoding="async"
                               className={styles.thumbImg}
                             />
                           </a>
@@ -466,6 +485,8 @@ export function WorkspaceCategoryView({
                             <img
                               src={linkInfo.faviconUrl}
                               alt=""
+                              loading="lazy"
+                              decoding="async"
                               className={styles.linkFavicon}
                             />
                           </div>

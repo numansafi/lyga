@@ -11,6 +11,8 @@ import {
 } from '@/lib/mvp/crypto';
 import { downloadV2Streamed } from '@/lib/mvp/multipart-client';
 import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
+import type { WorkspaceDeviceSummary } from '@/lib/mvp/useWorkspaceSync';
+import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { deleteWorkspaceKey, saveWorkspaceKey } from '@/lib/mvp/key-store';
 import { exportItemsToZip } from '@/lib/mvp/workspace-blobs';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
@@ -22,8 +24,8 @@ interface UseWorkspaceActionsArgs {
   hkdfKey: CryptoKey | null;
   items: DecryptedFeedItem[];
   setItems: Dispatch<SetStateAction<DecryptedFeedItem[]>>;
-  devices: Array<{ id: string; label: string }>;
-  setDevices: Dispatch<SetStateAction<Array<{ id: string; label: string }>>>;
+  devices: WorkspaceDeviceSummary[];
+  setDevices: Dispatch<SetStateAction<WorkspaceDeviceSummary[]>>;
   deviceCount: number;
   setDeviceCount: Dispatch<SetStateAction<number>>;
   deviceFilter: string;
@@ -179,7 +181,7 @@ export function useWorkspaceActions({
     setClearingFeed(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/mvp/items?all=true', { method: 'DELETE' });
+      const res = await workspaceFetch('/api/mvp/items?all=true', { method: 'DELETE' });
       if (!res.ok) {
         setErrorMsg('Unable to clear feed.');
         return;
@@ -207,7 +209,7 @@ export function useWorkspaceActions({
     setFeedbackSubmitting(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/mvp/feedback', {
+      const res = await workspaceFetch('/api/mvp/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ category: feedbackCategory, message: trimmed }),
@@ -234,7 +236,7 @@ export function useWorkspaceActions({
     setDeletingAccount(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/mvp/workspace', { method: 'DELETE' });
+      const res = await workspaceFetch('/api/mvp/workspace', { method: 'DELETE' });
       if (!res.ok) {
         setErrorMsg('Unable to delete account.');
         return;
@@ -338,7 +340,7 @@ export function useWorkspaceActions({
         encryptString(cryptoKey, JSON.stringify(nextMeta)),
         encryptString(cryptoKey, text),
       ]);
-      const res = await fetch('/api/mvp/items', {
+      const res = await workspaceFetch('/api/mvp/items', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -379,7 +381,7 @@ export function useWorkspaceActions({
 
   const performServerDelete = async (id: string, target?: DecryptedFeedItem) => {
     try {
-      const res = await fetch(`/api/mvp/items?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const res = await workspaceFetch(`/api/mvp/items?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('delete failed');
     } catch {
       if (target) {
@@ -515,7 +517,7 @@ export function useWorkspaceActions({
       setDeviceFilter('all');
     }
 
-    const res = await fetch(`/api/mvp/devices?id=${encodeURIComponent(targetDeviceId)}`, {
+    const res = await workspaceFetch(`/api/mvp/devices?id=${encodeURIComponent(targetDeviceId)}`, {
       method: 'DELETE',
     });
     if (!res.ok) {

@@ -41,7 +41,7 @@ export function FeedbackModal({
       classNames={DARK_MODAL_CLASSNAMES}
     >
       {sent ? (
-        <p className={styles.modalConfirmCopy} style={{ color: '#5eead4' }}>
+        <p className={`${styles.modalConfirmCopy} ${styles.modalConfirmSuccess}`}>
           Thanks — your feedback has been sent!
         </p>
       ) : (
@@ -227,14 +227,19 @@ export function EditItemModal({
         />
         <div className={styles.previewFooter}>
           <span className={styles.previewMetaText}>Re-encrypts for all paired devices</span>
-          <button
-            type="button"
-            className={styles.saveBtnIn}
-            disabled={saving || !draft.trim()}
-            onClick={onSave}
-          >
-            <span>{saving ? 'Saving…' : 'Save changes'}</span>
-          </button>
+          <div className={styles.modalActions}>
+            <button type="button" className={styles.secondaryBtn} onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              disabled={saving || !draft.trim()}
+              onClick={onSave}
+            >
+              <span>{saving ? 'Saving…' : 'Save changes'}</span>
+            </button>
+          </div>
         </div>
       </div>
     </Modal>

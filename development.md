@@ -45,6 +45,10 @@
 | 2026-11-22 | Keep homepage copy platform-agnostic (**phone and computer**), using `iPhone + Windows` only as an outreach wedge | Prevents Android/Mac/Linux visitors from bouncing on the landing page while still letting PostHog `device_combo_selected` measure which setup converts best. |
 
 ## Changelog
+- **2026-11-28 (Unified Device Identity, QR/Email Replacement & `0012`/`0013` Migrations):**
+  - Added `client_instance_id` (`lyga_browser_id`) and persistent `color_slot` (`0..3`) in `supabase/migrations/0012_device_identity_and_color.sql` plus `supabase/migrations/0013_qr_login_challenges.sql`.
+  - Unified device resolution around `resolveOrAttachUserWorkspace` & `pairDeviceByCode` (with `23505` insert-conflict recovery and explicit `device_limit`), added `POST /api/mvp/workspace/replace-device` (`Replace & Continue`), and added one-tap `Replace & Unlock` with active-challenge verification on `/qr-approve`.
+  - Standardized server-authoritative device names, `DEVICE_PEER_COLORS` parity across Devices drawer and chat bubbles, `isSelf` isolation for duplicate OS labels, SSE `401` enforcement, `syncWrappedKeyForPasswordAuth` key-clobber guard (`hasExistingData`), and `workspaceFetch` `401` disconnect redirect.
 - **2026-11-28 (Sentry, IaC, Workspace Refactor, Sync PIN & Approval Hardening):**
   - Added `@sentry/nextjs` (`lyga/lyga-web`, EU region `de.sentry.io`) with Vercel `environment` separation (`preview` vs `production`), CSP `connect-src` allowlist, and E2EE `#wmk=`/`#key=`/`#k=` scrubbing (`sentry-scrub.ts` + tests).
   - Added `.github/dependabot.yml` (weekly `npm` updates) and `vercel.json` (explicit Next.js build/region config for pre-prod and prod).

@@ -1,7 +1,6 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Button } from '@mantine/core';
 import { Lock, Smartphone } from 'lucide-react';
 import type { FeedItemKind } from '@/lib/mvp/constants';
 import type { TabFilter } from '@/lib/mvp/feed-selectors';
@@ -90,15 +89,14 @@ export function WorkspaceHeader({
         </div>
 
         <div className={styles.headerActions}>
-          <Button
-            size="xs"
-            variant="light"
+          <button
+            type="button"
             className={styles.mobilePairBtn}
-            leftSection={<Smartphone size={14} />}
             onClick={onOpenDevicesModal}
           >
-            Devices
-          </Button>
+            <Smartphone size={14} aria-hidden="true" />
+            <span>Devices</span>
+          </button>
           <div className={styles.mobileAccountWrap}>{mobileAccountMenu}</div>
         </div>
       </div>

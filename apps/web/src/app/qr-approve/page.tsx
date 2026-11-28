@@ -8,10 +8,18 @@ import { getWorkspaceKey } from '@/lib/mvp/key-store';
 import { encryptWmkForQr } from '@/lib/mvp/qr-crypto';
 import styles from '../pair/Pair.module.css';
 
+interface WorkspaceDevice {
+  id: string;
+  label: string;
+}
+
 interface WorkspaceResponse {
   workspace: {
     id: string;
+    max_devices: number;
   };
+  devices: WorkspaceDevice[];
+  deviceId: string;
 }
 
 export default function QrApprovePage() {
@@ -22,6 +30,10 @@ export default function QrApprovePage() {
   const [challengeId, setChallengeId] = useState('');
   const [publicKeyB64, setPublicKeyB64] = useState('');
   const [workspaceId, setWorkspaceId] = useState('');
+  const [currentDeviceId, setCurrentDeviceId] = useState('');
+  const [maxDevices, setMaxDevices] = useState(2);
+  const [devices, setDevices] = useState<WorkspaceDevice[]>([]);
+  const [approvingTarget, setApprovingTarget] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -53,6 +65,9 @@ export default function QrApprovePage() {
       const data = (await res.json()) as WorkspaceResponse;
       if (!active) return;
       setWorkspaceId(data.workspace.id);
+      setCurrentDeviceId(data.deviceId ?? '');
+      setMaxDevices(data.workspace.max_devices ?? 2);
+      setDevices(Array.isArray(data.devices) ? data.devices : []);
       setStatus('ready');
     }
 
@@ -62,8 +77,9 @@ export default function QrApprovePage() {
     };
   }, []);
 
-  const handleApprove = async () => {
+  const handleApprove = async (replaceDeviceId?: string) => {
     setStatus('approving');
+    setApprovingTarget(replaceDeviceId ?? 'direct');
     try {
       const wmk = await getWorkspaceKey(workspaceId);
       if (!wmk) {
@@ -79,6 +95,7 @@ export default function QrApprovePage() {
         body: JSON.stringify({
           id: challengeId,
           encryptedWmk,
+          ...(replaceDeviceId ? { replaceDeviceId } : {}),
         }),
       });
 
@@ -111,34 +128,76 @@ export default function QrApprovePage() {
           </>
         )}
 
-        {(status === 'ready' || status === 'approving') && (
-          <>
-            <Laptop size={36} color="#5eead4" aria-hidden="true" />
-            <h1 className={styles.title}>Unlock Lyga on your computer?</h1>
-            <p className={styles.desc}>
-              This shares your encryption key directly with the browser you scanned, so both
-              devices stay synced.
-            </p>
-            <Button
-              fullWidth
-              color="spruce"
-              loading={status === 'approving'}
-              onClick={() => void handleApprove()}
-            >
-              Approve &amp; Sync Computer
-            </Button>
-          </>
-        )}
+        {(status === 'ready' || status === 'approving') && (() => {
+          const replaceableDevices =
+            devices.length >= maxDevices
+              ? devices.filter((d) => d.id !== currentDeviceId)
+              : [];
+
+          return (
+            <>
+              <Laptop size={36} color="#5eead4" aria-hidden="true" />
+              <h1 className={styles.title}>Unlock this browser?</h1>
+              <p className={styles.desc}>
+                Confirm to share your encryption key with the browser you scanned.
+              </p>
+              {replaceableDevices.length > 0 ? (
+                <div className={styles.replaceBox}>
+                  <p className={styles.replaceHint}>
+                    {devices.length} of {maxDevices} devices are already paired. Choose a device to
+                    replace so this browser can connect:
+                  </p>
+                  {replaceableDevices.map((dev) => (
+                    <div key={dev.id} className={styles.replaceRow}>
+                      <span className={styles.replaceName}>{dev.label}</span>
+                      <Button
+                        size="xs"
+                        color="spruce"
+                        loading={status === 'approving' && approvingTarget === dev.id}
+                        disabled={status === 'approving'}
+                        onClick={() => void handleApprove(dev.id)}
+                      >
+                        Replace &amp; Unlock
+                      </Button>
+                    </div>
+                  ))}
+                  <Button
+                    fullWidth
+                    size="xs"
+                    variant="subtle"
+                    color="spruce"
+                    loading={status === 'approving' && approvingTarget === 'direct'}
+                    disabled={status === 'approving'}
+                    onClick={() => void handleApprove()}
+                  >
+                    Already paired? Unlock
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  fullWidth
+                  color="spruce"
+                  loading={status === 'approving' && approvingTarget === 'direct'}
+                  disabled={status === 'approving'}
+                  onClick={() => void handleApprove()}
+                >
+                  Approve &amp; Unlock
+                </Button>
+              )}
+            </>
+          );
+        })()}
 
         {status === 'approved' && (
           <>
             <Check size={36} color="#5eead4" aria-hidden="true" />
-            <h1 className={styles.title}>Computer unlocked</h1>
+            <h1 className={styles.title}>Browser unlocked</h1>
             <p className={styles.desc}>
-              Your other browser is signing in now. You can close this tab or return to Lyga.
+              Your other browser is signing in now. You can close this tab or continue to your
+              workspace.
             </p>
             <Button component={Link} href="/app" fullWidth color="spruce">
-              Open Lyga
+              Go to My Lyga
             </Button>
           </>
         )}

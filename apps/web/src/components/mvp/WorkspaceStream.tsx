@@ -29,6 +29,7 @@ import styles from '@/app/app/Workspace.module.css';
 interface WorkspaceStreamProps {
   chronologicalItems: DecryptedFeedItem[];
   deviceId: string | null;
+  activeDevices: Array<{ id: string; label: string }>;
   myDeviceName: string;
   deviceOptionMap: Map<string, DeviceOption>;
   peerColorMap: Map<string, string>;
@@ -48,12 +49,15 @@ interface WorkspaceStreamProps {
   onDownload: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
+  onTriggerUpload?: () => void;
+  onTriggerPair?: () => void;
   bottomRef: RefObject<HTMLDivElement | null>;
 }
 
 export function WorkspaceStream({
   chronologicalItems,
   deviceId,
+  activeDevices,
   myDeviceName,
   deviceOptionMap,
   peerColorMap,
@@ -69,6 +73,8 @@ export function WorkspaceStream({
   onDownload,
   onEditItem,
   onDeleteItem,
+  onTriggerUpload,
+  onTriggerPair,
   bottomRef,
 }: WorkspaceStreamProps) {
   return (
@@ -85,24 +91,53 @@ export function WorkspaceStream({
           <div className={styles.emptyIcon} aria-hidden="true">
             <Send size={18} />
           </div>
-          <div>
+          <h2 className={styles.emptyTitle}>Your encrypted thread is ready</h2>
+          <p className={styles.emptyCopy}>
             Send a note, link, code snippet, or drag a 4K video anywhere here. Everything arrives
             encrypted at full original quality.
-          </div>
+          </p>
+          {(onTriggerUpload || onTriggerPair) && (
+            <div className={styles.emptyActions}>
+              {onTriggerUpload && (
+                <button
+                  type="button"
+                  className={`${styles.emptyActionBtn} ${styles.emptyActionPrimary}`}
+                  onClick={onTriggerUpload}
+                >
+                  Upload a file
+                </button>
+              )}
+              {onTriggerPair && activeDevices.length < 2 && (
+                <button
+                  type="button"
+                  className={styles.emptyActionBtn}
+                  onClick={onTriggerPair}
+                >
+                  Pair another device
+                </button>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         chronologicalItems.map((item) => {
           const kind = item.raw.kind;
           const isFile = kind === 'media' || kind === 'file';
           const copyValue = item.bodyText ?? item.meta.title;
-          const matchedActivePeer =
-            item.meta.senderDeviceId &&
-            item.meta.senderDeviceId !== deviceId &&
-            deviceOptionMap.get(item.meta.senderDeviceId)?.label !== myDeviceName;
+          const senderId = item.meta.senderDeviceId;
+          const isKnownActiveDevice = Boolean(
+            senderId && activeDevices.some((d) => d.id === senderId)
+          );
+          const hasDuplicateMyName =
+            Boolean(myDeviceName) &&
+            activeDevices.filter((d) => d.label === myDeviceName).length > 1;
           const isSelf =
-            !item.meta.senderDeviceId ||
-            item.meta.senderDeviceId === deviceId ||
-            (Boolean(myDeviceName) && item.meta.senderLabel === myDeviceName && !matchedActivePeer);
+            !senderId ||
+            senderId === deviceId ||
+            (!isKnownActiveDevice &&
+              Boolean(myDeviceName) &&
+              !hasDuplicateMyName &&
+              item.meta.senderLabel === myDeviceName);
 
           const actions = (
             <div className={styles.bubbleActions}>
@@ -197,6 +232,8 @@ export function WorkspaceStream({
                               <img
                                 src={linkInfo.youtubeThumbUrl}
                                 alt={linkInfo.hostname}
+                                loading="lazy"
+                                decoding="async"
                                 className={styles.linkPreviewThumb}
                               />
                             </button>
@@ -207,6 +244,8 @@ export function WorkspaceStream({
                                 <img
                                   src={linkInfo.faviconUrl}
                                   alt=""
+                                  loading="lazy"
+                                  decoding="async"
                                   className={styles.linkFavicon}
                                 />
                               ) : (

@@ -134,6 +134,7 @@
   padding: 0 5px;
   border-radius: 999px;
   font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
@@ -189,7 +190,7 @@
 
 .emptyThread {
   margin: auto;
-  max-width: 340px;
+  max-width: 360px;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -199,6 +200,63 @@
   font-size: 14px;
   line-height: 1.5;
   padding: 28px 16px;
+}
+
+.emptyTitle {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #f0fdfa;
+  line-height: 1.3;
+}
+
+.emptyCopy {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(204, 251, 241, 0.76);
+}
+
+.emptyActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.emptyActionBtn {
+  appearance: none;
+  border: 1px solid #1c4742;
+  background: #0b2623;
+  color: #ccfbf1;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.emptyActionBtn:hover {
+  background: #143a36;
+  border-color: rgba(94, 234, 212, 0.45);
+  color: #ffffff;
+}
+
+.emptyActionPrimary {
+  background: #2dd4bf;
+  border-color: transparent;
+  color: #042220;
+  font-weight: 700;
+}
+
+.emptyActionPrimary:hover {
+  background: #5eead4;
+  border-color: transparent;
+  color: #042220;
 }
 
 .emptyIcon {
@@ -419,6 +477,7 @@
 .attachmentSub {
   font-size: 11.5px;
   font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
   margin-top: 2px;
   white-space: nowrap;
 }
@@ -487,6 +546,7 @@
   gap: 4px;
   margin-top: 4px;
   font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 10.5px;
 }
 
@@ -525,11 +585,6 @@
 .msgSelected .bubbleActions {
   opacity: 1;
   pointer-events: auto;
-}
-
-.msgSelected .bubbleOut,
-.msgSelected .bubbleIn {
-  box-shadow: 0 0 0 2px #5eead4;
 }
 
 .actionIconBtn {
@@ -1028,6 +1083,7 @@
 
 .sectionMuted {
   font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
   color: #84a9a1;
 }
 
@@ -1430,14 +1486,27 @@
 
 .railTop button,
 .mobilePairBtn {
-  background: rgba(45, 212, 191, 0.14);
-  border: 1px solid rgba(45, 212, 191, 0.28);
-  color: #5eead4;
+  appearance: none;
+  background: rgba(45, 212, 191, 0.12);
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  color: #ccfbf1;
+  border-radius: 999px;
+  height: 34px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .railTop button:hover,
 .mobilePairBtn:hover {
   background: rgba(45, 212, 191, 0.22);
+  border-color: rgba(94, 234, 212, 0.45);
+  color: #ffffff;
 }
 
 .brandLink {
@@ -1805,6 +1874,7 @@
   justify-content: space-between;
   font-size: 12.5px;
   font-weight: 650;
+  font-variant-numeric: tabular-nums;
   color: #f0fdfa;
 }
 
@@ -2192,8 +2262,24 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qrPulseDot {
+  .qrPulseDot,
+  .attachPopover,
+  .floatingToast,
+  .skeletonPulse,
+  .vaultSeg {
     animation: none;
+  }
+
+  .attachBtnOpen,
+  .attachBtn:active:not(:disabled),
+  .sendBtn:active:not(:disabled),
+  .saveBtnOut:active:not(:disabled),
+  .saveBtnIn:active:not(:disabled),
+  .bubbleIconBtn:active:not(:disabled),
+  .uploadDockBtn:active:not(:disabled),
+  .copyPairBtn:active,
+  .pinnedRow:hover {
+    transform: none;
   }
 }
 
@@ -2247,7 +2333,7 @@
     order: 2;
   }
 
-  .msgRow:not(.msgSelected) .bubbleActions {
+  .msgRow:not(.msgSelected):not(:has(:focus-visible)) .bubbleActions {
     display: none;
   }
 
@@ -2343,7 +2429,10 @@
   .composerInput,
   .searchInput,
   .deviceInput,
-  .editTextarea {
+  .editTextarea,
+  .recoveryInput,
+  .modalInput,
+  .modalTextarea {
     font-size: 16px;
   }
 }
@@ -2598,6 +2687,7 @@
 
 .previewMetaText {
   font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: rgba(204, 251, 241, 0.72);
 }
@@ -2923,6 +3013,26 @@
     opacity: 0.72;
     transform: scale(1);
   }
+
+  .actionIconBtn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .bubbleIconBtn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .attachBtn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .floatingToastClose {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 .bulkCount {
@@ -3083,6 +3193,7 @@
 
 .uploadStatusMeta {
   font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   font-weight: 600;
   color: #5eead4;
@@ -3333,6 +3444,7 @@
   appearance: none;
   border: 0;
   border-radius: 10px;
+  height: 38px;
   background: #5eead4;
   color: #042220;
   padding: 0 14px;
@@ -3344,4 +3456,192 @@
 .recoveryUnlockBtn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.floatingToast span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.accountPopAccent {
+  color: #5eead4;
+}
+
+.modalConfirmSuccess {
+  color: #5eead4;
+}
+
+.recoveryBannerRowWrap {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.recoveryVerifyRow {
+  align-items: center;
+}
+
+.recoveryVerifyCode {
+  color: #5eead4;
+  letter-spacing: 0.12em;
+}
+
+.recoverySecondaryBtn {
+  appearance: none;
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  border-radius: 10px;
+  height: 38px;
+  background: transparent;
+  color: #ccfbf1;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.recoverySecondaryBtn:hover {
+  background: rgba(94, 234, 212, 0.1);
+  border-color: rgba(94, 234, 212, 0.45);
+}
+
+@keyframes skeletonPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.skeletonPulse {
+  animation: skeletonPulse 1.4s ease-in-out infinite;
+}
+
+.skeletonBlock {
+  border-radius: 10px;
+  background: rgba(45, 212, 191, 0.1);
+  border: 1px solid rgba(94, 234, 212, 0.08);
+  animation: skeletonPulse 1.4s ease-in-out infinite;
+}
+
+.skeletonStack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skeletonTitle {
+  width: 92px;
+  height: 15px;
+}
+
+.skeletonSub {
+  width: 170px;
+  height: 12px;
+}
+
+.skeletonPills {
+  width: 240px;
+  height: 32px;
+  border-radius: 999px;
+}
+
+.skeletonDayPill {
+  width: 220px;
+  height: 26px;
+  border-radius: 999px;
+}
+
+.skeletonBubbleIn {
+  width: min(320px, 74%);
+  height: 62px;
+  border-radius: 18px 18px 18px 4px;
+}
+
+.skeletonBubbleOut {
+  width: min(260px, 68%);
+  height: 48px;
+  border-radius: 18px 18px 4px 18px;
+}
+
+.skeletonBubbleInShort {
+  width: min(210px, 56%);
+  height: 44px;
+  border-radius: 18px 18px 18px 4px;
+}
+
+.skeletonComposer {
+  width: 100%;
+  height: 48px;
+  border-radius: 9999px;
+}
+
+.skeletonAccount {
+  width: 100%;
+  height: 42px;
+  border-radius: 13px;
+}
+
+.skeletonCard {
+  width: 100%;
+  height: 92px;
+  border-radius: 14px;
+}
+
+.skeletonStorage {
+  width: 100%;
+  height: 138px;
+  border-radius: 14px;
+}
+
+.filterBtn:focus-visible,
+.mobilePairBtn:focus-visible,
+.attachBtn:focus-visible,
+.sendBtn:focus-visible,
+.actionIconBtn:focus-visible,
+.bubbleIconBtn:focus-visible,
+.saveBtnOut:focus-visible,
+.saveBtnIn:focus-visible,
+.uploadDockBtn:focus-visible,
+.devicePill:focus-visible,
+.sortBtn:focus-visible,
+.viewSwitchBtn:focus-visible,
+.masterCheckPill:focus-visible,
+.previewBtn:focus-visible,
+.bulkDeleteBtn:focus-visible,
+.accountTriggerBtn:focus-visible,
+.avatarSquircle:focus-visible,
+.qrToggleBtn:focus-visible,
+.qrCopyLinkBtn:focus-visible,
+.syncStatusPill:focus-visible,
+.deviceIconBtn:focus-visible,
+.removeDevBtn:focus-visible,
+.floatingToastClose:focus-visible,
+.toastUndoBtn:focus-visible,
+.uploadCancelBtn:focus-visible,
+.recoveryUnlockBtn:focus-visible,
+.recoverySecondaryBtn:focus-visible,
+.primaryBtn:focus-visible,
+.secondaryBtn:focus-visible,
+.dangerBtn:focus-visible,
+.feedbackPill:focus-visible,
+.emptyActionBtn:focus-visible,
+.copyRowBtn:focus-visible,
+.bubbleThumbBtn:focus-visible,
+.thumbBtn:focus-visible,
+.linkThumbWrap:focus-visible,
+.mediaTilePreview:focus-visible,
+.linkInlinePreviewBtn:focus-visible,
+.darkModalClose:focus-visible {
+  outline: 2px solid #5eead4;
+  outline-offset: 2px;
+}
+
+.accountPopBtn:focus-visible,
+.pinnedRow:focus-visible,
+.vaultItemBtn:focus-visible,
+.attachPopoverItem:focus-visible {
+  outline: 2px solid #5eead4;
+  outline-offset: -2px;
 }

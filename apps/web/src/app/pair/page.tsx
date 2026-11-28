@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, Loader } from '@mantine/core';
 import { Lock } from 'lucide-react';
-import { detectDeviceName } from '@/lib/mvp/device-label';
+import { detectDeviceName, getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
 import { saveWorkspaceKey } from '@/lib/mvp/key-store';
 import styles from './Pair.module.css';
 
@@ -32,11 +32,23 @@ export default function PairPage() {
       }
 
       const label = detectDeviceName();
+      let knownDeviceId: string | undefined;
+      try {
+        knownDeviceId = window.localStorage.getItem('lyga_last_device_id')?.trim() || undefined;
+      } catch {
+        knownDeviceId = undefined;
+      }
+      const clientId = getOrCreateBrowserInstanceId();
 
       const res = await fetch('/api/mvp/pair', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, label }),
+        body: JSON.stringify({
+          code,
+          label,
+          ...(knownDeviceId ? { deviceId: knownDeviceId } : {}),
+          ...(clientId ? { clientId } : {}),
+        }),
       });
 
       if (!res.ok) {
@@ -47,7 +59,14 @@ export default function PairPage() {
         return;
       }
 
-      const data = (await res.json()) as { workspaceId: string };
+      const data = (await res.json()) as { workspaceId: string; deviceId?: string };
+      if (data.deviceId) {
+        try {
+          window.localStorage.setItem('lyga_last_device_id', data.deviceId);
+        } catch {
+          // ignore storage restriction
+        }
+      }
       await saveWorkspaceKey(data.workspaceId, wmk);
       router.replace('/app');
     }
@@ -78,8 +97,8 @@ export default function PairPage() {
           <>
             <h1 className={styles.title}>Could not connect</h1>
             <p className={styles.desc}>{errorMsg}</p>
-            <Button component={Link} href="/app" fullWidth>
-              Open a new workspace
+            <Button component={Link} href="/login" fullWidth>
+              Back to sign in
             </Button>
           </>
         )}

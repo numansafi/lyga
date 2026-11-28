@@ -1,4 +1,10 @@
-import { FREE_MAX_STORAGE_BYTES, type FeedItemKind, type FeedItemRecord } from './constants.ts';
+import {
+  DEVICE_PEER_COLORS,
+  FREE_MAX_STORAGE_BYTES,
+  resolveDeviceColorSlot,
+  type FeedItemKind,
+  type FeedItemRecord,
+} from './constants.ts';
 import type { DecryptedItemMeta } from './crypto.ts';
 
 export type TabFilter = 'all' | FeedItemKind;
@@ -147,28 +153,26 @@ export function countFeedKinds(items: DecryptedFeedItem[]): Record<FeedItemKind,
 }
 
 export function buildDeviceOptions(
-  devices: Array<{ id: string; label: string }>,
+  devices: Array<{ id: string; label: string; color_slot?: number | null }>,
   items: DecryptedFeedItem[],
   deviceId: string | null,
   myDeviceName: string
 ): DeviceOption[] {
-  const peerDots = ['#7dd3fc', '#6ee7b7', '#93c5fd', '#5eead4'];
   const opts: DeviceOption[] = [];
   if (deviceId) {
     opts.push({ id: deviceId, label: myDeviceName, dotColor: '#2dd4bf' });
   }
-  let slot = 0;
   const seen = new Set<string>(deviceId ? [deviceId] : []);
 
   for (const dev of devices) {
     if (!seen.has(dev.id)) {
       seen.add(dev.id);
+      const slot = resolveDeviceColorSlot(dev.color_slot, dev.id);
       opts.push({
         id: dev.id,
         label: dev.label,
-        dotColor: peerDots[slot % peerDots.length],
+        dotColor: DEVICE_PEER_COLORS[slot],
       });
-      slot += 1;
     }
   }
 
@@ -176,12 +180,12 @@ export function buildDeviceOptions(
     const sid = it.meta.senderDeviceId;
     if (sid && !seen.has(sid)) {
       seen.add(sid);
+      const slot = resolveDeviceColorSlot(null, it.meta.senderLabel || sid);
       opts.push({
         id: sid,
         label: it.meta.senderLabel || 'Paired device',
-        dotColor: peerDots[slot % peerDots.length],
+        dotColor: DEVICE_PEER_COLORS[slot],
       });
-      slot += 1;
     }
   }
 

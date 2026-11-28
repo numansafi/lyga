@@ -4,9 +4,14 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader } from '@mantine/core';
+import { Button } from '@mantine/core';
 import { AlertCircle, ArrowDownToLine, Check, Lock, Sparkles, UploadCloud, X } from 'lucide-react';
-import { getWorkspaceLimits, type WorkspaceRecord } from '@/lib/mvp/constants';
+import {
+  getWorkspaceLimits,
+  resolveDeviceColorSlot,
+  type WorkspaceRecord,
+} from '@/lib/mvp/constants';
+import { detectDeviceName, getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
 import {
   buildCategoryGroups,
   buildDeviceOptions,
@@ -19,7 +24,12 @@ import {
 import { useWorkspaceActions } from '@/lib/mvp/useWorkspaceActions';
 import { useWorkspaceComposerActions } from '@/lib/mvp/useWorkspaceComposerActions';
 import { useWorkspacePreview } from '@/lib/mvp/useWorkspacePreview';
-import { useWorkspaceSync } from '@/lib/mvp/useWorkspaceSync';
+import {
+  useWorkspaceSync,
+  type DeviceLimitState,
+  type WorkspaceDeviceSummary,
+} from '@/lib/mvp/useWorkspaceSync';
+import pairStyles from '../pair/Pair.module.css';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { WorkspaceCategoryView } from '@/components/mvp/WorkspaceCategoryView';
 import { WorkspaceComposer } from '@/components/mvp/WorkspaceComposer';
@@ -58,7 +68,9 @@ export default function WorkspacePage() {
   const [workspace, setWorkspace] = useState<WorkspaceRecord | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [deviceId, setDeviceId] = useState<string | null>(null);
-  const [devices, setDevices] = useState<Array<{ id: string; label: string }>>([]);
+  const [devices, setDevices] = useState<WorkspaceDeviceSummary[]>([]);
+  const [deviceLimitState, setDeviceLimitState] = useState<DeviceLimitState | null>(null);
+  const [replacingDeviceId, setReplacingDeviceId] = useState<string | null>(null);
   const [myDeviceName, setMyDeviceName] = useState('This device');
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -153,6 +165,7 @@ export default function WorkspacePage() {
     setUserEmail,
     setDeviceId,
     setDevices,
+    setDeviceLimitState,
     setMyDeviceName,
     setDeviceCount,
     setUsedBytes,
@@ -494,24 +507,19 @@ export default function WorkspacePage() {
   const peerColorMap = useMemo(() => {
     const map = new Map<string, string>();
     const peerClasses = [styles.peer0, styles.peer1, styles.peer2, styles.peer3];
-    const colorForLabel = (label: string) => {
-      let hash = 0;
-      for (let i = 0; i < label.length; i++) {
-        hash = (hash * 31 + label.charCodeAt(i)) | 0;
-      }
-      return peerClasses[Math.abs(hash) % peerClasses.length];
-    };
 
     for (const dev of devices) {
       if (dev.id !== deviceId && !map.has(dev.id)) {
-        map.set(dev.id, colorForLabel(dev.label || dev.id));
+        const slot = resolveDeviceColorSlot(dev.color_slot, dev.id);
+        map.set(dev.id, peerClasses[slot]);
       }
     }
 
     for (const it of items) {
       const sid = it.meta.senderDeviceId;
       if (sid && sid !== deviceId && !map.has(sid)) {
-        map.set(sid, colorForLabel(it.meta.senderLabel || sid));
+        const slot = resolveDeviceColorSlot(null, it.meta.senderLabel || sid);
+        map.set(sid, peerClasses[slot]);
       }
     }
 
@@ -587,17 +595,149 @@ export default function WorkspacePage() {
 
   const workspaceLimits = getWorkspaceLimits(workspace);
 
+  const handleReplaceDeviceAtLimit = async (targetDeviceId: string) => {
+    setReplacingDeviceId(targetDeviceId);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/mvp/workspace/replace-device', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          replaceDeviceId: targetDeviceId,
+          clientId: getOrCreateBrowserInstanceId(),
+          label: detectDeviceName(),
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        setErrorMsg(err?.error ?? 'Unable to replace device.');
+        return;
+      }
+      const data = (await res.json()) as { deviceId?: string };
+      if (data.deviceId) {
+        try {
+          window.localStorage.setItem('lyga_last_device_id', data.deviceId);
+        } catch {
+          // ignore storage restriction
+        }
+      }
+      setDeviceLimitState(null);
+      await loadWorkspace();
+    } catch {
+      setErrorMsg('Unable to replace device.');
+    } finally {
+      setReplacingDeviceId(null);
+    }
+  };
+
+  if (deviceLimitState) {
+    return (
+      <main className={pairStyles.page} aria-label="Device limit reached">
+        <div className={pairStyles.card}>
+          <span className={pairStyles.badge}>
+            <Lock size={12} aria-hidden="true" />
+            End-to-End Encrypted
+          </span>
+          <h1 className={pairStyles.title}>
+            {deviceLimitState.devices.length} of {deviceLimitState.maxDevices} devices paired
+          </h1>
+          <p className={pairStyles.desc}>
+            Your Free plan includes {deviceLimitState.maxDevices} paired devices. Choose a device to
+            replace so this browser can connect.
+          </p>
+          {errorMsg && <p className={pairStyles.desc}>{errorMsg}</p>}
+          <div className={pairStyles.replaceBox}>
+            {deviceLimitState.devices.map((dev) => (
+              <div key={dev.id} className={pairStyles.replaceRow}>
+                <span className={pairStyles.replaceName}>{dev.label}</span>
+                <Button
+                  size="xs"
+                  color="spruce"
+                  loading={replacingDeviceId === dev.id}
+                  disabled={Boolean(replacingDeviceId)}
+                  onClick={() => void handleReplaceDeviceAtLimit(dev.id)}
+                >
+                  Replace &amp; Continue
+                </Button>
+              </div>
+            ))}
+          </div>
+          <Button
+            fullWidth
+            size="xs"
+            variant="subtle"
+            color="spruce"
+            disabled={Boolean(replacingDeviceId)}
+            onClick={() => {
+              void (async () => {
+                await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
+                await fetch('/api/auth/session', { method: 'DELETE' });
+                router.replace('/login');
+              })();
+            }}
+          >
+            Sign out
+          </Button>
+        </div>
+      </main>
+    );
+  }
+
   if (!workspace && !errorMsg) {
     return (
-      <main className={styles.initialLoadingShell} aria-label="Loading workspace">
-        <Loader color="spruce" size="md" />
+      <main className={styles.appShell} aria-label="Loading workspace" aria-busy="true">
+        <div className={styles.chatPane}>
+          <header className={styles.chatHeader}>
+            <div className={styles.chatIdentity}>
+              <div className={`${styles.chatAvatar} ${styles.skeletonPulse}`} />
+              <div className={styles.skeletonStack}>
+                <div className={`${styles.skeletonBlock} ${styles.skeletonTitle}`} />
+                <div className={`${styles.skeletonBlock} ${styles.skeletonSub}`} />
+              </div>
+            </div>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonPills}`} />
+          </header>
+          <div className={styles.messageStream}>
+            <div className={styles.dayPillWrap}>
+              <div className={`${styles.skeletonBlock} ${styles.skeletonDayPill}`} />
+            </div>
+            <div className={`${styles.msgRow} ${styles.msgIn}`}>
+              <div className={`${styles.skeletonBlock} ${styles.skeletonBubbleIn}`} />
+            </div>
+            <div className={`${styles.msgRow} ${styles.msgOut}`}>
+              <div className={`${styles.skeletonBlock} ${styles.skeletonBubbleOut}`} />
+            </div>
+            <div className={`${styles.msgRow} ${styles.msgIn}`}>
+              <div className={`${styles.skeletonBlock} ${styles.skeletonBubbleInShort}`} />
+            </div>
+          </div>
+          <div className={styles.composerDock}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonComposer}`} />
+          </div>
+        </div>
+        <aside className={styles.rail} aria-hidden="true">
+          <div className={styles.railHeaderBar}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonAccount}`} />
+          </div>
+          <div className={styles.railSection}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonCard}`} />
+          </div>
+          <div className={styles.railHairline} />
+          <div className={styles.railSection}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonStorage}`} />
+          </div>
+          <div className={styles.railHairline} />
+          <div className={styles.railSection}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonCard}`} />
+          </div>
+        </aside>
       </main>
     );
   }
 
   return (
     <div className={styles.appShell}>
-      <section
+      <main
         className={styles.chatPane}
         aria-label="Personal encrypted chat"
         onDragOver={(e) => {
@@ -761,6 +901,7 @@ export default function WorkspacePage() {
             <WorkspaceStream
               chronologicalItems={chronologicalItems}
               deviceId={deviceId}
+              activeDevices={devices}
               myDeviceName={myDeviceName}
               deviceOptionMap={deviceOptionMap}
               peerColorMap={peerColorMap}
@@ -783,6 +924,13 @@ export default function WorkspacePage() {
                 setEditDraft(item.bodyText ?? '');
               }}
               onDeleteItem={(id) => void handleDelete(id)}
+              onTriggerUpload={() => fileInputRef.current?.click()}
+              onTriggerPair={() => {
+                setShowQr(true);
+                if (typeof window !== 'undefined' && window.innerWidth <= 920) {
+                  setQrModalOpen(true);
+                }
+              }}
               bottomRef={bottomRef}
             />
           )}
@@ -814,7 +962,7 @@ export default function WorkspacePage() {
             onCancelUpload={cancelUpload}
           />
         )}
-      </section>
+      </main>
 
       <WorkspaceRailPanel
         desktopMenuProps={{ ...commonMenuProps, menuRef: accountMenuDesktopRef, showLabel: true }}

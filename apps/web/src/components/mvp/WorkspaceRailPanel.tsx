@@ -1,6 +1,6 @@
 'use client';
 
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import dynamic from 'next/dynamic';
 import { Modal } from '@mantine/core';
 import {
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { PLANS } from '@/lib/pricingplan';
 import { type WorkspaceRecord } from '@/lib/mvp/constants';
+import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { saveDeviceName } from '@/lib/mvp/device-label';
 import {
   formatBytes,
@@ -84,10 +85,24 @@ export function WorkspaceAccountMenu({
   onOpenDeleteAccount,
 }: WorkspaceAccountMenuProps) {
   const accountInitial = (userEmail?.trim()?.[0] || 'L').toUpperCase();
+  const triggerBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAccountMenuOpen(false);
+        triggerBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [accountMenuOpen, setAccountMenuOpen]);
 
   return (
     <div className={styles.accountMenuWrap} ref={menuRef}>
       <button
+        ref={triggerBtnRef}
         type="button"
         className={showLabel ? styles.accountTriggerBtn : styles.avatarSquircle}
         aria-label="Account menu"
@@ -171,28 +186,28 @@ export function WorkspaceAccountMenu({
             <button
               type="button"
               role="menuitem"
-              className={styles.accountPopBtn}
+              className={`${styles.accountPopBtn} ${styles.accountPopAccent}`}
               onClick={() => {
                 setAccountMenuOpen(false);
                 onManageBilling();
               }}
             >
-              <Sparkles size={13} aria-hidden="true" style={{ color: '#5eead4' }} />
-              <span style={{ color: '#5eead4' }}>Pro · Manage billing →</span>
+              <Sparkles size={13} aria-hidden="true" />
+              <span>Pro · Manage billing →</span>
             </button>
           ) : (
             <>
               <button
                 type="button"
                 role="menuitem"
-                className={styles.accountPopBtn}
+                className={`${styles.accountPopBtn} ${styles.accountPopAccent}`}
                 onClick={() => {
                   setAccountMenuOpen(false);
                   onStartCheckout('yearly');
                 }}
               >
-                <Sparkles size={13} aria-hidden="true" style={{ color: '#5eead4' }} />
-                <span style={{ color: '#5eead4' }}>Upgrade Pro · £3.75/mo (Yearly) →</span>
+                <Sparkles size={13} aria-hidden="true" />
+                <span>Upgrade Pro · £3.75/mo (Yearly) →</span>
               </button>
               <button
                 type="button"
@@ -344,8 +359,8 @@ export function WorkspaceRailPanel({
         </div>
       </div>
       <div className={styles.qrBody}>
-        <div className={styles.qrTitle}>Scan to connect phone</div>
-        <p className={styles.qrDesc}>Scan with your phone camera to sync.</p>
+        <div className={styles.qrTitle}>Pair your phone</div>
+        <p className={styles.qrDesc}>Point your camera to sync instantly.</p>
         <button
           type="button"
           className={styles.qrCopyLinkBtn}
@@ -523,7 +538,7 @@ export function WorkspaceRailPanel({
             setMyDeviceName(saved);
             setDevices((prev) => prev.map((d) => (d.id === deviceId ? { ...d, label: saved } : d)));
             setEditingName(false);
-            void fetch('/api/mvp/devices', {
+            void workspaceFetch('/api/mvp/devices', {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ id: deviceId, label: saved }),

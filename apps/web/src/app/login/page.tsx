@@ -11,6 +11,7 @@ import {
   wrapWorkspaceKey,
   type WrappedWorkspaceKey,
 } from '@/lib/mvp/crypto';
+import { getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
 import { getWorkspaceKey, saveWorkspaceKey } from '@/lib/mvp/key-store';
 import { useQrLoginSession } from '@/lib/mvp/use-qr-login';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
@@ -66,7 +67,12 @@ export default function LoginPage() {
       redirectTimerRef.current = window.setTimeout(() => router.replace('/app'), 320);
     },
     onError: (msg) => {
-      setQrError(msg);
+      if (msg.includes('2 paired devices')) {
+        setErrorMsg(msg);
+        setQrError('2-device limit reached');
+      } else {
+        setQrError(msg);
+      }
     },
   });
   const [fieldErrors, setFieldErrors] = useState<{
@@ -138,14 +144,35 @@ export default function LoginPage() {
 
   const syncWrappedKeyForPasswordAuth = async (passwordForWrap: string) => {
     try {
-      const keyRes = await fetch('/api/mvp/workspace/key', { cache: 'no-store' });
+      let knownDeviceId = '';
+      try {
+        knownDeviceId = window.localStorage.getItem('lyga_last_device_id')?.trim() ?? '';
+      } catch {
+        knownDeviceId = '';
+      }
+      const clientId = getOrCreateBrowserInstanceId();
+      const keyParams = new URLSearchParams();
+      if (knownDeviceId) keyParams.set('deviceId', knownDeviceId);
+      if (clientId) keyParams.set('clientId', clientId);
+      const keyQuery = keyParams.toString();
+      const keyUrl = keyQuery ? `/api/mvp/workspace/key?${keyQuery}` : '/api/mvp/workspace/key';
+      const keyRes = await fetch(keyUrl, { cache: 'no-store' });
       if (!keyRes.ok) return;
       const data = (await keyRes.json()) as {
         workspaceId?: string;
+        deviceId?: string;
         hasWrappedKey?: boolean;
+        hasExistingData?: boolean;
         wrappedKey?: WrappedWorkspaceKey | null;
       };
       if (!data.workspaceId) return;
+      if (data.deviceId) {
+        try {
+          window.localStorage.setItem('lyga_last_device_id', data.deviceId);
+        } catch {
+          // ignore storage restriction
+        }
+      }
 
       const localWmk = await getWorkspaceKey(data.workspaceId);
       if (data.hasWrappedKey && data.wrappedKey) {
@@ -161,6 +188,10 @@ export default function LoginPage() {
             // Password may have been reset without re-wrapping; /app unlock banner handles fallback.
           }
         }
+        return;
+      }
+
+      if (!localWmk && data.hasExistingData) {
         return;
       }
 
@@ -709,6 +740,7 @@ export default function LoginPage() {
           qrPaired={qrPaired}
           onRetry={() => {
             setQrError(null);
+            setErrorMsg(null);
             void startQrSession();
           }}
         />

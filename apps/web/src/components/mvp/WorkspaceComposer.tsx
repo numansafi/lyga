@@ -1,6 +1,6 @@
 'use client';
 
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { Loader } from '@mantine/core';
 import {
   Camera,
@@ -59,6 +59,20 @@ export function WorkspaceComposer({
   onPasteFromClipboard,
   onCancelUpload,
 }: WorkspaceComposerProps) {
+  const attachBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!attachMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAttachMenuOpen(false);
+        attachBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [attachMenuOpen, setAttachMenuOpen]);
+
   return (
     <div className={styles.composerDock}>
       {uploadStatus && (
@@ -85,8 +99,8 @@ export function WorkspaceComposer({
               )}
             </div>
           </div>
-          <div className={styles.uploadProgressTrack}>
-            <div className={styles.uploadProgressFill} style={{ width: `${uploadStatus.pct}%` }} />
+          <div className={styles.uploadStatusTrack}>
+            <div className={styles.uploadStatusFill} style={{ width: `${uploadStatus.pct}%` }} />
           </div>
         </div>
       )}
@@ -198,6 +212,7 @@ export function WorkspaceComposer({
               </div>
             )}
             <button
+              ref={attachBtnRef}
               type="button"
               className={`${styles.attachBtn} ${attachMenuOpen ? styles.attachBtnOpen : ''}`}
               aria-label={attachMenuOpen ? 'Close attachment menu' : 'Open attachment menu'}

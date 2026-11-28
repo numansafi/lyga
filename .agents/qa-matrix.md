@@ -19,4 +19,13 @@ This matrix defines verification checks for `qa` and `principal-pr-review` once 
 ## Domain & Security Non-Negotiables
 - **Zero Tailwind CSS:** No Tailwind classes or config; Mantine UI + CSS Modules only.
 - **Accessibility:** Keyboard navigation for tabs/accordion/modal, visible focus rings, and WCAG AA contrast (`#065F46` on `#D1FAE5` for the `Encrypted` badge).
-- **E2EE (Phase 2 MVP):** `#wmk=` and `#key=` URL fragments must never be sent in API requests or logged server-side.
+- **E2EE (Phase 2 MVP):** `#wmk=`, `#k=`, and `#key=` URL fragments must never be sent in API requests or logged server-side.
+
+## Phase 2 Multi-Device Identity, Pairing & Naming Checklist
+- **Same-Browser Email Re-Login:** Signing out (`DELETE /api/auth/session`) and signing back in with email/password on the same browser reuses the existing device slot via `lyga_browser_id` (`client_instance_id`) without creating a duplicate device or losing its custom name/color.
+- **Same-Browser QR Re-Login:** Scanning `/login` QR from a previously paired browser at `2/2` devices reuses its slot without triggering `2-device limit reached`.
+- **Incognito / 3rd Browser at 2-Device Limit:**
+  - **QR flow (`/qr-approve`):** Displays `2 of 2 devices are already paired` with one-tap `Replace & Unlock`; expired QR (`410`) never deletes a paired device.
+  - **Email flow (`/app`):** Returns `403 DEVICE_LIMIT` and displays one-tap `Replace & Continue` (`POST /api/mvp/workspace/replace-device`) without silently hijacking `devices[0]`.
+- **Server-Authoritative Name & Color Parity:** Devices drawer dots and chat thread sender captions share `workspace_devices.color_slot` (`0..3`); two active devices with the same OS default label never misclassify each other's messages as `isSelf`.
+- **Disconnected Device Enforcement:** Revoked/replaced browsers receive `401` on `/api/mvp/events` (SSE) and `/api/mvp/*` actions and redirect cleanly to `/login?disconnected=1`.

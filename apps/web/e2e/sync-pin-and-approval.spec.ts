@@ -25,7 +25,7 @@ test.describe('1-Tap Device Approval E2EE Flow', () => {
     expect(auth2.status()).toBe(200);
     await page2.goto('/app');
 
-    await page2.getByRole('button', { name: '1-Tap Approve from Paired Device' }).click();
+    await page2.getByRole('button', { name: 'Approve from paired device' }).click();
     await expect(page2.getByText(/Waiting for approval on your other device/i)).toBeVisible();
 
     // Browser 1 sees the live approval banner and approves
