@@ -289,3 +289,32 @@ export function computeVaultBreakdown(items: DecryptedFeedItem[]) {
     notePct: pct(noteBytes),
   };
 }
+
+export function isOwnFeedItem(
+  item: DecryptedFeedItem,
+  deviceId: string | null,
+  myDeviceName: string,
+  activeDevices: Array<{ id: string; label: string }>
+): boolean {
+  const senderId = item.meta.senderDeviceId;
+  if (!senderId || senderId === deviceId) return true;
+  const isKnownActiveDevice = activeDevices.some((d) => d.id === senderId);
+  if (isKnownActiveDevice || !myDeviceName) return false;
+  const hasDuplicateMyName = activeDevices.filter((d) => d.label === myDeviceName).length > 1;
+  return !hasDuplicateMyName && item.meta.senderLabel === myDeviceName;
+}
+
+export function formatExpiryRemaining(
+  expiresAt: string | null,
+  nowMs = Date.now()
+): { label: string; urgent: boolean } {
+  if (!expiresAt) return { label: 'Never expires', urgent: false };
+  const diffMs = new Date(expiresAt).getTime() - nowMs;
+  if (Number.isNaN(diffMs)) return { label: 'Expires soon', urgent: true };
+  if (diffMs <= 0) return { label: 'Expiring soon', urgent: true };
+  if (diffMs < 3_600_000) return { label: '<1h left', urgent: true };
+  if (diffMs < 86_400_000) {
+    return { label: `${Math.ceil(diffMs / 3_600_000)}h left`, urgent: true };
+  }
+  return { label: `${Math.ceil(diffMs / 86_400_000)}d left`, urgent: false };
+}

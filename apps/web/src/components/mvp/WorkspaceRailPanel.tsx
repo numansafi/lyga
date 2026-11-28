@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { memo, useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import dynamic from 'next/dynamic';
 import { Modal } from '@mantine/core';
 import {
@@ -56,7 +56,7 @@ export interface WorkspaceAccountMenuProps {
   onExportZip: () => void;
   onOpenFeedback: () => void;
   onManageBilling: () => void;
-  onStartCheckout: (interval: 'monthly' | 'yearly') => void;
+  onOpenUpgradeModal: () => void;
   onSignOut: () => void;
   onOpenClearFeed: () => void;
   onOpenDeleteAccount: () => void;
@@ -79,16 +79,21 @@ export function WorkspaceAccountMenu({
   onExportZip,
   onOpenFeedback,
   onManageBilling,
-  onStartCheckout,
+  onOpenUpgradeModal,
   onSignOut,
   onOpenClearFeed,
   onOpenDeleteAccount,
 }: WorkspaceAccountMenuProps) {
   const accountInitial = (userEmail?.trim()?.[0] || 'L').toUpperCase();
   const triggerBtnRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!accountMenuOpen) return;
+    const firstItem = popoverRef.current?.querySelector<HTMLButtonElement>(
+      '[role="menuitem"]:not(:disabled)'
+    );
+    firstItem?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAccountMenuOpen(false);
@@ -123,9 +128,30 @@ export function WorkspaceAccountMenu({
 
       {accountMenuOpen && (
         <div
+          ref={popoverRef}
           className={`${styles.accountPopover} ${showLabel ? styles.accountPopoverLeft : ''}`}
           role="menu"
           aria-label="Account"
+          onKeyDown={(e) => {
+            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+            const items = Array.from(
+              e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                '[role="menuitem"]:not(:disabled)'
+              )
+            );
+            if (items.length === 0) return;
+            e.preventDefault();
+            const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+            const nextIdx =
+              e.key === 'Home'
+                ? 0
+                : e.key === 'End'
+                  ? items.length - 1
+                  : e.key === 'ArrowDown'
+                    ? (idx + 1) % items.length
+                    : (idx - 1 + items.length) % items.length;
+            items[nextIdx]?.focus();
+          }}
         >
           {!showLabel && (
             <>
@@ -196,32 +222,18 @@ export function WorkspaceAccountMenu({
               <span>Pro · Manage billing →</span>
             </button>
           ) : (
-            <>
-              <button
-                type="button"
-                role="menuitem"
-                className={`${styles.accountPopBtn} ${styles.accountPopAccent}`}
-                onClick={() => {
-                  setAccountMenuOpen(false);
-                  onStartCheckout('yearly');
-                }}
-              >
-                <Sparkles size={13} aria-hidden="true" />
-                <span>Upgrade Pro · £3.75/mo (Yearly) →</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className={styles.accountPopBtn}
-                onClick={() => {
-                  setAccountMenuOpen(false);
-                  onStartCheckout('monthly');
-                }}
-              >
-                <Sparkles size={13} aria-hidden="true" />
-                <span>Upgrade Monthly · £5/mo →</span>
-              </button>
-            </>
+            <button
+              type="button"
+              role="menuitem"
+              className={`${styles.accountPopBtn} ${styles.accountPopAccent}`}
+              onClick={() => {
+                setAccountMenuOpen(false);
+                onOpenUpgradeModal();
+              }}
+            >
+              <Sparkles size={13} aria-hidden="true" />
+              <span>Upgrade to Pro · from £3.75/mo →</span>
+            </button>
           )}
           <button
             type="button"
@@ -314,7 +326,7 @@ interface WorkspaceRailPanelProps {
   onCloseQrModal: () => void;
 }
 
-export function WorkspaceRailPanel({
+export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
   desktopMenuProps,
   pinnedItems,
   copiedId,
@@ -345,6 +357,14 @@ export function WorkspaceRailPanel({
   qrModalOpen,
   onCloseQrModal,
 }: WorkspaceRailPanelProps) {
+  const disconnectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (disconnectTimerRef.current !== null) window.clearTimeout(disconnectTimerRef.current);
+    };
+  }, []);
+
   const renderQrCard = () => (
     <div className={styles.qrCard}>
       <div className={styles.qrHero}>
@@ -442,27 +462,27 @@ export function WorkspaceRailPanel({
       <div className={styles.vaultBarTrack} aria-hidden="true">
         {vaultBreakdown.mediaPct > 0 && (
           <div
-            className={styles.vaultSeg}
-            style={{ width: `${vaultBreakdown.mediaPct}%`, backgroundColor: '#2dd4bf' }}
+            className={`${styles.vaultSeg} ${styles.vaultToneMedia}`}
+            style={{ width: `${vaultBreakdown.mediaPct}%` }}
           />
         )}
         {vaultBreakdown.filePct > 0 && (
           <div
-            className={styles.vaultSeg}
-            style={{ width: `${vaultBreakdown.filePct}%`, backgroundColor: '#60a5fa' }}
+            className={`${styles.vaultSeg} ${styles.vaultToneFiles}`}
+            style={{ width: `${vaultBreakdown.filePct}%` }}
           />
         )}
         {vaultBreakdown.notePct > 0 && (
           <div
-            className={styles.vaultSeg}
-            style={{ width: `${vaultBreakdown.notePct}%`, backgroundColor: '#a78bfa' }}
+            className={`${styles.vaultSeg} ${styles.vaultToneNotes}`}
+            style={{ width: `${vaultBreakdown.notePct}%` }}
           />
         )}
       </div>
       <div className={styles.vaultList}>
         <button type="button" className={styles.vaultItemBtn} onClick={() => onSelectFilter('media')}>
           <span className={styles.vaultItemLeft}>
-            <span className={styles.vaultSwatch} style={{ backgroundColor: '#2dd4bf' }} />
+            <span className={`${styles.vaultSwatch} ${styles.vaultToneMedia}`} />
             <span>Photos &amp; Videos</span>
           </span>
           <span className={styles.vaultItemValue}>
@@ -471,7 +491,7 @@ export function WorkspaceRailPanel({
         </button>
         <button type="button" className={styles.vaultItemBtn} onClick={() => onSelectFilter('file')}>
           <span className={styles.vaultItemLeft}>
-            <span className={styles.vaultSwatch} style={{ backgroundColor: '#60a5fa' }} />
+            <span className={`${styles.vaultSwatch} ${styles.vaultToneFiles}`} />
             <span>Files &amp; PDFs</span>
           </span>
           <span className={styles.vaultItemValue}>
@@ -480,7 +500,7 @@ export function WorkspaceRailPanel({
         </button>
         <button type="button" className={styles.vaultItemBtn} onClick={() => onSelectFilter('text')}>
           <span className={styles.vaultItemLeft}>
-            <span className={styles.vaultSwatch} style={{ backgroundColor: '#a78bfa' }} />
+            <span className={`${styles.vaultSwatch} ${styles.vaultToneNotes}`} />
             <span>Notes &amp; Links</span>
           </span>
           <span className={styles.vaultItemValue}>
@@ -505,22 +525,31 @@ export function WorkspaceRailPanel({
   const renderDeviceCard = () => (
     <div className={styles.railSection}>
       <div className={styles.deviceRow}>
-        <button
-          type="button"
-          className={`${styles.syncStatusPill} ${devices.length < 2 ? styles.syncStatusSingle : ''}`}
-          onClick={() => {
-            if (devices.length < 2) setShowQr((prev) => !prev);
-          }}
-          title={devices.length >= 2 ? 'End-to-end encrypted sync active' : 'Click to show QR code'}
-        >
-          <span className={styles.syncStatusDot} aria-hidden="true" />
-          <span>
-            {devices.length >= 2 ? `${devices.length} devices connected` : '1 device · Pair another'}
-          </span>
-        </button>
+        {devices.length >= 2 ? (
+          <div
+            role="status"
+            className={styles.syncStatusPill}
+            title="End-to-end encrypted sync active"
+          >
+            <span className={styles.syncStatusDot} aria-hidden="true" />
+            <span>{devices.length} devices connected</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={showQr}
+            className={`${styles.syncStatusPill} ${styles.syncStatusSingle}`}
+            onClick={() => setShowQr((prev) => !prev)}
+            title="Click to show QR code"
+          >
+            <span className={styles.syncStatusDot} aria-hidden="true" />
+            <span>1 device · Pair another</span>
+          </button>
+        )}
         <div className={styles.deviceActions}>
           <button
             type="button"
+            aria-expanded={showQr}
             className={styles.qrToggleBtn}
             onClick={() => setShowQr((prev) => !prev)}
           >
@@ -614,7 +643,10 @@ export function WorkspaceRailPanel({
                     aria-label={`Disconnect ${label}`}
                     onClick={() => {
                       setConfirmDisconnectId(dev.id);
-                      window.setTimeout(
+                      if (disconnectTimerRef.current !== null) {
+                        window.clearTimeout(disconnectTimerRef.current);
+                      }
+                      disconnectTimerRef.current = window.setTimeout(
                         () => setConfirmDisconnectId((curr) => (curr === dev.id ? null : curr)),
                         4000
                       );
@@ -647,8 +679,9 @@ export function WorkspaceRailPanel({
       <Modal
         opened={qrModalOpen}
         onClose={onCloseQrModal}
-        title="Devices & pairing"
+        title="Workspace & devices"
         centered
+        closeButtonProps={{ 'aria-label': 'Close modal' }}
         classNames={{
           content: styles.darkModalContent,
           header: styles.darkModalHeader,
@@ -658,13 +691,13 @@ export function WorkspaceRailPanel({
         }}
       >
         <div className={styles.mobileModalStack}>
+          {renderDeviceCard()}
+          <div className={styles.railHairline} />
           {renderStorageCard()}
           <div className={styles.railHairline} />
           {renderPinnedSection()}
-          <div className={styles.railHairline} />
-          {renderDeviceCard()}
         </div>
       </Modal>
     </>
   );
-}
+});

@@ -7,12 +7,22 @@ import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import {
   getWorkspaceState,
   getWorkspaceWrappedKey,
+  resetWorkspaceKeyAndFeed,
   resolveOrAttachUserWorkspace,
   saveWorkspaceWrappedKey,
 } from '@/lib/mvp/workspace-store';
 
-async function resolveWorkspaceContext(req: Request): Promise<
-  | { ok: true; workspaceId: string; deviceId: string; newDeviceId?: string; hasExistingData: boolean }
+async function resolveWorkspaceContext(
+  req: Request,
+  allowDeviceLimitRead = false
+): Promise<
+  | {
+      ok: true;
+      workspaceId: string;
+      deviceId: string;
+      newDeviceId?: string;
+      hasExistingData: boolean;
+    }
   | { ok: false; reason: 'auth_required' | 'device_limit' }
 > {
   const cookieStore = await cookies();
@@ -44,6 +54,14 @@ async function resolveWorkspaceContext(req: Request): Promise<
     clientId
   );
   if (!created.ok) {
+    if (allowDeviceLimitRead) {
+      return {
+        ok: true,
+        workspaceId: created.workspace.id,
+        deviceId: '',
+        hasExistingData: true,
+      };
+    }
     return { ok: false, reason: 'device_limit' };
   }
   return {
@@ -57,7 +75,7 @@ async function resolveWorkspaceContext(req: Request): Promise<
 
 export async function GET(req: Request) {
   try {
-    const ctx = await resolveWorkspaceContext(req);
+    const ctx = await resolveWorkspaceContext(req, true);
     if (!ctx.ok) {
       return NextResponse.json(
         {
@@ -111,6 +129,7 @@ export async function PUT(req: Request) {
       iterations?: unknown;
       kind?: unknown;
       fingerprint?: unknown;
+      reset?: unknown;
     } | null;
 
     const wrappedWmk = typeof body?.wrappedWmk === 'string' ? body.wrappedWmk.trim() : '';
@@ -119,9 +138,29 @@ export async function PUT(req: Request) {
     const iterations = typeof body?.iterations === 'number' ? Math.floor(body.iterations) : 0;
     const kind = body?.kind === 'password' ? 'password' : null;
     const fingerprint = typeof body?.fingerprint === 'string' ? body.fingerprint.trim() : '';
+    const reset = body?.reset === true;
 
     if (!wrappedWmk || !salt || !iv || !fingerprint || !kind || iterations < 100_000) {
       return NextResponse.json({ error: 'Invalid wrapped key payload.' }, { status: 400 });
+    }
+
+    if (reset) {
+      const ok = await resetWorkspaceKeyAndFeed(ctx.workspaceId, ctx.deviceId, {
+        wrappedWmk,
+        salt,
+        iv,
+        iterations,
+        kind,
+        fingerprint,
+      });
+      if (!ok) {
+        return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
+      }
+      const res = NextResponse.json({ ok: true, workspaceId: ctx.workspaceId, kind, reset: true });
+      if (ctx.newDeviceId) {
+        setSessionCookie(res, { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId });
+      }
+      return res;
     }
 
     const saved = await saveWorkspaceWrappedKey(ctx.workspaceId, {

@@ -45,6 +45,9 @@
 | 2026-11-22 | Keep homepage copy platform-agnostic (**phone and computer**), using `iPhone + Windows` only as an outreach wedge | Prevents Android/Mac/Linux visitors from bouncing on the landing page while still letting PostHog `device_combo_selected` measure which setup converts best. |
 
 ## Changelog
+- **2026-11-28 (Mineral Split-Rail `/app` Redesign & Workspace Polish):**
+  - Restyled `/app` (`Workspace.module.css`, `app/page.tsx`) into the **Mineral Split-Rail** palette (`#0a0f0e` main canvas, `#0d1312` rail, `#101716` elevated surfaces, `1px` neutral hairlines, and restrained `#14b8a6` Deep Spruce accents).
+  - Hardened workspace key reset/sync UX (`WorkspaceKeyBanners.tsx`, `api/mvp/workspace/key/route.ts`), upload cancellation during client-side encryption (`useWorkspaceComposerActions.ts`), and media tile `aria-label` (`WorkspaceCategoryView.tsx`).
 - **2026-11-28 (Unified Device Identity, QR/Email Replacement & `0012`/`0013` Migrations):**
   - Added `client_instance_id` (`lyga_browser_id`) and persistent `color_slot` (`0..3`) in `supabase/migrations/0012_device_identity_and_color.sql` plus `supabase/migrations/0013_qr_login_challenges.sql`.
   - Unified device resolution around `resolveOrAttachUserWorkspace` & `pairDeviceByCode` (with `23505` insert-conflict recovery and explicit `device_limit`), added `POST /api/mvp/workspace/replace-device` (`Replace & Continue`), and added one-tap `Replace & Unlock` with active-challenge verification on `/qr-approve`.
