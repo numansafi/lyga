@@ -71,11 +71,12 @@ test.describe('Authenticated Workspace E2EE Flow (/app)', () => {
     );
     expect(mobileOverflow).toBe(false);
 
-    // Hover and delete the note
+    // Hover and delete the note via outside ⋯ menu
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByText(uniqueNote)).toBeVisible();
     await page.getByText(uniqueNote).hover();
-    const deleteBtn = page.getByRole('button', { name: 'Delete message' }).first();
+    await page.getByRole('button', { name: 'Message actions' }).first().click({ force: true });
+    const deleteBtn = page.getByRole('menuitem', { name: 'Delete' }).first();
     await Promise.all([
       page.waitForResponse(
         (res) => res.url().includes('/api/mvp/items') && res.request().method() === 'DELETE'

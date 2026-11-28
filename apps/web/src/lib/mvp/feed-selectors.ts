@@ -56,7 +56,8 @@ export function formatBytes(bytes: number): string {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
   if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${bytes} B`;
+  if (bytes <= 0) return '0 B';
+  return '< 1 KB';
 }
 
 export function formatTime(iso: string): string {
@@ -81,6 +82,32 @@ export function getDateGroupLabel(iso: string, now = new Date()): string {
 export function getFileExtension(fileName?: string): string {
   const match = (fileName ?? '').toLowerCase().match(/\.([a-z0-9]{1,8})$/);
   return match?.[1] ?? 'file';
+}
+
+export function splitFileNameParts(fileName: string): { stem: string; ext: string } {
+  const dot = fileName.lastIndexOf('.');
+  if (dot > 0 && dot < fileName.length - 1 && fileName.length - dot <= 12) {
+    return {
+      stem: fileName.slice(0, dot),
+      ext: fileName.slice(dot),
+    };
+  }
+  return { stem: fileName, ext: '' };
+}
+
+export function formatBubbleFileName(fileName: string, maxChars = 64): string {
+  if (fileName.length <= maxChars) return fileName;
+  const { stem, ext } = splitFileNameParts(fileName);
+  const keepStem = Math.max(12, maxChars - ext.length - 1);
+  return `${stem.slice(0, keepStem).trimEnd()}…${ext}`;
+}
+
+export const MAX_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024;
+export const MAX_MEDIA_PREVIEW_BYTES = 100 * 1024 * 1024;
+
+export function getPreviewSizeLimit(kind: PreviewKind): number | null {
+  if (!kind) return null;
+  return kind === 'text' ? MAX_TEXT_PREVIEW_BYTES : MAX_MEDIA_PREVIEW_BYTES;
 }
 
 export function getPreviewKind(item: DecryptedFeedItem): PreviewKind {

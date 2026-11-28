@@ -61,6 +61,22 @@ export default function AuthCallbackPage() {
           }
         }
 
+        const nextParam = params.get('next');
+        const isRecovery = otpType === 'recovery' || nextParam === '/reset-password';
+
+        if (!isRecovery) {
+          if (!tokenHash && !code) {
+            const { data } = await supabase.auth.getSession();
+            if (!data.session?.access_token) {
+              router.replace('/login');
+              return;
+            }
+          }
+          await supabase.auth.signOut().catch(() => undefined);
+          router.replace('/login?confirmed=1');
+          return;
+        }
+
         const { data, error } = await supabase.auth.getSession();
         const accessToken = data.session?.access_token;
         if (error || !accessToken) {
@@ -80,7 +96,6 @@ export default function AuthCallbackPage() {
           return;
         }
 
-        const nextParam = params.get('next');
         const safeNext =
           nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
             ? nextParam

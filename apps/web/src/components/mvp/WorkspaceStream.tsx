@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { Loader } from '@mantine/core';
+import { Loader, Menu } from '@mantine/core';
 import {
   ArrowDownToLine,
   Check,
@@ -9,6 +9,7 @@ import {
   Eye,
   Link2,
   Lock,
+  MoreHorizontal,
   Pencil,
   Pin,
   Send,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { DarkFileBadge } from '@/components/mvp/DarkFileBadge';
 import {
+  formatBubbleFileName,
   formatBytes,
   formatExpiryRemaining,
   formatTime,
@@ -120,56 +122,89 @@ export const WorkspaceStream = memo(function WorkspaceStream({
           )}
         </div>
       ) : (
-        chronologicalItems.map((item) => {
+        chronologicalItems.map((item, idx) => {
           const kind = item.raw.kind;
           const isFile = kind === 'media' || kind === 'file';
           const copyValue = item.bodyText ?? item.meta.title;
           const isSelf = isOwnFeedItem(item, deviceId, myDeviceName, activeDevices);
+          const isPinned = pinnedIds.includes(item.raw.id);
+          const pKind = isFile ? getPreviewKind(item) : null;
 
-          const actions = (
-            <div className={styles.bubbleActions}>
-              <button
-                type="button"
-                className={`${styles.actionIconBtn} ${
-                  pinnedIds.includes(item.raw.id) ? styles.pinActiveBtn : ''
-                }`}
-                title={pinnedIds.includes(item.raw.id) ? 'Unpin' : 'Pin'}
-                aria-label={pinnedIds.includes(item.raw.id) ? 'Unpin' : 'Pin'}
-                onClick={() => togglePin(item.raw.id)}
-              >
-                <Pin size={13} />
-              </button>
-              {(kind === 'text' || kind === 'code') && item.bodyText && (
-                <button
-                  type="button"
-                  className={styles.actionIconBtn}
-                  title="Edit message"
-                  aria-label="Edit message"
-                  onClick={() => onEditItem(item)}
-                >
-                  <Pencil size={13} />
-                </button>
-              )}
+          const hoverActions = (
+            <div className={styles.bubbleHoverActions}>
               {!isFile && (
                 <button
                   type="button"
                   className={styles.actionIconBtn}
                   title={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
                   aria-label={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
-                  onClick={() => onCopyText(item.raw.id, copyValue)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCopyText(item.raw.id, copyValue);
+                  }}
                 >
-                  {copiedId === item.raw.id ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedId === item.raw.id ? (
+                    <Check size={13} aria-hidden="true" />
+                  ) : (
+                    <Copy size={13} aria-hidden="true" />
+                  )}
                 </button>
               )}
-              <button
-                type="button"
-                className={`${styles.actionIconBtn} ${styles.actionDeleteBtn}`}
-                title="Delete message"
-                aria-label="Delete message"
-                onClick={() => onDeleteItem(item.raw.id)}
+              <Menu
+                position={isSelf ? 'bottom-end' : 'bottom-start'}
+                withinPortal
+                shadow="md"
+                width={148}
+                classNames={{
+                  dropdown: styles.bubbleMenuDropdown,
+                  item: styles.bubbleMenuItem,
+                  divider: styles.bubbleMenuDivider,
+                }}
               >
-                <Trash2 size={14} />
-              </button>
+                <Menu.Target>
+                  <button
+                    type="button"
+                    className={styles.actionIconBtn}
+                    title="Message actions"
+                    aria-label="Message actions"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <MoreHorizontal size={14} aria-hidden="true" />
+                  </button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {isFile && pKind && (
+                    <Menu.Item
+                      leftSection={<Eye size={13} aria-hidden="true" />}
+                      onClick={() => onPreview(item)}
+                    >
+                      Preview
+                    </Menu.Item>
+                  )}
+                  {(kind === 'text' || kind === 'code') && item.bodyText && (
+                    <Menu.Item
+                      leftSection={<Pencil size={13} aria-hidden="true" />}
+                      onClick={() => onEditItem(item)}
+                    >
+                      Edit
+                    </Menu.Item>
+                  )}
+                  <Menu.Item
+                    leftSection={<Pin size={13} aria-hidden="true" />}
+                    onClick={() => togglePin(item.raw.id)}
+                  >
+                    {isPinned ? 'Unpin' : 'Pin'}
+                  </Menu.Item>
+                  <Menu.Divider />
+                  <Menu.Item
+                    data-danger="true"
+                    leftSection={<Trash2 size={13} aria-hidden="true" />}
+                    onClick={() => onDeleteItem(item.raw.id)}
+                  >
+                    Delete
+                  </Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
             </div>
           );
 
@@ -184,20 +219,39 @@ export const WorkspaceStream = memo(function WorkspaceStream({
             item.meta.senderLabel ||
             'Paired device';
 
+          const prevItem = idx > 0 ? chronologicalItems[idx - 1] : null;
+          const prevIsSelf = prevItem
+            ? isOwnFeedItem(prevItem, deviceId, myDeviceName, activeDevices)
+            : false;
+          const senderKey = item.meta.senderDeviceId || (isSelf ? '__self__' : senderName);
+          const prevSenderName = prevItem
+            ? (prevItem.meta.senderDeviceId
+                ? deviceOptionMap.get(prevItem.meta.senderDeviceId)?.label
+                : undefined) ||
+              prevItem.meta.senderLabel ||
+              'Paired device'
+            : '';
+          const prevSenderKey = prevItem
+            ? prevItem.meta.senderDeviceId || (prevIsSelf ? '__self__' : prevSenderName)
+            : null;
+          const isGroupedWithPrev =
+            prevItem !== null && prevIsSelf === isSelf && prevSenderKey === senderKey;
+
           const isSelected = selectedBubbleId === item.raw.id;
 
           return (
             <div
               key={item.raw.id}
               className={`${styles.msgRow} ${isSelf ? styles.msgOut : styles.msgIn} ${
-                isSelected ? styles.msgSelected : ''
-              }`}
+                isGroupedWithPrev ? styles.msgGrouped : ''
+              } ${isSelected ? styles.msgSelected : ''}`}
             >
               <div className={styles.bubbleCluster}>
-                {isSelf && actions}
-
+                {isSelf && hoverActions}
                 <div
-                  className={isSelf ? styles.bubbleOut : `${styles.bubbleIn} ${peerClass}`}
+                  className={`${isSelf ? styles.bubbleOut : `${styles.bubbleIn} ${peerClass}`} ${
+                    isFile ? styles.bubbleFile : ''
+                  }`}
                   onClick={(e) => {
                     if ((e.target as HTMLElement).closest('button, a, input, textarea')) {
                       return;
@@ -205,7 +259,13 @@ export const WorkspaceStream = memo(function WorkspaceStream({
                     setSelectedBubbleId((curr) => (curr === item.raw.id ? null : item.raw.id));
                   }}
                 >
-                  {!isSelf && <div className={styles.senderCaption}>{senderName}</div>}
+                  {!isGroupedWithPrev && (
+                    <div className={styles.bubbleMetaRow}>
+                      {!isSelf && <span className={styles.senderCaption}>{senderName}</span>}
+                      {!isSelf && <span className={styles.metaDot}>·</span>}
+                      <span className={styles.bubbleTime}>{formatTime(item.raw.created_at)}</span>
+                    </div>
+                  )}
 
                   {kind === 'link' &&
                     item.bodyText &&
@@ -213,22 +273,6 @@ export const WorkspaceStream = memo(function WorkspaceStream({
                       const linkInfo = getLinkPreviewInfo(item.bodyText);
                       return (
                         <div className={styles.linkPreviewCard}>
-                          {linkInfo?.youtubeThumbUrl && (
-                            <button
-                              type="button"
-                              className={styles.bubbleThumbBtn}
-                              aria-label="Watch video preview"
-                              onClick={() => onPreview(item)}
-                            >
-                              <img
-                                src={linkInfo.youtubeThumbUrl}
-                                alt={linkInfo.hostname}
-                                loading="lazy"
-                                decoding="async"
-                                className={styles.linkPreviewThumb}
-                              />
-                            </button>
-                          )}
                           <div className={styles.linkPreviewMeta}>
                             <div className={styles.linkPreviewHostRow}>
                               {linkInfo ? (
@@ -243,16 +287,6 @@ export const WorkspaceStream = memo(function WorkspaceStream({
                                 <Link2 size={13} aria-hidden="true" />
                               )}
                               <span>{linkInfo?.hostname ?? 'Link'}</span>
-                              {linkInfo?.youtubeEmbedUrl && (
-                                <button
-                                  type="button"
-                                  className={styles.linkInlinePreviewBtn}
-                                  aria-label="Watch video preview"
-                                  onClick={() => onPreview(item)}
-                                >
-                                  <Eye size={13} aria-hidden="true" />
-                                </button>
-                              )}
                             </div>
                             {linkInfo ? (
                               <a
@@ -286,17 +320,15 @@ export const WorkspaceStream = memo(function WorkspaceStream({
                       const fileName = item.meta.fileName || item.meta.title;
                       const ext = getFileExtension(fileName);
                       const isDownloading = downloadingId === item.raw.id;
-                      const pKind = getPreviewKind(item);
-                      const thumbUrl = pKind === 'image' ? previewUrls[item.raw.id] : undefined;
                       const expiry = formatExpiryRemaining(item.raw.expires_at);
-                      const card = (
-                        <div className={styles.attachmentCard}>
+                      const fileInfo = (
+                        <>
                           <div className={styles.fileIconWrap} aria-hidden="true">
                             <DarkFileBadge ext={ext} />
                           </div>
                           <div className={styles.attachmentMeta}>
                             <div className={styles.attachmentName} title={fileName}>
-                              {fileName}
+                              {formatBubbleFileName(fileName)}
                             </div>
                             <div className={styles.attachmentSub}>
                               {formatBytes(item.raw.size_bytes)} ·{' '}
@@ -305,18 +337,23 @@ export const WorkspaceStream = memo(function WorkspaceStream({
                               </span>
                             </div>
                           </div>
+                        </>
+                      );
+                      return (
+                        <div className={styles.attachmentCard}>
+                          {pKind ? (
+                            <button
+                              type="button"
+                              className={styles.attachmentPreviewBtn}
+                              aria-label={`Preview ${fileName}`}
+                              onClick={() => onPreview(item)}
+                            >
+                              {fileInfo}
+                            </button>
+                          ) : (
+                            <div className={styles.attachmentPreviewStatic}>{fileInfo}</div>
+                          )}
                           <div className={styles.bubbleIconRow}>
-                            {pKind && (
-                              <button
-                                type="button"
-                                className={styles.bubbleIconBtn}
-                                title="Preview"
-                                aria-label={`Preview ${fileName}`}
-                                onClick={() => onPreview(item)}
-                              >
-                                <Eye size={15} aria-hidden="true" />
-                              </button>
-                            )}
                             <button
                               type="button"
                               className={`${styles.bubbleIconBtn} ${styles.bubbleIconBtnPrimary}`}
@@ -326,11 +363,11 @@ export const WorkspaceStream = memo(function WorkspaceStream({
                               onClick={() => onDownload(item)}
                             >
                               {isDownloading ? (
-                                <Loader size={13} color="currentColor" />
+                                <Loader size={12} color="currentColor" />
                               ) : (
                                 <ArrowDownToLine
-                                  size={15}
-                                  strokeWidth={2.2}
+                                  size={14}
+                                  strokeWidth={2}
                                   aria-hidden="true"
                                 />
                               )}
@@ -338,34 +375,9 @@ export const WorkspaceStream = memo(function WorkspaceStream({
                           </div>
                         </div>
                       );
-                      if (!thumbUrl) return card;
-                      return (
-                        <div className={styles.attachmentStack}>
-                          <button
-                            type="button"
-                            className={styles.bubbleThumbBtn}
-                            aria-label={`Preview ${fileName}`}
-                            onClick={() => onPreview(item)}
-                          >
-                            <img
-                              src={thumbUrl}
-                              alt={fileName}
-                              loading="lazy"
-                              decoding="async"
-                              className={styles.bubbleThumbImg}
-                            />
-                          </button>
-                          {card}
-                        </div>
-                      );
                     })()}
-
-                  <div className={styles.bubbleFooter}>
-                    <span>{formatTime(item.raw.created_at)}</span>
-                  </div>
                 </div>
-
-                {!isSelf && actions}
+                {!isSelf && hoverActions}
               </div>
             </div>
           );

@@ -669,11 +669,12 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
         <div className={styles.railHeaderBar}>
           <WorkspaceAccountMenu {...desktopMenuProps} showLabel />
         </div>
-        {renderPinnedSection()}
+        <div className={styles.railHairline} />
+        {renderDeviceCard()}
         <div className={styles.railHairline} />
         {renderStorageCard()}
         <div className={styles.railHairline} />
-        {renderDeviceCard()}
+        {renderPinnedSection()}
       </aside>
 
       <Modal

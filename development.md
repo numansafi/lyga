@@ -45,6 +45,11 @@
 | 2026-11-22 | Keep homepage copy platform-agnostic (**phone and computer**), using `iPhone + Windows` only as an outreach wedge | Prevents Android/Mac/Linux visitors from bouncing on the landing page while still letting PostHog `device_combo_selected` measure which setup converts best. |
 
 ## Changelog
+- **2026-11-28 (Category Table C1, Responsive Chat Layout, Key Recovery & SW Range Streaming):**
+  - Redesigned `WorkspaceCategoryView.tsx` into the **C1 Aligned Minimalist Table** (`44px` rows, `28px` thumbnails/icons, aligned Device/Size/Time columns, 1 primary action + `⋯` Mantine `<Menu>`), and widened `.messageStream > *` / `.composerBar` to `100%` with `14px` bubble spacing.
+  - Added responsive extension-preserving filename truncation (`splitFileNameParts`, `formatBubbleFileName` in `feed-selectors.ts`) and 2-line bubble clamping.
+  - Added Service Worker HTTP Range streaming (`public/sw-preview.js`, `range-stream.ts`, `sw-preview-client.ts`) for large v2 E2EE video previews + CSP `blob:` updates in `next.config.ts`.
+  - Fixed `GET /api/mvp/workspace/key` `device_limit` read (`allowDeviceLimitRead = true`), added post-recovery password sync banner, and added the `Reset encrypted data & start fresh` escape hatch (`resetWorkspaceKeyAndFeed`).
 - **2026-11-28 (Mineral Split-Rail `/app` Redesign & Workspace Polish):**
   - Restyled `/app` (`Workspace.module.css`, `app/page.tsx`) into the **Mineral Split-Rail** palette (`#0a0f0e` main canvas, `#0d1312` rail, `#101716` elevated surfaces, `1px` neutral hairlines, and restrained `#14b8a6` Deep Spruce accents).
   - Hardened workspace key reset/sync UX (`WorkspaceKeyBanners.tsx`, `api/mvp/workspace/key/route.ts`), upload cancellation during client-side encryption (`useWorkspaceComposerActions.ts`), and media tile `aria-label` (`WorkspaceCategoryView.tsx`).
