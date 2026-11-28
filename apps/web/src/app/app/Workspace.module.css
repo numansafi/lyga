@@ -469,30 +469,30 @@
 }
 
 .peer1 {
-  background: rgba(110, 231, 183, 0.04);
-  border-color: rgba(110, 231, 183, 0.34);
+  background: rgba(196, 181, 253, 0.04);
+  border-color: rgba(196, 181, 253, 0.34);
 }
 
 .peer1 .senderCaption {
-  color: #6ee7b7;
+  color: #c4b5fd;
 }
 
 .peer2 {
-  background: rgba(147, 197, 253, 0.04);
-  border-color: rgba(147, 197, 253, 0.34);
+  background: rgba(252, 211, 77, 0.04);
+  border-color: rgba(252, 211, 77, 0.34);
 }
 
 .peer2 .senderCaption {
-  color: #93c5fd;
+  color: #fcd34d;
 }
 
 .peer3 {
-  background: rgba(94, 234, 212, 0.04);
-  border-color: rgba(94, 234, 212, 0.34);
+  background: rgba(253, 164, 175, 0.04);
+  border-color: rgba(253, 164, 175, 0.34);
 }
 
 .peer3 .senderCaption {
-  color: #5eead4;
+  color: #fda4af;
 }
 
 .senderCaption {
