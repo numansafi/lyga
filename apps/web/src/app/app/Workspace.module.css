@@ -1723,6 +1723,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 28px;
 }
 
 .deviceEditRow {
@@ -1811,7 +1812,8 @@
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
-  padding: 4px 10px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -3039,7 +3041,6 @@
   .bulkDeleteBtn,
   .qrToggleBtn,
   .qrCopyLinkBtn,
-  .removeDevBtn,
   .recoveryUnlockBtn,
   .recoverySecondaryBtn {
     min-height: 44px;
