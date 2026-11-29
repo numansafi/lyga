@@ -174,16 +174,6 @@
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 20px 24px 0;
-  scroll-padding-bottom: 2px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 20px 24px 0;
   scroll-padding-bottom: 16px;
   display: flex;
   flex-direction: column;
@@ -200,10 +190,8 @@
 }
 
 .streamBottomSpacer {
-  height: 1px;
-  min-height: 1px;
-  min-height: 1px;
-  min-height: 1px;
+  height: 2px;
+  min-height: 2px;
   flex-shrink: 0;
   pointer-events: none;
 }
@@ -2363,16 +2351,6 @@
   }
 
   .messageStream {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 20px 24px 0;
-  scroll-padding-bottom: 2px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
     padding: 14px 12px 0;
     gap: 8px;
     -webkit-overflow-scrolling: touch;
