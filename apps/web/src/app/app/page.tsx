@@ -247,7 +247,7 @@ export default function WorkspacePage() {
     setAttachMenuOpen(false);
   }, [filter]);
 
-  const lastItemId = items[items.length - 1]?.raw.id ?? null;
+  const newestItemId = items[0]?.raw.id ?? null;
 
   useEffect(() => {
     if (filter !== 'all') return;
@@ -266,7 +266,7 @@ export default function WorkspacePage() {
       window.cancelAnimationFrame(raf1);
       window.clearTimeout(settle);
     };
-  }, [items.length, lastItemId, filter]);
+  }, [items.length, newestItemId, filter]);
 
   useEffect(() => {
     const el = textareaRef.current;

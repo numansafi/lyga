@@ -383,7 +383,7 @@ export const WorkspaceStream = memo(function WorkspaceStream({
           );
         })
       )}
-      <div ref={bottomRef} />
+      <div ref={bottomRef} className={styles.streamBottomSpacer} aria-hidden="true" />
     </>
   );
 });
