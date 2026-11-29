@@ -189,6 +189,13 @@
   content-visibility: visible;
 }
 
+.streamBottomSpacer {
+  height: 12px;
+  min-height: 12px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
 .dayPillWrap {
   display: flex;
   justify-content: center;
@@ -778,7 +785,7 @@
 
 .composerDock {
   flex-shrink: 0;
-  padding: 8px 20px 18px;
+  padding: 12px 20px 18px;
   background: transparent;
   display: flex;
   flex-direction: column;
@@ -2443,7 +2450,7 @@
   }
 
   .composerDock {
-    padding: 10px 14px max(12px, env(safe-area-inset-bottom));
+    padding: 12px 14px max(12px, env(safe-area-inset-bottom));
   }
 
   :global(html[data-kb='open']) .composerDock {
