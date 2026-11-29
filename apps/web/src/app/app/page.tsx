@@ -253,14 +253,19 @@ export default function WorkspacePage() {
     if (filter !== 'all') return;
     const el = streamRef.current;
     if (!el) return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const raf = window.requestAnimationFrame(() => {
-      el.scrollTo({
-        top: el.scrollHeight,
-        behavior: reduced ? 'auto' : 'smooth',
-      });
+    const toBottom = () => {
+      el.scrollTop = el.scrollHeight;
+    };
+    // Two frames + a short settle pass: content-visibility rows resolve their real height after paint.
+    const raf1 = window.requestAnimationFrame(() => {
+      toBottom();
+      window.requestAnimationFrame(toBottom);
     });
-    return () => window.cancelAnimationFrame(raf);
+    const settle = window.setTimeout(toBottom, 120);
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.clearTimeout(settle);
+    };
   }, [items.length, lastItemId, filter]);
 
   useEffect(() => {
