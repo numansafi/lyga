@@ -173,8 +173,8 @@
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 20px 24px 40px;
-  scroll-padding-bottom: 40px;
+  padding: 20px 24px 0;
+  scroll-padding-bottom: 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -190,8 +190,8 @@
 }
 
 .streamBottomSpacer {
-  height: 12px;
-  min-height: 12px;
+  height: 2px;
+  min-height: 2px;
   flex-shrink: 0;
   pointer-events: none;
 }
@@ -785,7 +785,7 @@
 
 .composerDock {
   flex-shrink: 0;
-  padding: 12px 20px 18px;
+  padding: 4px 20px 18px;
   background: transparent;
   display: flex;
   flex-direction: column;
@@ -2351,7 +2351,7 @@
   }
 
   .messageStream {
-    padding: 14px 12px 28px;
+    padding: 14px 12px 0;
     gap: 8px;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
@@ -2450,7 +2450,7 @@
   }
 
   .composerDock {
-    padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+    padding: 6px 14px max(12px, env(safe-area-inset-bottom));
   }
 
   :global(html[data-kb='open']) .composerDock {
