@@ -42,6 +42,7 @@ interface UseWorkspaceComposerActionsArgs {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   decryptedCacheRef: MutableRefObject<Map<string, DecryptedFeedItem>>;
   loadWorkspace: () => Promise<void>;
+  notifyPeers?: () => void;
 }
 
 export function useWorkspaceComposerActions({
@@ -62,6 +63,7 @@ export function useWorkspaceComposerActions({
   textareaRef,
   decryptedCacheRef,
   loadWorkspace,
+  notifyPeers,
 }: UseWorkspaceComposerActionsArgs) {
   const uploadCancelledRef = useRef(false);
   const uploadXhrRef = useRef<XMLHttpRequest | null>(null);
@@ -256,6 +258,7 @@ export function useWorkspaceComposerActions({
 
       if (uploadedAny) {
         await loadWorkspace();
+        notifyPeers?.();
       }
     } finally {
       setSending(false);
@@ -352,6 +355,7 @@ export function useWorkspaceComposerActions({
       } else {
         await loadWorkspace();
       }
+      notifyPeers?.();
     } finally {
       setSending(false);
     }

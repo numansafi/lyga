@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from 'react';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { FeedItemRecord, WorkspaceRecord } from '@/lib/mvp/constants';
 import {
   decryptString,
@@ -75,6 +76,8 @@ export function useWorkspaceSync({
 }: UseWorkspaceSyncArgs) {
   const inFlightLoadRef = useRef<Promise<void> | null>(null);
   const queuedLoadRef = useRef<Promise<void> | null>(null);
+  const realtimeChannelRef = useRef<RealtimeChannel | null>(null);
+  const realtimeSubscribedRef = useRef(false);
 
   const decryptItems = useCallback(
     async (rawItems: FeedItemRecord[], key: CryptoKey): Promise<DecryptedFeedItem[]> => {
@@ -285,17 +288,41 @@ export function useWorkspaceSync({
       pollTimer = window.setInterval(refreshIfVisible, pollMs);
     };
 
-    // Keep a lightweight 12s poll even when SSE is open (serverless instances don't share in-memory SSE)
+    // Keep a lightweight 12s poll when SSE is open, or 15s when Supabase Realtime is active
     setPollInterval(12000);
 
+    const supabase = getSupabaseBrowser();
+    let rtChannel: RealtimeChannel | null = null;
+    if (supabase) {
+      rtChannel = supabase
+        .channel(`ws:${workspaceId}`, {
+          config: { broadcast: { self: false } },
+        })
+        .on('broadcast', { event: 'refresh' }, () => {
+          void loadWorkspace();
+        })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            realtimeSubscribedRef.current = true;
+            setPollInterval(15000);
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            realtimeSubscribedRef.current = false;
+            setPollInterval(4000);
+          }
+        });
+      realtimeChannelRef.current = rtChannel;
+    }
+
     const es = new EventSource('/api/mvp/events');
-    es.addEventListener('ready', () => setPollInterval(12000));
+    es.addEventListener('ready', () => {
+      if (!realtimeSubscribedRef.current) setPollInterval(12000);
+    });
     es.addEventListener('refresh', () => {
-      setPollInterval(12000);
+      if (!realtimeSubscribedRef.current) setPollInterval(12000);
       void loadWorkspace();
     });
     es.onerror = () => {
-      setPollInterval(4000);
+      if (!realtimeSubscribedRef.current) setPollInterval(4000);
     };
 
     document.addEventListener('visibilitychange', refreshIfVisible);
@@ -303,6 +330,11 @@ export function useWorkspaceSync({
     window.addEventListener('online', refreshIfVisible);
 
     return () => {
+      realtimeSubscribedRef.current = false;
+      realtimeChannelRef.current = null;
+      if (supabase && rtChannel) {
+        void supabase.removeChannel(rtChannel);
+      }
       es.close();
       if (pollTimer !== null) {
         window.clearInterval(pollTimer);
@@ -313,5 +345,15 @@ export function useWorkspaceSync({
     };
   }, [workspaceId, loadWorkspace]);
 
-  return { loadWorkspace };
+  const notifyPeers = useCallback(() => {
+    const ch = realtimeChannelRef.current;
+    if (!ch || !realtimeSubscribedRef.current) return;
+    void ch.send({
+      type: 'broadcast',
+      event: 'refresh',
+      payload: { ts: Date.now() },
+    });
+  }, []);
+
+  return { loadWorkspace, notifyPeers };
 }

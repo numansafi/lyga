@@ -187,7 +187,7 @@ export default function WorkspacePage() {
 
   const workspaceId = workspace?.id;
 
-  const { loadWorkspace } = useWorkspaceSync({
+  const { loadWorkspace, notifyPeers } = useWorkspaceSync({
     router,
     workspaceId,
     setWorkspace,
@@ -247,15 +247,21 @@ export default function WorkspacePage() {
     setAttachMenuOpen(false);
   }, [filter]);
 
+  const lastItemId = items[items.length - 1]?.raw.id ?? null;
+
   useEffect(() => {
-    if (filter === 'all' && streamRef.current) {
-      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      streamRef.current.scrollTo({
-        top: streamRef.current.scrollHeight,
+    if (filter !== 'all') return;
+    const el = streamRef.current;
+    if (!el) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const raf = window.requestAnimationFrame(() => {
+      el.scrollTo({
+        top: el.scrollHeight,
         behavior: reduced ? 'auto' : 'smooth',
       });
-    }
-  }, [items.length, filter]);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [items.length, lastItemId, filter]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -427,6 +433,7 @@ export default function WorkspacePage() {
     textareaRef,
     decryptedCacheRef,
     loadWorkspace,
+    notifyPeers,
   });
 
   useEffect(() => {
@@ -543,6 +550,7 @@ export default function WorkspacePage() {
     fetchDecryptedPlainBlob,
     getDecryptedBlobUrl,
     loadWorkspace,
+    notifyPeers,
   });
 
   const deferredSearchQuery = useDeferredValue(searchQuery);

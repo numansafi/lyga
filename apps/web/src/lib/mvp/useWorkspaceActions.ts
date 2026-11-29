@@ -73,6 +73,7 @@ interface UseWorkspaceActionsArgs {
   fetchDecryptedPlainBlob: (item: DecryptedFeedItem) => Promise<Blob | null>;
   getDecryptedBlobUrl: (item: DecryptedFeedItem) => Promise<string | null>;
   loadWorkspace: () => Promise<void>;
+  notifyPeers?: () => void;
 }
 
 export function useWorkspaceActions({
@@ -127,6 +128,7 @@ export function useWorkspaceActions({
   fetchDecryptedPlainBlob,
   getDecryptedBlobUrl,
   loadWorkspace,
+  notifyPeers,
 }: UseWorkspaceActionsArgs) {
   const handleStartCheckout = async (interval: 'monthly' | 'yearly' = 'yearly') => {
     setErrorMsg(null);
@@ -198,6 +200,7 @@ export function useWorkspaceActions({
       setSelectedIds([]);
       setPinnedIds([]);
       setClearFeedOpen(false);
+      notifyPeers?.();
     } catch {
       setErrorMsg('Unable to clear feed.');
     } finally {
@@ -372,6 +375,7 @@ export function useWorkspaceActions({
       setItems((curr) => curr.map((it) => (it.raw.id === updatedRaw.id ? updatedDecrypted : it)));
       setEditingItem(null);
       setEditDraft('');
+      notifyPeers?.();
     } finally {
       setSavingEdit(false);
     }
@@ -385,6 +389,7 @@ export function useWorkspaceActions({
     try {
       const res = await workspaceFetch(`/api/mvp/items?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('delete failed');
+      notifyPeers?.();
     } catch {
       if (target) {
         setItems((curr) =>
