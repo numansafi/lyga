@@ -173,7 +173,8 @@
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 20px 24px 24px;
+  padding: 20px 24px 40px;
+  scroll-padding-bottom: 40px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -182,6 +183,10 @@
 .messageStream > * {
   width: 100%;
   max-width: 100%;
+}
+
+.messageStream > .msgRow:nth-last-child(-n + 6) {
+  content-visibility: visible;
 }
 
 .dayPillWrap {
@@ -2339,7 +2344,7 @@
   }
 
   .messageStream {
-    padding: 14px 12px 18px;
+    padding: 14px 12px 28px;
     gap: 8px;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
