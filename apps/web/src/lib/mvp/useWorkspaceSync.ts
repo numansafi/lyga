@@ -267,12 +267,13 @@ export function useWorkspaceSync({
 
   useEffect(() => {
     if (!workspaceId) return;
+    let disposed = false;
     let pollMs = 12000;
     let pollTimer: number | null = null;
     let lastRefreshAt = 0;
 
     const refreshIfVisible = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (disposed || document.visibilityState !== 'visible') return;
       const now = Date.now();
       if (now - lastRefreshAt < 400) return;
       lastRefreshAt = now;
@@ -280,6 +281,7 @@ export function useWorkspaceSync({
     };
 
     const setPollInterval = (nextMs: number) => {
+      if (disposed) return;
       if (pollTimer !== null && pollMs === nextMs) return;
       if (pollTimer !== null) {
         window.clearInterval(pollTimer);
@@ -299,9 +301,10 @@ export function useWorkspaceSync({
           config: { broadcast: { self: false } },
         })
         .on('broadcast', { event: 'refresh' }, () => {
-          void loadWorkspace();
+          if (!disposed) void loadWorkspace();
         })
         .subscribe((status) => {
+          if (disposed) return;
           if (status === 'SUBSCRIBED') {
             realtimeSubscribedRef.current = true;
             setPollInterval(15000);
@@ -318,6 +321,7 @@ export function useWorkspaceSync({
     window.addEventListener('online', refreshIfVisible);
 
     return () => {
+      disposed = true;
       realtimeSubscribedRef.current = false;
       realtimeChannelRef.current = null;
       if (supabase && rtChannel) {

@@ -111,7 +111,7 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     const pollData = (await pollRes.json()) as { status: string };
     expect(pollData.status).toBe('approved');
 
-    // Replaced Desktop browser redirects to /login?disconnected=1 (via SSE refresh or on its next /api/mvp/* action)
+    // Replaced Desktop browser redirects to /login?disconnected=1 (via Realtime/poll refresh or on its next /api/mvp/* action)
     const approveBtn = desktopPage.getByRole('button', {
       name: 'Approve from paired device',
     });
