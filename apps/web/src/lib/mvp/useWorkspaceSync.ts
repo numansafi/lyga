@@ -288,7 +288,7 @@ export function useWorkspaceSync({
       pollTimer = window.setInterval(refreshIfVisible, pollMs);
     };
 
-    // Keep a lightweight 12s poll when SSE is open, or 15s when Supabase Realtime is active
+    // 12s poll fallback; relaxes to 15s once Supabase Realtime is SUBSCRIBED
     setPollInterval(12000);
 
     const supabase = getSupabaseBrowser();
@@ -313,18 +313,6 @@ export function useWorkspaceSync({
       realtimeChannelRef.current = rtChannel;
     }
 
-    const es = new EventSource('/api/mvp/events');
-    es.addEventListener('ready', () => {
-      if (!realtimeSubscribedRef.current) setPollInterval(12000);
-    });
-    es.addEventListener('refresh', () => {
-      if (!realtimeSubscribedRef.current) setPollInterval(12000);
-      void loadWorkspace();
-    });
-    es.onerror = () => {
-      if (!realtimeSubscribedRef.current) setPollInterval(4000);
-    };
-
     document.addEventListener('visibilitychange', refreshIfVisible);
     window.addEventListener('focus', refreshIfVisible);
     window.addEventListener('online', refreshIfVisible);
@@ -335,7 +323,6 @@ export function useWorkspaceSync({
       if (supabase && rtChannel) {
         void supabase.removeChannel(rtChannel);
       }
-      es.close();
       if (pollTimer !== null) {
         window.clearInterval(pollTimer);
       }

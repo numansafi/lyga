@@ -1,23 +1,17 @@
-import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { publishWorkspaceEvent, subscribeWorkspaceEvents } from './events.ts';
 
+// SSE transport removed — publishWorkspaceEvent is now a no-op.
+// subscribeWorkspaceEvents API is preserved for the future; verify it at least
+// registers and unregisters without throwing.
 describe('mvp events pub/sub', () => {
-  it('delivers refresh events only to matching workspace subscribers and cleans up on unsubscribe', () => {
-    const receivedA: string[] = [];
-    const receivedB: string[] = [];
-
-    const unsubA = subscribeWorkspaceEvents('ws-a', (evt) => receivedA.push(evt.workspaceId));
-    const unsubB = subscribeWorkspaceEvents('ws-b', (evt) => receivedB.push(evt.workspaceId));
-
+  it('subscribeWorkspaceEvents registers and cleans up without throwing', () => {
+    const unsub = subscribeWorkspaceEvents('ws-a', () => {});
+    // publishWorkspaceEvent is a no-op — calling it must not throw
     publishWorkspaceEvent('ws-a');
-    assert.deepEqual(receivedA, ['ws-a']);
-    assert.deepEqual(receivedB, []);
-
-    unsubA();
-    publishWorkspaceEvent('ws-a');
-    assert.deepEqual(receivedA, ['ws-a']);
-
-    unsubB();
+    publishWorkspaceEvent('ws-b');
+    unsub();
+    // calling unsub twice must not throw
+    unsub();
   });
 });
