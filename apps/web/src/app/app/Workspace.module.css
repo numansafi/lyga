@@ -174,7 +174,7 @@
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 20px 24px 0;
-  scroll-padding-bottom: 16px;
+  scroll-padding-bottom: 2px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -190,8 +190,10 @@
 }
 
 .streamBottomSpacer {
-  height: 2px;
-  min-height: 2px;
+  height: 1px;
+  min-height: 1px;
+  min-height: 1px;
+  min-height: 1px;
   flex-shrink: 0;
   pointer-events: none;
 }
