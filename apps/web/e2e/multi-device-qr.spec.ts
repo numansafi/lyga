@@ -111,7 +111,7 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     const pollData = (await pollRes.json()) as { status: string };
     expect(pollData.status).toBe('approved');
 
-    // Replaced Desktop browser redirects to /login?disconnected=1 (via SSE refresh or on its next /api/mvp/* action)
+    // Replaced Desktop browser redirects to /login?disconnected=1 (via Realtime/poll refresh or on its next /api/mvp/* action)
     const approveBtn = desktopPage.getByRole('button', {
       name: 'Approve from paired device',
     });
@@ -168,9 +168,11 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
       timeout: 10_000,
     });
 
-    // Replaced Browser 1's SSE stream now returns 401
-    const sseRes = await page1.request.get('/api/mvp/events');
-    expect(sseRes.status()).toBe(401);
+    // Replaced Browser 1's session now returns 401 on protected workspace APIs
+    const itemsRes = await page1.request.post('/api/mvp/items', {
+      data: { kind: 'text', encryptedMeta: 'dummy' },
+    });
+    expect(itemsRes.status()).toBe(401);
 
     await ctx3.close();
     await ctx2.close();

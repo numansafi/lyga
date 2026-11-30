@@ -267,12 +267,13 @@ export function useWorkspaceSync({
 
   useEffect(() => {
     if (!workspaceId) return;
+    let disposed = false;
     let pollMs = 12000;
     let pollTimer: number | null = null;
     let lastRefreshAt = 0;
 
     const refreshIfVisible = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (disposed || document.visibilityState !== 'visible') return;
       const now = Date.now();
       if (now - lastRefreshAt < 400) return;
       lastRefreshAt = now;
@@ -280,6 +281,7 @@ export function useWorkspaceSync({
     };
 
     const setPollInterval = (nextMs: number) => {
+      if (disposed) return;
       if (pollTimer !== null && pollMs === nextMs) return;
       if (pollTimer !== null) {
         window.clearInterval(pollTimer);
@@ -288,7 +290,7 @@ export function useWorkspaceSync({
       pollTimer = window.setInterval(refreshIfVisible, pollMs);
     };
 
-    // Keep a lightweight 12s poll when SSE is open, or 15s when Supabase Realtime is active
+    // 12s poll fallback; relaxes to 15s once Supabase Realtime is SUBSCRIBED
     setPollInterval(12000);
 
     const supabase = getSupabaseBrowser();
@@ -299,9 +301,10 @@ export function useWorkspaceSync({
           config: { broadcast: { self: false } },
         })
         .on('broadcast', { event: 'refresh' }, () => {
-          void loadWorkspace();
+          if (!disposed) void loadWorkspace();
         })
         .subscribe((status) => {
+          if (disposed) return;
           if (status === 'SUBSCRIBED') {
             realtimeSubscribedRef.current = true;
             setPollInterval(15000);
@@ -313,29 +316,17 @@ export function useWorkspaceSync({
       realtimeChannelRef.current = rtChannel;
     }
 
-    const es = new EventSource('/api/mvp/events');
-    es.addEventListener('ready', () => {
-      if (!realtimeSubscribedRef.current) setPollInterval(12000);
-    });
-    es.addEventListener('refresh', () => {
-      if (!realtimeSubscribedRef.current) setPollInterval(12000);
-      void loadWorkspace();
-    });
-    es.onerror = () => {
-      if (!realtimeSubscribedRef.current) setPollInterval(4000);
-    };
-
     document.addEventListener('visibilitychange', refreshIfVisible);
     window.addEventListener('focus', refreshIfVisible);
     window.addEventListener('online', refreshIfVisible);
 
     return () => {
+      disposed = true;
       realtimeSubscribedRef.current = false;
       realtimeChannelRef.current = null;
       if (supabase && rtChannel) {
         void supabase.removeChannel(rtChannel);
       }
-      es.close();
       if (pollTimer !== null) {
         window.clearInterval(pollTimer);
       }
