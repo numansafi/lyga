@@ -45,6 +45,10 @@
 | 2026-11-22 | Keep homepage copy platform-agnostic (**phone and computer**), using `iPhone + Windows` only as an outreach wedge | Prevents Android/Mac/Linux visitors from bouncing on the landing page while still letting PostHog `device_combo_selected` measure which setup converts best. |
 
 ## Changelog
+- **2026-11-30 (Remove Redundant SSE `/api/mvp/events` & Fix `useWorkspaceSync` Unmount Guard):**
+  - Removed `/api/mvp/events` SSE endpoint and client `EventSource` in `useWorkspaceSync.ts` to eliminate Vercel 300s serverless timeouts (`Vercel Runtime Timeout Error`). Supabase Realtime Broadcast + 12–15s poll fallback already cover live sync.
+  - Added `disposed` guard in `useWorkspaceSync.ts` `useEffect` so `supabase.removeChannel` emitting `CLOSED` during cleanup cannot re-arm a 4s polling interval.
+  - Stubbed `publishWorkspaceEvent` in `events.ts` as a no-op and updated `multi-device-qr.spec.ts` & `.agents/qa-matrix.md`.
 - **2026-11-28 (Category Table C1, Responsive Chat Layout, Key Recovery & SW Range Streaming):**
   - Redesigned `WorkspaceCategoryView.tsx` into the **C1 Aligned Minimalist Table** (`44px` rows, `28px` thumbnails/icons, aligned Device/Size/Time columns, 1 primary action + `⋯` Mantine `<Menu>`), and widened `.messageStream > *` / `.composerBar` to `100%` with `14px` bubble spacing.
   - Added responsive extension-preserving filename truncation (`splitFileNameParts`, `formatBubbleFileName` in `feed-selectors.ts`) and 2-line bubble clamping.

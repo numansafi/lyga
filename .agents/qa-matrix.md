@@ -28,4 +28,4 @@ This matrix defines verification checks for `qa` and `principal-pr-review` once 
   - **QR flow (`/qr-approve`):** Displays `2 of 2 devices are already paired` with one-tap `Replace & Unlock`; expired QR (`410`) never deletes a paired device.
   - **Email flow (`/app`):** Returns `403 DEVICE_LIMIT` and displays one-tap `Replace & Continue` (`POST /api/mvp/workspace/replace-device`) without silently hijacking `devices[0]`.
 - **Server-Authoritative Name & Color Parity:** Devices drawer dots and chat thread sender captions share `workspace_devices.color_slot` (`0..3`); two active devices with the same OS default label never misclassify each other's messages as `isSelf`.
-- **Disconnected Device Enforcement:** Revoked/replaced browsers receive `401` on `/api/mvp/events` (SSE) and `/api/mvp/*` actions and redirect cleanly to `/login?disconnected=1`.
+- **Disconnected Device Enforcement:** Revoked/replaced browsers receive `401` on `/api/mvp/*` actions and redirect cleanly to `/login?disconnected=1`.
