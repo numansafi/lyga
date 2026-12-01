@@ -46,7 +46,7 @@
 | 2026-11-22 | Keep homepage copy platform-agnostic (**phone and computer**), using `iPhone + Windows` only as an outreach wedge | Prevents Android/Mac/Linux visitors from bouncing on the landing page while still letting PostHog `device_combo_selected` measure which setup converts best. |
 | 2026-11-28 | `/app` uses **Mineral Split-Rail** dark theme (`#0a0f0e`, `#0d1312`, `#101716`, `#14b8a6` accents) while `/` stays **Daylight Studio Utility** | Separates the high-trust light editorial landing page from a focused, low-glare workspace for media/files. |
 | 2026-11-30 | Removed SSE `/api/mvp/events` in favor of **Supabase Realtime Broadcast + polling fallback** | Eliminates Vercel 300s serverless function timeouts while keeping live multi-device sync resilient to WebSocket blocks. |
-| 2026-12-01 | Single-PR Vercel release workflow (`feature branch → PR Preview (dev.uselyga.com) → merge to main (uselyga.com)`) | Eliminates double-merges via a `pre-prod` branch; `vercel.json` `git.deploymentEnabled: true` deploys PRs to Preview automatically. |
+| 2026-12-01 | Two-stage Vercel release workflow (`feature branch → PR to pre-prod (dev.uselyga.com) → merge PR pre-prod → main (uselyga.com)`) | Keeps `dev.uselyga.com` as the stable pre-prod testing domain while using `--merge` from `pre-prod → main` to keep branches in sync. |
 
 ## Changelog
 - **2026-12-01 (Vertical QR Card, Mobile QR Scanner & Shared-Device Mode):**
@@ -92,5 +92,5 @@
 - **2026-11-21:** Completed pre-build Step 1 (`01-problem-and-validation.md`), Step 2 draft (`02-core-loop-and-mvp-scope.md`), Step 3 theme & landing page spec (`03-validation-page-and-theme.md`), `.agents/product-marketing.md`, and initial `project-agent-setup` context.
 
 ## Open Next Steps
-1. Merge/ship open feature branches via `/ship` (single-PR workflow: Preview on `dev.uselyga.com` → merge to `main` for `uselyga.com`).
+1. Merge/ship open feature branches via `/ship` (two-stage workflow: `pre-prod` on `dev.uselyga.com` → promote `pre-prod` to `main` for `uselyga.com`).
 2. Plan & build Phase 2 features: Expo mobile app (`apps/mobile`), public Drop Links (`#key=`), and 1-click HEIC → JPG conversion.
