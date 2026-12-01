@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { SHARED_DEVICE_COOKIE_NAME } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken, encodeAuthToken } from '@/lib/mvp/auth';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import { getWorkspaceState } from '@/lib/mvp/workspace-store';
@@ -27,7 +28,9 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => null)) as {
       accessToken?: unknown;
       devEmail?: unknown;
+      sharedDevice?: unknown;
     } | null;
+    const sharedDevice = body?.sharedDevice === true;
 
     const supabase = getSupabaseAdmin();
     let userId = '';
@@ -65,15 +68,29 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Auth service unavailable.' }, { status: 500 });
     }
 
-    const token = encodeAuthToken({ userId, email });
+    const SHARED_TTL_MS = 12 * 60 * 60 * 1000;
+    const token = encodeAuthToken(
+      { userId, email },
+      sharedDevice ? SHARED_TTL_MS : undefined
+    );
     const res = NextResponse.json({ ok: true, user: { userId, email } });
     res.cookies.set(AUTH_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
       path: '/',
-      maxAge: 60 * 60 * 24 * 30,
+      ...(sharedDevice ? {} : { maxAge: 60 * 60 * 24 * 30 }),
     });
+    if (sharedDevice) {
+      res.cookies.set(SHARED_DEVICE_COOKIE_NAME, '1', {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        path: '/',
+      });
+    } else {
+      res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
+    }
     return res;
   } catch (err) {
     console.error('[auth session POST]', err);
@@ -85,5 +102,6 @@ export async function DELETE() {
   const res = NextResponse.json({ ok: true });
   res.cookies.delete(AUTH_COOKIE_NAME);
   res.cookies.delete(SESSION_COOKIE_NAME);
+  res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
   return res;
 }

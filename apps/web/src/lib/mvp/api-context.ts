@@ -12,6 +12,7 @@ export type SessionPayload = NonNullable<ReturnType<typeof decodeSessionToken>>;
 export type AuthPayload = NonNullable<ReturnType<typeof decodeAuthToken>>;
 
 const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
+export const SHARED_DEVICE_COOKIE_NAME = 'lyga_shared';
 
 export type StoreErrorReason =
   | 'unauthorized'
@@ -22,14 +23,18 @@ export type StoreErrorReason =
   | 'last_device'
   | 'invalid';
 
-export function setSessionCookie(res: NextResponse, payload: SessionPayload): void {
+export function setSessionCookie(
+  res: NextResponse,
+  payload: SessionPayload,
+  sharedDevice = false
+): void {
   const token = encodeSessionToken(payload);
   res.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: THIRTY_DAYS_SECONDS,
+    ...(sharedDevice ? {} : { maxAge: THIRTY_DAYS_SECONDS }),
   });
 }
 

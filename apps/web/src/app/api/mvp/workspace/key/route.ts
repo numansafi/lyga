@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { setSessionCookie } from '@/lib/mvp/api-context';
+import { setSessionCookie, SHARED_DEVICE_COOKIE_NAME } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
 import { detectDeviceNameFromUserAgent, sanitizeClientInstanceId } from '@/lib/mvp/device-label';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
@@ -22,12 +22,14 @@ async function resolveWorkspaceContext(
       deviceId: string;
       newDeviceId?: string;
       hasExistingData: boolean;
+      isSharedDevice: boolean;
     }
   | { ok: false; reason: 'auth_required' | 'device_limit' }
 > {
   const cookieStore = await cookies();
   const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
   const session = decodeSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
 
   if (session) {
     const state = await getWorkspaceState(session.workspaceId, session.deviceId);
@@ -37,6 +39,7 @@ async function resolveWorkspaceContext(
         workspaceId: session.workspaceId,
         deviceId: session.deviceId,
         hasExistingData: state.items.length > 0 || state.devices.length > 1,
+        isSharedDevice,
       };
     }
   }
@@ -60,6 +63,7 @@ async function resolveWorkspaceContext(
         workspaceId: created.workspace.id,
         deviceId: '',
         hasExistingData: true,
+        isSharedDevice,
       };
     }
     return { ok: false, reason: 'device_limit' };
@@ -70,6 +74,7 @@ async function resolveWorkspaceContext(
     deviceId: created.deviceId,
     newDeviceId: created.deviceId,
     hasExistingData: created.items.length > 0 || created.devices.length > 1,
+    isSharedDevice,
   };
 }
 
@@ -97,7 +102,11 @@ export async function GET(req: Request) {
       wrappedKey,
     });
     if (ctx.newDeviceId) {
-      setSessionCookie(res, { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId });
+      setSessionCookie(
+        res,
+        { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId },
+        ctx.isSharedDevice
+      );
     }
     return res;
   } catch (err) {
@@ -158,7 +167,11 @@ export async function PUT(req: Request) {
       }
       const res = NextResponse.json({ ok: true, workspaceId: ctx.workspaceId, kind, reset: true });
       if (ctx.newDeviceId) {
-        setSessionCookie(res, { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId });
+        setSessionCookie(
+          res,
+          { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId },
+          ctx.isSharedDevice
+        );
       }
       return res;
     }
@@ -187,7 +200,11 @@ export async function PUT(req: Request) {
 
     const res = NextResponse.json({ ok: true, workspaceId: ctx.workspaceId, kind });
     if (ctx.newDeviceId) {
-      setSessionCookie(res, { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId });
+      setSessionCookie(
+        res,
+        { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId },
+        ctx.isSharedDevice
+      );
     }
     return res;
   } catch (err) {

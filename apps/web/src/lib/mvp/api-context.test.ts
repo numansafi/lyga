@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mapStoreError } from './api-context.ts';
+import { NextResponse } from 'next/server.js';
+import { mapStoreError, setSessionCookie } from './api-context.ts';
 
 describe('mvp api-context', () => {
   it('maps store error reasons to expected HTTP status codes and payloads', async () => {
@@ -20,5 +21,17 @@ describe('mvp api-context', () => {
     assert.equal(mapStoreError('not_found').status, 404);
     assert.equal(mapStoreError('invalid').status, 400);
     assert.equal(mapStoreError('unauthorized').status, 401);
+  });
+
+  it('sets 30-day Max-Age by default and omits Max-Age when sharedDevice is true', () => {
+    const persistentRes = NextResponse.json({ ok: true });
+    setSessionCookie(persistentRes, { workspaceId: 'ws-1', deviceId: 'dev-1' }, false);
+    const persistentCookie = persistentRes.headers.get('set-cookie') ?? '';
+    assert.match(persistentCookie, /Max-Age=2592000/i);
+
+    const sharedRes = NextResponse.json({ ok: true });
+    setSessionCookie(sharedRes, { workspaceId: 'ws-1', deviceId: 'dev-1' }, true);
+    const sharedCookie = sharedRes.headers.get('set-cookie') ?? '';
+    assert.doesNotMatch(sharedCookie, /Max-Age=/i);
   });
 });
