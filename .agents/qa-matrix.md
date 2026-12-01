@@ -4,17 +4,14 @@ This matrix defines verification checks for `qa` and `principal-pr-review` once 
 
 ## Viewport & Theme Matrix
 - **Viewports:** `390×844` (mobile), `768×1024` (tablet), `1440×900` (desktop)
-- **Theme:** Light mode ("Daylight Studio Utility": `#FFFFFF` page, `#F6F7F9` surface, `#E5E7EB` borders, `#1D4ED8` primary accent)
-- **Mobile Hero Preview Check (`< 640px`):** QR pairing card must collapse cleanly into a compact status bar (`Paired: iPhone 16 to Windows`) with zero horizontal overflow.
+- **Themes:**
+  - Landing (`/`): Light mode ("Daylight Studio Utility": `#FFFFFF` page, `#F6F7F9` surface, `#E5E7EB` borders, `#115E59` Deep Spruce primary accent)
+  - Workspace (`/app`): Dark mode ("Mineral Split-Rail": `#0a0f0e` main canvas, `#0d1312` rail, `#101716` elevated surfaces, `#14b8a6` accents)
 
-## Validation Landing Page Checklist (Phase 1)
-- **Hero (`/`):** Headline (`DM yourself the important stuff.`), subheadline, `Join Early Access` CTA, and interactive feed preview tabs (`All`, `Media`, `Links`, `Files`) filter sample items cleanly.
-- **Comparison Table:** All 4 columns (WhatsApp, Email/`fwd`, LocalSend, Lyga) readable on mobile and desktop.
-- **Pricing Cards:** `Starter (Free)` (`£0/mo`, 500 MB/file, 2 GB active storage, 7-day expiry, 2 devices) and `Pro Founder Spot` (`£5/mo`, `£8/mo` crossed out, `"No card required today"`).
-- **Waitlist Modal & `POST /api/waitlist`:**
-  - Rejects invalid/empty email with clear inline error.
-  - Submits valid email + `plan` (`free` | `pro_founder`) and advances to Step 2 (`device_combo` poll + optional file pain prompt).
-  - Fires PostHog events: `landing_viewed`, `cta_clicked`, `waitlist_submitted`, `device_combo_selected`.
+## Landing Page Checklist (`/`)
+- **Hero (`/`):** Headline (`DM yourself the important stuff.`), subheadline, primary CTA, and interactive feed preview tabs (`All`, `Media`, `Links`, `Files`) filter sample items cleanly.
+- **Comparison (`DmFeedSection` / `ComparisonSection`):** Readable on mobile and desktop without horizontal overflow.
+- **Pricing Cards:** `Starter (Free)` (`£0/mo`, 500 MB/file, 2 GB active storage, 7-day expiry, 2 devices) and `Pro` (`£5/mo` Early Bird / `£8/mo` Standard).
 
 ## Domain & Security Non-Negotiables
 - **Zero Tailwind CSS:** No Tailwind classes or config; Mantine UI + CSS Modules only.
