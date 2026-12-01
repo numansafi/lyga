@@ -9,28 +9,29 @@
   - **Starter (Free — £0/mo):** Unlimited text, links & code; files up to 500 MB each; 2 GB active storage; 7-day rolling auto-expiry; 2 paired devices.
   - **Pro (£5/mo Early Bird / £8/mo Standard):** Files up to 5 GB; 100 GB persistent vault; up to 5 paired devices; public Drop Links; 1-click HEIC → JPG conversion.
 
-## Planned Tech Stack
-- **Web App (`apps/web`):** Next.js (App Router) + TypeScript + Mantine UI + CSS Modules (zero Tailwind CSS)
-- **Analytics (Validation):** PostHog (`posthog-js`)
-- **Database, Auth & Realtime:** Supabase (PostgreSQL + Realtime + RLS)
-- **Storage (MVP):** Cloudflare R2 (presigned URLs, 5 MB parallel chunked encryption)
-- **Hosting:** Vercel
+## Tech Stack
+- **Web App (`apps/web`):** Next.js `16.4.6` (App Router, Turbopack) + TypeScript `7.0.2` + Mantine UI `9.8.2` + CSS Modules (zero Tailwind CSS)
+- **Database, Auth & Realtime:** Supabase (PostgreSQL + Realtime Broadcast + RLS + Google OAuth / Email OTP / Password Auth)
+- **Storage:** Cloudflare R2 (presigned URLs + 5 MB parallel multipart E2EE uploads/downloads, with `.lyga-dev-data/` local fallback)
+- **Billing:** Stripe (`stripe`, `/api/billing/checkout`, `/api/billing/portal`, `/api/billing/webhook`)
+- **Observability & Analytics:** Sentry (`@sentry/nextjs`, org `lyga`, project `lyga-web`, EU `de.sentry.io`, `#wmk=`/`#key=`/`#k=` scrubbed) + PostHog (`posthog-js`, lazy-loaded)
+- **Testing & CI:** Node test runner (`apps/web/src/**/*.test.ts`), Playwright E2E (`apps/web/e2e/*.spec.ts`), GitHub Actions (`.github/workflows/`), Dependabot (`.github/dependabot.yml`)
+- **Hosting & Environments:** Vercel (`lhr1`, `vercel.json`) — PR Previews (`dev.uselyga.com` → `lyga-dev` Supabase) and Production on `main` (`uselyga.com` → `lyga-prod` Supabase)
 - **Mobile (Phase 2):** Expo (React Native + Expo Router + `expo-share-intent`)
 
 ## Current Repository Map
-- `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `.env.example` — Monorepo root config
-- `supabase/migrations/0001_waitlist.sql` — Waitlist schema (`email`, `plan`, `device_combo`, `pain_note`)
+- `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `vercel.json`, `.env.example` — Monorepo root & Vercel config
+- `.github/workflows/`, `.github/dependabot.yml` — CI checks & weekly dependency updates
+- `supabase/migrations/0002`–`0013` — Workspaces, Auth workspaces, feedback, waitlist drop (`0005`), Stripe billing (`0006`), upload sessions (`0007`), workspace key wrap (`0008`), device approvals & PIN limits (`0009`–`0011`), device identity/color (`0012`), QR login challenges (`0013`)
 - `brand/` — Official Lyga logo kit (`brand/svg/`, `brand/png/`, `brand/README.md`)
-- `apps/web/public/` — Web favicons (`favicon.ico`, `favicon.svg`), PWA icons (`180`/`192`/`512`), `site.webmanifest`, and `og-image.png`
-- `apps/web/src/app/page.tsx` — 48-hour Validation Landing Page (`/`)
-- `apps/web/src/app/api/waitlist/route.ts` — `POST` & `PATCH` waitlist capture (Supabase + `.lyga-dev-data/waitlist.json` local fallback)
-- `apps/web/src/components/` — `LandingHeader`, `HeroSection`, `DmFeedSection`, `WaitlistModal`
-- `apps/web/src/lib/` — `analytics.ts` (PostHog funnel), `email-validation.ts`, `waitlist-store.ts`
-- `.agents/product-marketing.md` — Canonical marketing & positioning context
-- `docs/README.md` — Pre-build planning index
-- `docs/01-problem-and-validation.md` — Step 1: Problem, ICP, validation plan (**Done**)
-- `docs/02-core-loop-and-mvp-scope.md` — Step 2: Core loop & MVP cut (**In Progress**)
-- `docs/03-validation-page-and-theme.md` — Step 3: Validation landing page & "Daylight Studio Utility" theme (**Done**)
+- `apps/web/public/` — Favicons, PWA icons (`180`/`192`/`512`), `site.webmanifest`, `og-image.png`, and `sw-preview.js` (Service Worker Range streaming)
+- `apps/web/src/app/` — `/` (`page.tsx`), `/app` (`app/page.tsx`), `/login`, `/pair`, `/qr-approve`, `/reset-password`, `/auth/callback`, `/privacy`, `/terms`
+- `apps/web/src/app/api/` — `auth/session`, `billing/{checkout,portal,webhook}`, `mvp/{workspace,workspace/key,workspace/replace-device,items,devices,pair,qr-login,qr-login/approve,device-approve,feedback,upload-url,download-url,upload-multipart/*,blobs/[key]/*}`
+- `apps/web/src/components/` — Landing sections (`LandingHeader`, `HeroSection`, `HeroFeedPreview`, `DmFeedSection`, `HighlightsSection`, `ComparisonSection`, `PricingSection`, `FaqSection`, `LygaQrCode`) + `mvp/` (`WorkspaceHeader`, `WorkspaceRailPanel`, `WorkspaceStream`, `WorkspaceComposer`, `WorkspaceCategoryView`, `WorkspaceModals`, `WorkspacePreviewModal`, `DarkFileBadge`)
+- `apps/web/src/lib/` — `analytics.ts`, `email-validation.ts`, `local-json-store.ts`, `pricingplan.ts`, `sentry-scrub.ts`, `stripe.ts`, `supabase-admin.ts`, `supabase-browser.ts`, plus `mvp/` (`crypto.ts`, `qr-crypto.ts`, `key-store.ts`, `workspace-store.ts`, `blob-store.ts`, `device-approve-store.ts`, `qr-login-store.ts`, `feed-selectors.ts`, `api-context.ts`, `auth.ts`, `session.ts`, `useWorkspaceSync.ts`, `useWorkspaceActions.ts`, `useWorkspaceComposerActions.ts`, `useWorkspacePreview.ts`, `use-qr-login.ts`, `workspace-realtime.ts`, `range-stream.ts`, `sw-preview-client.ts`, `multipart-client.ts`, `zip.ts`)
+- `apps/web/e2e/` — Playwright specs (`api-routes`, `auth-and-security`, `landing`, `multi-device-qr`, `sync-pin-and-approval`, `workspace`)
+- `.agents/` — `product-marketing.md` and `qa-matrix.md`
+- `docs/` — Planning & design specs (`README.md`, `01-problem-and-validation.md`, `02-core-loop-and-mvp-scope.md`, `03-validation-page-and-theme.md`)
 
 ## Decision Log (ADRs)
 | Date | Decision | Rationale |
@@ -43,6 +44,9 @@
 
 | 2026-11-22 | Redesigned landing feed into a **DM-style thread (`DmFeedSection`)** with 1-vs-1 tabbed comparison (`vs. Messaging yourself` default), redacted-bar security split, double-tick pricing, and hairline FAQ accordion | Keeps the entire landing experience cohesive with the "DM yourself" metaphor while eliminating mobile horizontal scroll and technical jargon. |
 | 2026-11-22 | Keep homepage copy platform-agnostic (**phone and computer**), using `iPhone + Windows` only as an outreach wedge | Prevents Android/Mac/Linux visitors from bouncing on the landing page while still letting PostHog `device_combo_selected` measure which setup converts best. |
+| 2026-11-28 | `/app` uses **Mineral Split-Rail** dark theme (`#0a0f0e`, `#0d1312`, `#101716`, `#14b8a6` accents) while `/` stays **Daylight Studio Utility** | Separates the high-trust light editorial landing page from a focused, low-glare workspace for media/files. |
+| 2026-11-30 | Removed SSE `/api/mvp/events` in favor of **Supabase Realtime Broadcast + polling fallback** | Eliminates Vercel 300s serverless function timeouts while keeping live multi-device sync resilient to WebSocket blocks. |
+| 2026-12-01 | Single-PR Vercel release workflow (`feature branch → PR Preview (dev.uselyga.com) → merge to main (uselyga.com)`) | Eliminates double-merges via a `pre-prod` branch; `vercel.json` `git.deploymentEnabled: true` deploys PRs to Preview automatically. |
 
 ## Changelog
 - **2026-12-01 (Vertical QR Card, Mobile QR Scanner & Shared-Device Mode):**
@@ -88,6 +92,5 @@
 - **2026-11-21:** Completed pre-build Step 1 (`01-problem-and-validation.md`), Step 2 draft (`02-core-loop-and-mvp-scope.md`), Step 3 theme & landing page spec (`03-validation-page-and-theme.md`), `.agents/product-marketing.md`, and initial `project-agent-setup` context.
 
 ## Open Next Steps
-1. Deploy to Vercel with `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `LYGA_SESSION_SECRET`, R2 credentials, and `NEXT_PUBLIC_POSTHOG_KEY` configured.
-2. Continue splitting `apps/web/src/app/app/page.tsx` UI sections (Header, MessageStream, ComposerDock, WorkspaceRail) into memoized subcomponents if further bundle/render isolation is needed.
-3. Plan Phase 2 features (Expo mobile app, Stripe/Pro £5/mo billing, public Drop Links, 1-click HEIC → JPG export).
+1. Merge/ship open feature branches via `/ship` (single-PR workflow: Preview on `dev.uselyga.com` → merge to `main` for `uselyga.com`).
+2. Plan & build Phase 2 features: Expo mobile app (`apps/mobile`), public Drop Links (`#key=`), and 1-click HEIC → JPG conversion.

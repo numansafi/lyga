@@ -374,22 +374,24 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
           <span className={`${styles.cornerBracket} ${styles.cornerBL}`} aria-hidden="true" />
           <span className={`${styles.cornerBracket} ${styles.cornerBR}`} aria-hidden="true" />
           <div className={styles.qrBox}>
-            <LygaQrCode value={pairUrl} size={124} />
+            <LygaQrCode value={pairUrl} size={200} />
           </div>
         </div>
       </div>
       <div className={styles.qrBody}>
-        <div className={styles.qrTitle}>Pair your phone</div>
-        <p className={styles.qrDesc}>Point your camera to sync instantly.</p>
+        <div className={styles.qrTextGroup}>
+          <div className={styles.qrTitle}>Pair your phone</div>
+          <p className={styles.qrDesc}>Point camera to sync</p>
+        </div>
         <button
           type="button"
           className={styles.qrCopyLinkBtn}
+          title={pairCopied ? 'Pair link copied' : 'Copy pair link'}
           aria-label={pairCopied ? 'Pair link copied' : 'Copy pair link'}
           disabled={!pairUrl}
           onClick={onCopyPairUrl}
         >
-          {pairCopied ? <Check size={11} /> : <Copy size={11} />}
-          <span>{pairCopied ? 'Copied' : 'Copy pair link'}</span>
+          {pairCopied ? <Check size={14} /> : <Copy size={14} />}
         </button>
       </div>
     </div>
