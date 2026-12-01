@@ -45,6 +45,9 @@
 | 2026-11-22 | Keep homepage copy platform-agnostic (**phone and computer**), using `iPhone + Windows` only as an outreach wedge | Prevents Android/Mac/Linux visitors from bouncing on the landing page while still letting PostHog `device_combo_selected` measure which setup converts best. |
 
 ## Changelog
+- **2026-12-01 (Fix Safari Realtime WebSocket CSP & `SecurityError` Fallback):**
+  - Added `wss://*.supabase.co` to `Content-Security-Policy` `connect-src` in `apps/web/next.config.ts` so Safari/WebKit permits Supabase Realtime WebSockets instead of throwing `SecurityError: The operation is insecure.`.
+  - Extracted `subscribeWorkspaceRealtime` (`apps/web/src/lib/mvp/workspace-realtime.ts` + `workspace-realtime.test.ts`) and delegated from `useWorkspaceSync.ts` so blocked WebSockets (e.g., Safari Lockdown Mode / proxy blocks) never crash React's `useEffect` and fall back cleanly to 4s polling.
 - **2026-11-30 (Remove Redundant SSE `/api/mvp/events` & Fix `useWorkspaceSync` Unmount Guard):**
   - Removed `/api/mvp/events` SSE endpoint and client `EventSource` in `useWorkspaceSync.ts` to eliminate Vercel 300s serverless timeouts (`Vercel Runtime Timeout Error`). Supabase Realtime Broadcast + 12–15s poll fallback already cover live sync.
   - Added `disposed` guard in `useWorkspaceSync.ts` `useEffect` so `supabase.removeChannel` emitting `CLOSED` during cleanup cannot re-arm a 4s polling interval.
