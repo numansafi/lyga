@@ -1,8 +1,14 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { setSessionCookie, SHARED_DEVICE_COOKIE_NAME } from '@/lib/mvp/api-context';
+import {
+  CLIENT_ID_COOKIE_NAME,
+  resolveClientInstanceIds,
+  setClientIdCookie,
+  setSessionCookie,
+  SHARED_DEVICE_COOKIE_NAME,
+} from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
-import { detectDeviceNameFromUserAgent, sanitizeClientInstanceId } from '@/lib/mvp/device-label';
+import { detectDeviceNameFromUserAgent } from '@/lib/mvp/device-label';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import {
   getWorkspaceState,
@@ -21,6 +27,7 @@ async function resolveWorkspaceContext(
       workspaceId: string;
       deviceId: string;
       newDeviceId?: string;
+      clientInstanceId?: string;
       hasExistingData: boolean;
       isSharedDevice: boolean;
     }
@@ -46,15 +53,20 @@ async function resolveWorkspaceContext(
 
   if (!auth) return { ok: false, reason: 'auth_required' };
 
-  const deviceLabel = detectDeviceNameFromUserAgent(req.headers.get('user-agent') ?? '');
   const url = new URL(req.url);
+  const queryLabel = url.searchParams.get('label')?.trim().slice(0, 40);
+  const deviceLabel =
+    queryLabel || detectDeviceNameFromUserAgent(req.headers.get('user-agent') ?? '');
   const queryDeviceId = url.searchParams.get('deviceId')?.trim() || undefined;
-  const clientId = sanitizeClientInstanceId(url.searchParams.get('clientId'));
+  const { candidateIds, assignedClientId } = resolveClientInstanceIds(
+    cookieStore.get(CLIENT_ID_COOKIE_NAME)?.value,
+    url.searchParams.get('clientId')
+  );
   const created = await resolveOrAttachUserWorkspace(
     auth.userId,
     deviceLabel,
     queryDeviceId,
-    clientId
+    candidateIds.length > 0 ? candidateIds : [assignedClientId]
   );
   if (!created.ok) {
     if (allowDeviceLimitRead) {
@@ -73,9 +85,25 @@ async function resolveWorkspaceContext(
     workspaceId: created.workspace.id,
     deviceId: created.deviceId,
     newDeviceId: created.deviceId,
+    clientInstanceId: created.clientInstanceId ?? assignedClientId,
     hasExistingData: created.items.length > 0 || created.devices.length > 1,
     isSharedDevice,
   };
+}
+
+function attachNewDeviceCookies(
+  res: NextResponse,
+  ctx: { workspaceId: string; newDeviceId?: string; clientInstanceId?: string; isSharedDevice: boolean }
+): void {
+  if (!ctx.newDeviceId) return;
+  setSessionCookie(
+    res,
+    { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId },
+    ctx.isSharedDevice
+  );
+  if (ctx.clientInstanceId) {
+    setClientIdCookie(res, ctx.clientInstanceId, ctx.isSharedDevice);
+  }
 }
 
 export async function GET(req: Request) {
@@ -101,13 +129,7 @@ export async function GET(req: Request) {
       hasExistingData: ctx.hasExistingData,
       wrappedKey,
     });
-    if (ctx.newDeviceId) {
-      setSessionCookie(
-        res,
-        { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId },
-        ctx.isSharedDevice
-      );
-    }
+    attachNewDeviceCookies(res, ctx);
     return res;
   } catch (err) {
     console.error('[mvp workspace/key GET]', err);
@@ -166,13 +188,7 @@ export async function PUT(req: Request) {
         return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 });
       }
       const res = NextResponse.json({ ok: true, workspaceId: ctx.workspaceId, kind, reset: true });
-      if (ctx.newDeviceId) {
-        setSessionCookie(
-          res,
-          { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId },
-          ctx.isSharedDevice
-        );
-      }
+      attachNewDeviceCookies(res, ctx);
       return res;
     }
 
@@ -199,13 +215,7 @@ export async function PUT(req: Request) {
     }
 
     const res = NextResponse.json({ ok: true, workspaceId: ctx.workspaceId, kind });
-    if (ctx.newDeviceId) {
-      setSessionCookie(
-        res,
-        { workspaceId: ctx.workspaceId, deviceId: ctx.newDeviceId },
-        ctx.isSharedDevice
-      );
-    }
+    attachNewDeviceCookies(res, ctx);
     return res;
   } catch (err) {
     console.error('[mvp workspace/key PUT]', err);

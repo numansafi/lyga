@@ -1,11 +1,16 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { checkRateLimit, setSessionCookie } from '@/lib/mvp/api-context';
+import {
+  checkRateLimit,
+  CLIENT_ID_COOKIE_NAME,
+  resolveClientInstanceIds,
+  setClientIdCookie,
+  setSessionCookie,
+} from '@/lib/mvp/api-context';
 import {
   createQrLoginChallenge,
   pollQrLoginChallenge,
 } from '@/lib/mvp/qr-login-store';
-import { sanitizeClientInstanceId } from '@/lib/mvp/device-label';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import { pairDeviceByCode } from '@/lib/mvp/workspace-store';
 
@@ -44,10 +49,18 @@ export async function GET(req: Request) {
     const cookieStore = await cookies();
     const session = decodeSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
     const queryDeviceId = url.searchParams.get('deviceId')?.trim() || undefined;
-    const clientId = sanitizeClientInstanceId(url.searchParams.get('clientId'));
+    const { candidateIds, assignedClientId } = resolveClientInstanceIds(
+      cookieStore.get(CLIENT_ID_COOKIE_NAME)?.value,
+      url.searchParams.get('clientId')
+    );
     const existingDeviceId = session?.deviceId ?? queryDeviceId;
 
-    const paired = await pairDeviceByCode(state.pairCode, label, existingDeviceId, clientId);
+    const paired = await pairDeviceByCode(
+      state.pairCode,
+      label,
+      existingDeviceId,
+      candidateIds.length > 0 ? candidateIds : [assignedClientId]
+    );
     if (!paired.ok) {
       return NextResponse.json(
         {
@@ -73,6 +86,7 @@ export async function GET(req: Request) {
       workspaceId: paired.workspace.id,
       deviceId: paired.device.id,
     });
+    setClientIdCookie(res, paired.device.client_instance_id ?? assignedClientId);
 
     return res;
   } catch (err) {

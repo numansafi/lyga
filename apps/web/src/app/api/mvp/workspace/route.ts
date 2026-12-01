@@ -1,8 +1,15 @@
 import { cookies } from 'next/headers';
 import { after, NextResponse } from 'next/server';
-import { setSessionCookie, SHARED_DEVICE_COOKIE_NAME, withWorkspaceSession } from '@/lib/mvp/api-context';
+import {
+  CLIENT_ID_COOKIE_NAME,
+  resolveClientInstanceIds,
+  setClientIdCookie,
+  setSessionCookie,
+  SHARED_DEVICE_COOKIE_NAME,
+  withWorkspaceSession,
+} from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
-import { detectDeviceNameFromUserAgent, sanitizeClientInstanceId } from '@/lib/mvp/device-label';
+import { detectDeviceNameFromUserAgent } from '@/lib/mvp/device-label';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import {
@@ -91,12 +98,15 @@ export async function GET(req: Request) {
     const deviceLabel =
       queryLabel || detectDeviceNameFromUserAgent(req.headers.get('user-agent') ?? '');
     const queryDeviceId = url.searchParams.get('deviceId')?.trim() || undefined;
-    const clientId = sanitizeClientInstanceId(url.searchParams.get('clientId'));
+    const { candidateIds, assignedClientId } = resolveClientInstanceIds(
+      cookieStore.get(CLIENT_ID_COOKIE_NAME)?.value,
+      url.searchParams.get('clientId')
+    );
     const result = await resolveOrAttachUserWorkspace(
       auth.userId,
       deviceLabel,
       queryDeviceId,
-      clientId
+      candidateIds.length > 0 ? candidateIds : [assignedClientId]
     );
     if (!result.ok) {
       return NextResponse.json(
@@ -131,6 +141,7 @@ export async function GET(req: Request) {
       },
       isSharedDevice
     );
+    setClientIdCookie(res, result.clientInstanceId ?? assignedClientId, isSharedDevice);
 
     return res;
   } catch (err) {
@@ -157,6 +168,7 @@ export async function DELETE() {
       res.cookies.delete(SESSION_COOKIE_NAME);
       res.cookies.delete(AUTH_COOKIE_NAME);
       res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
+      res.cookies.delete(CLIENT_ID_COOKIE_NAME);
       return res;
     }
   );

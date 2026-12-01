@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers.js';
 import { NextResponse } from 'next/server.js';
 import { PLANS } from '../pricingplan.ts';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from './auth.ts';
+import { sanitizeClientInstanceId } from './device-label.ts';
 import {
   decodeSessionToken,
   encodeSessionToken,
@@ -12,7 +14,9 @@ export type SessionPayload = NonNullable<ReturnType<typeof decodeSessionToken>>;
 export type AuthPayload = NonNullable<ReturnType<typeof decodeAuthToken>>;
 
 const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
+const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 export const SHARED_DEVICE_COOKIE_NAME = 'lyga_shared';
+export const CLIENT_ID_COOKIE_NAME = 'lyga_client_id';
 
 export type StoreErrorReason =
   | 'unauthorized'
@@ -35,6 +39,39 @@ export function setSessionCookie(
     secure: process.env.NODE_ENV === 'production',
     path: '/',
     ...(sharedDevice ? {} : { maxAge: THIRTY_DAYS_SECONDS }),
+  });
+}
+
+/**
+ * Resolve ordered candidate browser-instance IDs from the HttpOnly `lyga_client_id`
+ * cookie and the client-supplied `localStorage` ID, plus a canonical ID to assign.
+ */
+export function resolveClientInstanceIds(
+  cookieValue: unknown,
+  explicitClientId: unknown
+): { candidateIds: string[]; assignedClientId: string } {
+  const cookieId = sanitizeClientInstanceId(cookieValue);
+  const explicitId = sanitizeClientInstanceId(explicitClientId);
+  const candidateIds: string[] = [];
+  if (cookieId) candidateIds.push(cookieId);
+  if (explicitId && explicitId !== cookieId) candidateIds.push(explicitId);
+  const assignedClientId = candidateIds[0] ?? randomUUID();
+  return { candidateIds, assignedClientId };
+}
+
+export function setClientIdCookie(
+  res: NextResponse,
+  clientId: string,
+  sharedDevice = false
+): void {
+  const clean = sanitizeClientInstanceId(clientId);
+  if (!clean) return;
+  res.cookies.set(CLIENT_ID_COOKIE_NAME, clean, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    ...(sharedDevice ? {} : { maxAge: ONE_YEAR_SECONDS }),
   });
 }
 
