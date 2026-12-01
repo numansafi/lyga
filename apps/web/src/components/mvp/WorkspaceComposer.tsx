@@ -68,7 +68,15 @@ export function WorkspaceComposer({
 }: WorkspaceComposerProps) {
   const attachBtnRef = useRef<HTMLButtonElement | null>(null);
   const attachPopoverRef = useRef<HTMLDivElement | null>(null);
+  const openedByKeyboardRef = useRef(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [pasteShortcut, setPasteShortcut] = useState('Ctrl+V');
+
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) {
+      setPasteShortcut('⌘V');
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -80,11 +88,15 @@ export function WorkspaceComposer({
   }, []);
 
   useEffect(() => {
-    if (!attachMenuOpen || isTouchDevice) return;
-    const firstItem = attachPopoverRef.current?.querySelector<HTMLButtonElement>(
-      '[role="menuitem"]:not(:disabled)'
-    );
-    firstItem?.focus();
+    if (!attachMenuOpen) return;
+    if (!isTouchDevice && openedByKeyboardRef.current) {
+      const firstItem = attachPopoverRef.current?.querySelector<HTMLButtonElement>(
+        '[role="menuitem"]:not(:disabled)'
+      );
+      firstItem?.focus();
+    }
+    openedByKeyboardRef.current = false;
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAttachMenuOpen(false);
@@ -94,6 +106,46 @@ export function WorkspaceComposer({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [attachMenuOpen, isTouchDevice, setAttachMenuOpen]);
+
+  const handleAttachAction = (action: () => void) => {
+    setAttachMenuOpen(false);
+    action();
+  };
+
+  const mobileTiles = [
+    {
+      key: 'photos',
+      title: 'Photos',
+      subtitle: 'Library',
+      iconClass: styles.attachIconPhotos,
+      icon: <ImageIcon size={18} />,
+      onSelect: () => mediaInputRef.current?.click(),
+    },
+    {
+      key: 'camera',
+      title: 'Camera',
+      subtitle: 'Capture',
+      iconClass: styles.attachIconCamera,
+      icon: <Camera size={18} />,
+      onSelect: () => cameraInputRef.current?.click(),
+    },
+    {
+      key: 'files',
+      title: 'Files',
+      subtitle: 'Documents',
+      iconClass: styles.attachIconFiles,
+      icon: <FileText size={18} />,
+      onSelect: () => docsInputRef.current?.click(),
+    },
+    {
+      key: 'paste',
+      title: 'Paste',
+      subtitle: 'Clipboard',
+      iconClass: styles.attachIconPaste,
+      icon: <ClipboardPaste size={18} />,
+      onSelect: onPasteFromClipboard,
+    },
+  ];
 
   return (
     <div className={styles.composerDock}>
@@ -206,12 +258,12 @@ export function WorkspaceComposer({
                   type="button"
                   role="menuitem"
                   className={styles.attachPopoverItem}
-                  onClick={() => {
-                    setAttachMenuOpen(false);
-                    mediaInputRef.current?.click();
-                  }}
+                  onClick={() => handleAttachAction(() => mediaInputRef.current?.click())}
                 >
-                  <span className={styles.attachPopoverIcon} aria-hidden="true">
+                  <span
+                    className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
+                    aria-hidden="true"
+                  >
                     <ImageIcon size={16} />
                   </span>
                   <span>Photos &amp; Videos</span>
@@ -220,26 +272,12 @@ export function WorkspaceComposer({
                   type="button"
                   role="menuitem"
                   className={styles.attachPopoverItem}
-                  onClick={() => {
-                    setAttachMenuOpen(false);
-                    cameraInputRef.current?.click();
-                  }}
+                  onClick={() => handleAttachAction(() => docsInputRef.current?.click())}
                 >
-                  <span className={styles.attachPopoverIcon} aria-hidden="true">
-                    <Camera size={16} />
-                  </span>
-                  <span>Take Photo or Video</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={styles.attachPopoverItem}
-                  onClick={() => {
-                    setAttachMenuOpen(false);
-                    docsInputRef.current?.click();
-                  }}
-                >
-                  <span className={styles.attachPopoverIcon} aria-hidden="true">
+                  <span
+                    className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
+                    aria-hidden="true"
+                  >
                     <FileText size={16} />
                   </span>
                   <span>Browse Files</span>
@@ -248,37 +286,75 @@ export function WorkspaceComposer({
                 <button
                   type="button"
                   role="menuitem"
-                  className={styles.attachPopoverItem}
-                  onClick={onPasteFromClipboard}
+                  className={`${styles.attachPopoverItem} ${styles.attachPopoverItemSplit}`}
+                  onClick={() => handleAttachAction(onPasteFromClipboard)}
                 >
-                  <span className={styles.attachPopoverIcon} aria-hidden="true">
-                    <ClipboardPaste size={16} />
+                  <span className={styles.attachPopoverLeft}>
+                    <span
+                      className={`${styles.attachPopoverIcon} ${styles.attachIconPaste}`}
+                      aria-hidden="true"
+                    >
+                      <ClipboardPaste size={16} />
+                    </span>
+                    <span>Paste</span>
                   </span>
-                  <span>Paste from Clipboard</span>
+                  <kbd className={styles.attachShortcutBadge}>{pasteShortcut}</kbd>
                 </button>
               </div>
+            )}
+            {isTouchDevice && attachMenuOpen && (
+              <>
+                <div
+                  className={styles.attachSheetBackdrop}
+                  aria-hidden="true"
+                  onClick={() => setAttachMenuOpen(false)}
+                />
+                <div
+                  className={styles.attachSheet}
+                  role="menu"
+                  aria-label="Attach to My Lyga"
+                >
+                  <div className={styles.attachSheetHandle} aria-hidden="true" />
+                  <div className={styles.attachBentoGrid}>
+                    {mobileTiles.map((tile) => (
+                      <button
+                        key={tile.key}
+                        type="button"
+                        role="menuitem"
+                        className={styles.attachBentoTile}
+                        onClick={() => handleAttachAction(tile.onSelect)}
+                      >
+                        <span
+                          className={`${styles.attachBentoIcon} ${tile.iconClass}`}
+                          aria-hidden="true"
+                        >
+                          {tile.icon}
+                        </span>
+                        <span className={styles.attachBentoText}>
+                          <span className={styles.attachBentoTitle}>{tile.title}</span>
+                          <span className={styles.attachBentoSub}>{tile.subtitle}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
             <button
               ref={attachBtnRef}
               type="button"
-              className={`${styles.attachBtn} ${!isTouchDevice && attachMenuOpen ? styles.attachBtnOpen : ''}`}
-              aria-label={
-                isTouchDevice
-                  ? 'Attach files'
-                  : attachMenuOpen
-                    ? 'Close attachment menu'
-                    : 'Open attachment menu'
-              }
-              aria-expanded={isTouchDevice ? undefined : attachMenuOpen}
-              aria-haspopup={isTouchDevice ? undefined : 'menu'}
+              className={`${styles.attachBtn} ${attachMenuOpen ? styles.attachBtnOpen : ''}`}
+              aria-label={attachMenuOpen ? 'Close attachment menu' : 'Open attachment menu'}
+              aria-expanded={attachMenuOpen}
+              aria-haspopup="menu"
               disabled={sending}
+              onKeyDown={(e) => {
+                if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+                  openedByKeyboardRef.current = true;
+                }
+              }}
               onClick={() => {
                 textareaRef.current?.blur();
-                if (isTouchDevice) {
-                  setAttachMenuOpen(false);
-                  fileInputRef.current?.click();
-                  return;
-                }
                 setAttachMenuOpen((prev) => !prev);
               }}
             >
