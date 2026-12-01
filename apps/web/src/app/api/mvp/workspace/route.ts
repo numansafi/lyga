@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { after, NextResponse } from 'next/server';
-import { setSessionCookie, withWorkspaceSession } from '@/lib/mvp/api-context';
+import { setSessionCookie, SHARED_DEVICE_COOKIE_NAME, withWorkspaceSession } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
 import { detectDeviceNameFromUserAgent, sanitizeClientInstanceId } from '@/lib/mvp/device-label';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
@@ -121,10 +121,15 @@ export async function GET(req: Request) {
       deviceId: result.deviceId,
     });
 
-    setSessionCookie(res, {
-      workspaceId: result.workspace.id,
-      deviceId: result.deviceId,
-    });
+    const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
+    setSessionCookie(
+      res,
+      {
+        workspaceId: result.workspace.id,
+        deviceId: result.deviceId,
+      },
+      isSharedDevice
+    );
 
     return res;
   } catch (err) {
