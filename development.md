@@ -48,7 +48,8 @@
 - **2026-12-01 (Vertical QR Card, Mobile QR Scanner & Shared-Device Mode):**
   - Stacked `.qrCard` vertically in `Workspace.module.css` so `"Pair your phone"`, subtitle, and single-line `"Copy pair link"` button have full width.
   - Added `MobileQrScannerModal.tsx` (`jsqr` + `BarcodeDetector`, `camera=(self)` `Permissions-Policy`, `parseAllowedPairQrUrl` origin/path validation) on `/login`.
-  - Added `"This is a shared device"` mode (`lyga_shared` session-only cookies across `/api/auth/session`, `/api/mvp/workspace`, and `replace-device`, plus `sessionStorage`-scoped `key-store.ts` cleared on sign-out) and Sentry `ignoreErrors` filter.
+  - Added `"This is a shared device"` mode (`lyga_shared` session-only cookies across `/api/auth/session`, `/api/mvp/workspace`, `/api/mvp/workspace/key`, and `replace-device`, plus `sessionStorage`-scoped `key-store.ts` cleared on sign-out) and Sentry `ignoreErrors` filter.
+  - Fixed item delete race (`useWorkspaceActions.ts`, `useWorkspaceSync.ts`, `app/page.tsx`) via `inFlightDeleteIdsRef` + `pendingDeleteRef` filtering and idempotent `404` handling.
 - **2026-12-01 (Device Disambiguation — PWA Label, Auto-Numbering & Peer Rename):**
   - Added standalone PWA detection (`isStandalonePwa()` in `device-label.ts`, passed via `GET /api/mvp/workspace?label=...`) so Home-Screen PWAs label as `<OS> · App` (e.g., `iPhone · App`) instead of `iPhone · Safari`.
   - Added `deduplicateDeviceLabel` in `workspace-store.ts` to auto-number duplicate device labels (`iPhone · Safari` → `iPhone · Safari (2)`) across attach, pair, and replace flows.
