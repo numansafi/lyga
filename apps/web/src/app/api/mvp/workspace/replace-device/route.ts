@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { setSessionCookie } from '@/lib/mvp/api-context';
+import { setSessionCookie, SHARED_DEVICE_COOKIE_NAME } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
 import { detectDeviceNameFromUserAgent, sanitizeClientInstanceId } from '@/lib/mvp/device-label';
 import { replaceWorkspaceDeviceForUser } from '@/lib/mvp/workspace-store';
@@ -45,10 +45,15 @@ export async function POST(req: Request) {
       workspaceId: result.workspace.id,
       deviceId: result.deviceId,
     });
-    setSessionCookie(res, {
-      workspaceId: result.workspace.id,
-      deviceId: result.deviceId,
-    });
+    const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
+    setSessionCookie(
+      res,
+      {
+        workspaceId: result.workspace.id,
+        deviceId: result.deviceId,
+      },
+      isSharedDevice
+    );
     return res;
   } catch (err) {
     console.error('[mvp workspace replace-device POST]', err);

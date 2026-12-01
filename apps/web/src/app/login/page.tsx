@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, Mail } from 'lucide-react';
+import { Eye, EyeOff, Mail, QrCode } from 'lucide-react';
 import { validateAuthEmail } from '@/lib/email-validation';
 import {
   generateWorkspaceKey,
@@ -12,7 +13,7 @@ import {
   type WrappedWorkspaceKey,
 } from '@/lib/mvp/crypto';
 import { getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
-import { getWorkspaceKey, saveWorkspaceKey } from '@/lib/mvp/key-store';
+import { getWorkspaceKey, saveWorkspaceKey, setSharedDeviceMode } from '@/lib/mvp/key-store';
 import { useQrLoginSession } from '@/lib/mvp/use-qr-login';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import {
@@ -24,6 +25,11 @@ import {
   formatAuthError,
 } from './LoginFields';
 import styles from './Login.module.css';
+
+const MobileQrScannerModal = dynamic(
+  () => import('./MobileQrScannerModal').then((m) => m.MobileQrScannerModal),
+  { ssr: false }
+);
 
 const PASSWORD_RULES = [
   { id: 'len', label: '8+ characters', test: (p: string) => p.length >= 8 },
@@ -55,6 +61,8 @@ export default function LoginPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [secondaryLoading, setSecondaryLoading] = useState(false);
+  const [sharedDevice, setSharedDevice] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [isDesktopQr, setIsDesktopQr] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | null>(null);
@@ -213,10 +221,11 @@ export default function LoginPage() {
   };
 
   const exchangeSession = async (accessToken: string, passwordForWrap?: string) => {
+    setSharedDeviceMode(sharedDevice);
     const res = await fetch('/api/auth/session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accessToken }),
+      body: JSON.stringify({ accessToken, sharedDevice }),
     });
     if (!res.ok) {
       const err = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -241,10 +250,11 @@ export default function LoginPage() {
     setFieldErrors({});
     setLoading(true);
     try {
+      setSharedDeviceMode(sharedDevice);
       const res = await fetch('/api/auth/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ devEmail: check.normalized }),
+        body: JSON.stringify({ devEmail: check.normalized, sharedDevice }),
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -682,10 +692,37 @@ export default function LoginPage() {
                     )}
                   </div>
                 )}
+                {!isSignUp && (
+                  <label className={styles.sharedCheckRow}>
+                    <input
+                      type="checkbox"
+                      className={styles.sharedCheckInput}
+                      checked={sharedDevice}
+                      onChange={(e) => setSharedDevice(e.currentTarget.checked)}
+                    />
+                    <span className={styles.sharedCheckCopy}>
+                      <span className={styles.sharedCheckTitle}>This is a shared device</span>
+                      <span className={styles.sharedCheckSub}>
+                        Don’t save your login on this device.
+                      </span>
+                    </span>
+                  </label>
+                )}
                 {errorMsg && <AuthErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />}
                 <AuthSubmitButton loading={loading} disabled={loading || secondaryLoading}>
                   {isSignUp ? 'Create account' : 'Sign in'}
                 </AuthSubmitButton>
+                {!isSignUp && !isDesktopQr && (
+                  <button
+                    type="button"
+                    className={styles.mobileQrScanBtn}
+                    disabled={loading || secondaryLoading}
+                    onClick={() => setScannerOpen(true)}
+                  >
+                    <QrCode size={15} aria-hidden="true" />
+                    <span>Scan QR from your computer</span>
+                  </button>
+                )}
                 <div className={styles.authSwitchRow}>
                   <span className={styles.authSwitchHint}>
                     {isSignUp ? 'Already have an account?' : 'New to Lyga?'}
@@ -726,12 +763,34 @@ export default function LoginPage() {
               }}
               onBlur={handleEmailBlur}
             />
+            <label className={styles.sharedCheckRow}>
+              <input
+                type="checkbox"
+                className={styles.sharedCheckInput}
+                checked={sharedDevice}
+                onChange={(e) => setSharedDevice(e.currentTarget.checked)}
+              />
+              <span className={styles.sharedCheckCopy}>
+                <span className={styles.sharedCheckTitle}>This is a shared device</span>
+                <span className={styles.sharedCheckSub}>
+                  Don’t save your login on this device.
+                </span>
+              </span>
+            </label>
             {errorMsg && <AuthErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />}
             <AuthSubmitButton loading={loading} disabled={loading || secondaryLoading}>
               Continue in local dev
             </AuthSubmitButton>
           </form>
         )}
+        <MobileQrScannerModal
+          opened={scannerOpen}
+          onClose={() => setScannerOpen(false)}
+          onDetected={(pairPath) => {
+            setScannerOpen(false);
+            router.replace(pairPath);
+          }}
+        />
 
         </div>
 

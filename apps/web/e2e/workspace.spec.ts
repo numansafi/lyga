@@ -22,8 +22,13 @@ test.describe('Authenticated Workspace E2EE Flow (/app)', () => {
       }
     });
 
-    // Establish local dev auth session via public seam
-    await page.goto('/login');
+    // Establish local dev auth session via public seam (wait for /login's unauthenticated session probe to finish before clearing consoleErrors)
+    await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/api/auth/session') && res.request().method() === 'GET'
+      ),
+      page.goto('/login'),
+    ]);
     const authRes = await page.request.post('/api/auth/session', {
       data: { devEmail: `e2e-${Date.now()}@lyga.app` },
     });

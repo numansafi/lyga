@@ -1,6 +1,33 @@
 const DB_NAME = 'lyga_e2ee_keys';
 const STORE_NAME = 'workspace_keys';
+const SHARED_MODE_KEY = 'lyga_shared_device';
+const SESSION_KEY_PREFIX = 'lyga_e2ee_key:';
 const memoryFallback = new Map<string, string>();
+let sharedModeMemory = false;
+
+export function setSharedDeviceMode(enabled: boolean): void {
+  sharedModeMemory = enabled;
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    if (enabled) {
+      sessionStorage.setItem(SHARED_MODE_KEY, '1');
+    } else {
+      sessionStorage.removeItem(SHARED_MODE_KEY);
+    }
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
+export function isSharedDeviceMode(): boolean {
+  if (sharedModeMemory) return true;
+  if (typeof sessionStorage === 'undefined') return false;
+  try {
+    return sessionStorage.getItem(SHARED_MODE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -22,6 +49,16 @@ function openDb(): Promise<IDBDatabase> {
 
 export async function saveWorkspaceKey(workspaceId: string, wmk: string): Promise<void> {
   memoryFallback.set(workspaceId, wmk);
+  if (isSharedDeviceMode()) {
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        sessionStorage.setItem(`${SESSION_KEY_PREFIX}${workspaceId}`, wmk);
+      } catch {
+        // memoryFallback holds key for this tab
+      }
+    }
+    return;
+  }
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
@@ -44,6 +81,20 @@ export async function saveWorkspaceKey(workspaceId: string, wmk: string): Promis
 export async function getWorkspaceKey(workspaceId: string): Promise<string | null> {
   const cached = memoryFallback.get(workspaceId);
   if (cached) return cached;
+  if (isSharedDeviceMode()) {
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        const val = sessionStorage.getItem(`${SESSION_KEY_PREFIX}${workspaceId}`);
+        if (val) {
+          memoryFallback.set(workspaceId, val);
+          return val;
+        }
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
   try {
     const db = await openDb();
     return await new Promise<string | null>((resolve, reject) => {
@@ -67,6 +118,13 @@ export async function getWorkspaceKey(workspaceId: string): Promise<string | nul
 
 export async function deleteWorkspaceKey(workspaceId: string): Promise<void> {
   memoryFallback.delete(workspaceId);
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      sessionStorage.removeItem(`${SESSION_KEY_PREFIX}${workspaceId}`);
+    } catch {
+      // ignore
+    }
+  }
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
