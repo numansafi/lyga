@@ -22,6 +22,11 @@ import { useWorkspaceActions } from '@/lib/mvp/useWorkspaceActions';
 import { useWorkspaceComposerActions } from '@/lib/mvp/useWorkspaceComposerActions';
 import { useWorkspacePreview } from '@/lib/mvp/useWorkspacePreview';
 import {
+  deleteWorkspaceKey,
+  isSharedDeviceMode,
+  setSharedDeviceMode,
+} from '@/lib/mvp/key-store';
+import {
   useWorkspaceSync,
   type DeviceLimitState,
   type WorkspaceDeviceSummary,
@@ -205,6 +210,7 @@ export default function WorkspacePage() {
     setItems,
     setErrorMsg,
     decryptedCacheRef,
+    pendingDeleteRef,
   });
 
   useEffect(() => {
@@ -767,6 +773,12 @@ export default function WorkspacePage() {
       onOpenUpgradeModal: () => setUpgradeModalOpen(true),
       onSignOut: () => {
         void (async () => {
+          if (isSharedDeviceMode()) {
+            if (workspace?.id) {
+              await deleteWorkspaceKey(workspace.id).catch(() => undefined);
+            }
+            setSharedDeviceMode(false);
+          }
           await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
           await fetch('/api/auth/session', { method: 'DELETE' });
           router.replace('/login');
@@ -788,6 +800,7 @@ export default function WorkspacePage() {
       recoveryCopied,
       router,
       userEmail,
+      workspace?.id,
       workspace?.plan,
     ]
   );

@@ -155,6 +155,7 @@ export async function DELETE() {
       const res = NextResponse.json({ ok: true });
       res.cookies.delete(SESSION_COOKIE_NAME);
       res.cookies.delete(AUTH_COOKIE_NAME);
+      res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
       return res;
     }
   );

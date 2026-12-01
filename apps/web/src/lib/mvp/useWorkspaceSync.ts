@@ -56,6 +56,7 @@ interface UseWorkspaceSyncArgs {
   setItems: Dispatch<SetStateAction<DecryptedFeedItem[]>>;
   setErrorMsg: Dispatch<SetStateAction<string | null>>;
   decryptedCacheRef: MutableRefObject<Map<string, DecryptedFeedItem>>;
+  pendingDeleteRef?: MutableRefObject<{ id: string } | null>;
 }
 
 export function useWorkspaceSync({
@@ -76,6 +77,7 @@ export function useWorkspaceSync({
   setItems,
   setErrorMsg,
   decryptedCacheRef,
+  pendingDeleteRef,
 }: UseWorkspaceSyncArgs) {
   const inFlightLoadRef = useRef<Promise<void> | null>(null);
   const queuedLoadRef = useRef<Promise<void> | null>(null);
@@ -221,7 +223,8 @@ export function useWorkspaceSync({
       setPairUrl(url);
 
       const decrypted = await decryptItems(data.items, imported);
-      setItems(decrypted);
+      const pendingId = pendingDeleteRef?.current?.id;
+      setItems(pendingId ? decrypted.filter((it) => it.raw.id !== pendingId) : decrypted);
         } catch {
           setErrorMsg('Unable to load workspace. Refresh to try again.');
         } finally {

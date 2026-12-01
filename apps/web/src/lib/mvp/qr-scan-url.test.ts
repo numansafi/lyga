@@ -18,6 +18,15 @@ describe('parseAllowedPairQrUrl', () => {
     assert.equal(parseAllowedPairQrUrl('https://lyga.app/login?code=123#wmk=abc', origin), null);
     assert.equal(parseAllowedPairQrUrl('https://lyga.app/pair?code=123', origin), null);
     assert.equal(parseAllowedPairQrUrl('https://lyga.app/pair#wmk=abc', origin), null);
+    assert.equal(parseAllowedPairQrUrl('javascript:alert(1)', origin), null);
+    assert.equal(parseAllowedPairQrUrl('https://lyga.app/pair?code=%20#wmk=abc', origin), null);
     assert.equal(parseAllowedPairQrUrl('not-a-url', origin), null);
+  });
+
+  it('preserves extra hash params alongside #wmk', () => {
+    assert.equal(
+      parseAllowedPairQrUrl('https://lyga.app/pair?code=123#wmk=abc&v=1', origin),
+      '/pair?code=123#wmk=abc&v=1'
+    );
   });
 });

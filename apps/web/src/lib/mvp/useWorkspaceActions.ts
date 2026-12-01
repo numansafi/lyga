@@ -386,9 +386,18 @@ export function useWorkspaceActions({
   };
 
   const performServerDelete = async (id: string, target?: DecryptedFeedItem) => {
+    let errorMessage = 'Unable to delete item.';
     try {
       const res = await workspaceFetch(`/api/mvp/items?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('delete failed');
+      if (res.status === 404) {
+        notifyPeers?.();
+        return;
+      }
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (err?.error) errorMessage = err.error;
+        throw new Error(errorMessage);
+      }
       notifyPeers?.();
     } catch {
       if (target) {
@@ -401,7 +410,7 @@ export function useWorkspaceActions({
           setUsedBytes((curr) => curr + Number(target.raw.size_bytes || 0));
         }
       }
-      setErrorMsg('Unable to delete item.');
+      setErrorMsg(errorMessage);
     }
   };
 

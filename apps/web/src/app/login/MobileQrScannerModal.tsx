@@ -27,6 +27,8 @@ export function MobileQrScannerModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const onDetectedRef = useRef(onDetected);
+  onDetectedRef.current = onDetected;
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [scanHint, setScanHint] = useState(
     'Open Lyga on your computer → Show QR, then point your camera at it.'
@@ -59,7 +61,7 @@ export function MobileQrScannerModal({
         return false;
       }
       stopStream();
-      onDetected(pairPath);
+      onDetectedRef.current(pairPath);
       return true;
     };
 
@@ -144,7 +146,7 @@ export function MobileQrScannerModal({
       active = false;
       stopStream();
     };
-  }, [opened, onDetected]);
+  }, [opened]);
 
   const handlePhotoFile = async (file: File | undefined) => {
     if (!file) return;
@@ -193,7 +195,9 @@ export function MobileQrScannerModal({
     >
       <div className={styles.scannerStack}>
         {cameraError ? (
-          <div className={styles.scannerErrorBox}>{cameraError}</div>
+          <div className={styles.scannerErrorBox} role="alert">
+            {cameraError}
+          </div>
         ) : (
           <div className={styles.scannerViewport}>
             <video ref={videoRef} playsInline muted className={styles.scannerVideo} />
@@ -201,7 +205,9 @@ export function MobileQrScannerModal({
           </div>
         )}
         <canvas ref={canvasRef} hidden />
-        <p className={styles.scannerHint}>{scanHint}</p>
+        <p className={styles.scannerHint} role="status">
+          {scanHint}
+        </p>
         <input
           ref={fileInputRef}
           type="file"
