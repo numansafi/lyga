@@ -294,3 +294,28 @@ export function EncryptedBadge() {
     </span>
   );
 }
+
+interface SharedDeviceToggleProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+/** Single-line switch for keeping the session vs. ephemeral shared-device mode. */
+export function SharedDeviceToggle({ checked, onChange }: SharedDeviceToggleProps) {
+  const keepSignedIn = !checked;
+  return (
+    <label className={styles.sharedSwitchCard} data-checked={keepSignedIn ? 'true' : 'false'}>
+      <input
+        type="checkbox"
+        role="switch"
+        className={styles.sharedSwitchInput}
+        checked={keepSignedIn}
+        onChange={(e) => onChange(!e.currentTarget.checked)}
+      />
+      <span className={styles.sharedSwitchTitle}>Keep me signed in</span>
+      <span className={styles.sharedSwitchTrack} aria-hidden="true">
+        <span className={styles.sharedSwitchThumb} />
+      </span>
+    </label>
+  );
+}
