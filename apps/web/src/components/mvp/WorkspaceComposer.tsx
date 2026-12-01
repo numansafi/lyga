@@ -10,10 +10,9 @@ import {
 } from 'react';
 import { Loader } from '@mantine/core';
 import {
-  Camera,
-  ClipboardPaste,
   FileText,
   Image as ImageIcon,
+  Paperclip,
   Plus,
   UploadCloud,
 } from 'lucide-react';
@@ -63,20 +62,12 @@ export function WorkspaceComposer({
   docsInputRef,
   onSendText,
   onSendFiles,
-  onPasteFromClipboard,
   onCancelUpload,
 }: WorkspaceComposerProps) {
   const attachBtnRef = useRef<HTMLButtonElement | null>(null);
   const attachPopoverRef = useRef<HTMLDivElement | null>(null);
   const openedByKeyboardRef = useRef(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
-  const [pasteShortcut, setPasteShortcut] = useState('Ctrl+V');
-
-  useEffect(() => {
-    if (typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) {
-      setPasteShortcut('⌘V');
-    }
-  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -227,70 +218,53 @@ export function WorkspaceComposer({
                     items[nextIdx]?.focus();
                   }}
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={styles.attachPopoverItem}
-                    onClick={() => handleAttachAction(() => mediaInputRef.current?.click())}
-                  >
-                    <span
-                      className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
-                      aria-hidden="true"
-                    >
-                      <ImageIcon size={16} />
-                    </span>
-                    <span>Photos &amp; Videos</span>
-                  </button>
-                  {isTouchDevice && (
+                  {isTouchDevice ? (
                     <button
                       type="button"
                       role="menuitem"
-                      className={styles.attachPopoverItem}
-                      onClick={() => handleAttachAction(() => cameraInputRef.current?.click())}
+                      className={`${styles.attachPopoverItem} ${styles.attachPopoverItemCenter}`}
+                      onClick={() => handleAttachAction(() => fileInputRef.current?.click())}
                     >
                       <span
                         className={`${styles.attachPopoverIcon} ${styles.attachIconCamera}`}
                         aria-hidden="true"
                       >
-                        <Camera size={16} />
+                        <Paperclip size={16} />
                       </span>
-                      <span>Take Photo or Video</span>
+                      <span>Choose Photo or File</span>
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={styles.attachPopoverItem}
-                    onClick={() => handleAttachAction(() => docsInputRef.current?.click())}
-                  >
-                    <span
-                      className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
-                      aria-hidden="true"
-                    >
-                      <FileText size={16} />
-                    </span>
-                    <span>Browse Files</span>
-                  </button>
-                  <div className={styles.attachPopoverDivider} role="separator" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={`${styles.attachPopoverItem} ${styles.attachPopoverItemSplit}`}
-                    onClick={() => handleAttachAction(onPasteFromClipboard)}
-                  >
-                    <span className={styles.attachPopoverLeft}>
-                      <span
-                        className={`${styles.attachPopoverIcon} ${styles.attachIconPaste}`}
-                        aria-hidden="true"
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.attachPopoverItem}
+                        onClick={() => handleAttachAction(() => mediaInputRef.current?.click())}
                       >
-                        <ClipboardPaste size={16} />
-                      </span>
-                      <span>Paste</span>
-                    </span>
-                    {!isTouchDevice && (
-                      <kbd className={styles.attachShortcutBadge}>{pasteShortcut}</kbd>
-                    )}
-                  </button>
+                        <span
+                          className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
+                          aria-hidden="true"
+                        >
+                          <ImageIcon size={16} />
+                        </span>
+                        <span>Photos &amp; Videos</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.attachPopoverItem}
+                        onClick={() => handleAttachAction(() => docsInputRef.current?.click())}
+                      >
+                        <span
+                          className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
+                          aria-hidden="true"
+                        >
+                          <FileText size={16} />
+                        </span>
+                        <span>Browse Files</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               </>
             )}
