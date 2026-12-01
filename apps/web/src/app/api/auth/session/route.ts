@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { SHARED_DEVICE_COOKIE_NAME } from '@/lib/mvp/api-context';
+import { CLIENT_ID_COOKIE_NAME, SHARED_DEVICE_COOKIE_NAME } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken, encodeAuthToken } from '@/lib/mvp/auth';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import { getWorkspaceState } from '@/lib/mvp/workspace-store';
@@ -99,9 +99,14 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE() {
+  const cookieStore = await cookies();
+  const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
   const res = NextResponse.json({ ok: true });
   res.cookies.delete(AUTH_COOKIE_NAME);
   res.cookies.delete(SESSION_COOKIE_NAME);
   res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
+  if (isSharedDevice) {
+    res.cookies.delete(CLIENT_ID_COOKIE_NAME);
+  }
   return res;
 }

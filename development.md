@@ -49,6 +49,9 @@
 | 2026-12-01 | Two-stage Vercel release workflow (`feature branch → PR to pre-prod (dev.uselyga.com) → merge PR pre-prod → main (uselyga.com)`) | Keeps `dev.uselyga.com` as the stable pre-prod testing domain while using `--merge` from `pre-prod → main` to keep branches in sync. |
 
 ## Changelog
+- **2026-12-01 (Durable `HttpOnly` `lyga_client_id` Cookie & PWA Label Alignment):**
+  - Added server-issued `HttpOnly` `lyga_client_id` cookie (`resolveClientInstanceIds`, `setClientIdCookie` in `api-context.ts`) prioritized ahead of `localStorage` `lyga_browser_id` across `/api/mvp/workspace`, `/api/mvp/workspace/key`, `/api/mvp/pair`, `/api/mvp/qr-login`, and `/api/mvp/workspace/replace-device` so sign-out → QR re-login reuses the same device even when `localStorage` is evicted.
+  - Cleared `lyga_client_id` on shared-device sign-out (`lyga_shared=1` in `DELETE /api/auth/session`) and account deletion (`DELETE /api/mvp/workspace`), and aligned `?label=` handling between `login/page.tsx` and `/api/mvp/workspace/key`.
 - **2026-12-01 (Vertical QR Card, Mobile QR Scanner & Shared-Device Mode):**
   - Stacked `.qrCard` vertically in `Workspace.module.css` so `"Pair your phone"`, subtitle, and single-line `"Copy pair link"` button have full width.
   - Added `MobileQrScannerModal.tsx` (`jsqr` + `BarcodeDetector`, `camera=(self)` `Permissions-Policy`, `parseAllowedPairQrUrl` origin/path validation) on `/login`.

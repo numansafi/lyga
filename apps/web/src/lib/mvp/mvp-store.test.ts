@@ -561,4 +561,32 @@ describe('mvp session & workspace-store', () => {
     );
     assert.deepEqual(renamed, { ok: true, label: 'Numan Work iPhone' });
   });
+
+  it('reuses same device across email login -> sign-out -> QR pair even when localStorage ID is regenerated', async () => {
+    const { resolveOrAttachUserWorkspace, pairDeviceByCode } = await import('./workspace-store.ts');
+    const cookieClientId = 'cookie_client_id_relogin_01';
+    const regeneratedLocalId = 'local_client_id_relogin_02';
+
+    const attached = await resolveOrAttachUserWorkspace(
+      'user-relogin-qr-1',
+      'iPhone · Safari',
+      undefined,
+      [cookieClientId]
+    );
+    assert.equal(attached.ok, true);
+    if (!attached.ok) return;
+    assert.equal(attached.devices.length, 1);
+
+    // Simulate sign-out + localStorage eviction where browser sends cookie first and a new localStorage ID
+    const paired = await pairDeviceByCode(
+      attached.workspace.pair_code,
+      'iPhone · Safari',
+      undefined,
+      [cookieClientId, regeneratedLocalId]
+    );
+    assert.equal(paired.ok, true);
+    if (!paired.ok) return;
+    assert.equal(paired.device.id, attached.deviceId);
+    assert.equal(paired.device.label, 'iPhone · Safari');
+  });
 });

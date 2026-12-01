@@ -1,8 +1,15 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { checkRateLimit, mapStoreError, setSessionCookie } from '@/lib/mvp/api-context';
+import {
+  checkRateLimit,
+  CLIENT_ID_COOKIE_NAME,
+  mapStoreError,
+  resolveClientInstanceIds,
+  setClientIdCookie,
+  setSessionCookie,
+  SHARED_DEVICE_COOKIE_NAME,
+} from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
-import { sanitizeClientInstanceId } from '@/lib/mvp/device-label';
 import { pairDeviceByCode } from '@/lib/mvp/workspace-store';
 
 export async function POST(req: Request) {
@@ -20,19 +27,28 @@ export async function POST(req: Request) {
     const label = typeof body?.label === 'string' ? body.label.trim() : 'Phone Browser';
     const existingDeviceId =
       typeof body?.deviceId === 'string' && body.deviceId.trim() ? body.deviceId.trim() : undefined;
-    const clientId = sanitizeClientInstanceId(body?.clientId);
 
     if (!code) {
       return NextResponse.json({ error: 'Pairing code is required.' }, { status: 400 });
     }
 
-    const result = await pairDeviceByCode(code, label, existingDeviceId, clientId);
+    const cookieStore = await cookies();
+    const { candidateIds, assignedClientId } = resolveClientInstanceIds(
+      cookieStore.get(CLIENT_ID_COOKIE_NAME)?.value,
+      body?.clientId
+    );
+    const result = await pairDeviceByCode(
+      code,
+      label,
+      existingDeviceId,
+      candidateIds.length > 0 ? candidateIds : [assignedClientId]
+    );
     if (!result.ok) {
       return mapStoreError(result.reason, { not_found: 'Workspace not found.' });
     }
 
-    const cookieStore = await cookies();
     const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
+    const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
 
     const res = NextResponse.json({
       ok: true,
@@ -40,10 +56,19 @@ export async function POST(req: Request) {
       deviceId: result.device.id,
     });
 
-    setSessionCookie(res, {
-      workspaceId: result.workspace.id,
-      deviceId: result.device.id,
-    });
+    setSessionCookie(
+      res,
+      {
+        workspaceId: result.workspace.id,
+        deviceId: result.device.id,
+      },
+      isSharedDevice
+    );
+    setClientIdCookie(
+      res,
+      result.device.client_instance_id ?? assignedClientId,
+      isSharedDevice
+    );
 
     if (auth && (!result.workspace.user_id || auth.userId !== result.workspace.user_id)) {
       res.cookies.delete(AUTH_COOKIE_NAME);
