@@ -631,6 +631,26 @@
   place-items: center;
 }
 
+.qrSkeleton {
+  animation: qrSkeletonPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes qrSkeletonPulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qrSkeleton {
+    animation: none;
+  }
+}
+
 .qrRefreshBtn {
   appearance: none;
   border: 1px solid #115e59;
