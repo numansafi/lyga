@@ -104,6 +104,7 @@ export function MobileQrScannerModal({
 
     async function startCamera() {
       setCameraError(null);
+      setScanHint('Open Lyga on your computer → Show QR, then point your camera at it.');
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError('Live camera preview is unavailable here. Use Take QR photo below.');
         return;
@@ -115,8 +116,13 @@ export function MobileQrScannerModal({
           }
         ).BarcodeDetector;
         if (BD) {
-          detector = new BD({ formats: ['qr_code'] });
-        } else {
+          try {
+            detector = new BD({ formats: ['qr_code'] });
+          } catch {
+            detector = null;
+          }
+        }
+        if (!detector) {
           const mod = await import('jsqr');
           jsQrDecode = mod.default;
         }
@@ -171,9 +177,9 @@ export function MobileQrScannerModal({
           return;
         }
       }
-      setCameraError('Could not find a valid Lyga pairing QR code in that photo.');
+      setScanHint('Could not find a valid Lyga pairing QR code in that photo.');
     } catch {
-      setCameraError('Could not read that photo. Try again.');
+      setScanHint('Could not read that photo. Try again.');
     }
   };
 

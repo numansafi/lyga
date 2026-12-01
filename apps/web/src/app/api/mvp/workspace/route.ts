@@ -74,6 +74,7 @@ export async function GET(req: Request) {
         const res = NextResponse.json({ error: 'Device disconnected.' }, { status: 401 });
         res.cookies.delete(SESSION_COOKIE_NAME);
         res.cookies.delete(AUTH_COOKIE_NAME);
+        res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
         return res;
       }
     }

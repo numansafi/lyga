@@ -192,6 +192,8 @@ export default function WorkspacePage() {
 
   const workspaceId = workspace?.id;
 
+  const inFlightDeleteIdsRef = useRef<Set<string>>(new Set());
+
   const { loadWorkspace, notifyPeers } = useWorkspaceSync({
     router,
     workspaceId,
@@ -211,6 +213,7 @@ export default function WorkspacePage() {
     setErrorMsg,
     decryptedCacheRef,
     pendingDeleteRef,
+    inFlightDeleteIdsRef,
   });
 
   useEffect(() => {
@@ -558,6 +561,7 @@ export default function WorkspacePage() {
     previewUrlsRef,
     decryptedCacheRef,
     pendingDeleteRef,
+    inFlightDeleteIdsRef,
     fetchDecryptedPlainBlob,
     getDecryptedBlobUrl,
     loadWorkspace,
@@ -745,6 +749,18 @@ export default function WorkspacePage() {
     [items, pinnedIds]
   );
 
+  const handleSignOut = useCallback(async () => {
+    if (isSharedDeviceMode()) {
+      if (workspace?.id) {
+        await deleteWorkspaceKey(workspace.id).catch(() => undefined);
+      }
+      setSharedDeviceMode(false);
+    }
+    await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
+    await fetch('/api/auth/session', { method: 'DELETE' });
+    router.replace('/login');
+  }, [router, workspace?.id]);
+
   const commonMenuProps = useMemo(
     () => ({
       accountMenuOpen,
@@ -772,17 +788,7 @@ export default function WorkspacePage() {
       onManageBilling: () => void latestActionsRef.current.handleManageBilling(),
       onOpenUpgradeModal: () => setUpgradeModalOpen(true),
       onSignOut: () => {
-        void (async () => {
-          if (isSharedDeviceMode()) {
-            if (workspace?.id) {
-              await deleteWorkspaceKey(workspace.id).catch(() => undefined);
-            }
-            setSharedDeviceMode(false);
-          }
-          await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
-          await fetch('/api/auth/session', { method: 'DELETE' });
-          router.replace('/login');
-        })();
+        void handleSignOut();
       },
       onOpenClearFeed: () => setClearFeedOpen(true),
       onOpenDeleteAccount: () => {
@@ -795,12 +801,11 @@ export default function WorkspacePage() {
       copyToClipboard,
       deferredInstallPrompt,
       exportingZip,
+      handleSignOut,
       items.length,
       pairUrl,
       recoveryCopied,
-      router,
       userEmail,
-      workspace?.id,
       workspace?.plan,
     ]
   );
@@ -892,11 +897,7 @@ export default function WorkspacePage() {
             className={styles.secondaryBtn}
             disabled={Boolean(replacingDeviceId)}
             onClick={() => {
-              void (async () => {
-                await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
-                await fetch('/api/auth/session', { method: 'DELETE' });
-                router.replace('/login');
-              })();
+              void handleSignOut();
             }}
           >
             Sign out

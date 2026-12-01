@@ -13,7 +13,12 @@ import { downloadV2Streamed } from '@/lib/mvp/multipart-client';
 import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import type { WorkspaceDeviceSummary } from '@/lib/mvp/useWorkspaceSync';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
-import { deleteWorkspaceKey, saveWorkspaceKey } from '@/lib/mvp/key-store';
+import {
+  deleteWorkspaceKey,
+  isSharedDeviceMode,
+  saveWorkspaceKey,
+  setSharedDeviceMode,
+} from '@/lib/mvp/key-store';
 import { exportItemsToZip } from '@/lib/mvp/workspace-blobs';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
@@ -70,6 +75,7 @@ interface UseWorkspaceActionsArgs {
     item: DecryptedFeedItem;
     timer: number;
   } | null>;
+  inFlightDeleteIdsRef?: MutableRefObject<Set<string>>;
   fetchDecryptedPlainBlob: (item: DecryptedFeedItem) => Promise<Blob | null>;
   getDecryptedBlobUrl: (item: DecryptedFeedItem) => Promise<string | null>;
   loadWorkspace: () => Promise<void>;
@@ -125,6 +131,7 @@ export function useWorkspaceActions({
   previewUrlsRef,
   decryptedCacheRef,
   pendingDeleteRef,
+  inFlightDeleteIdsRef,
   fetchDecryptedPlainBlob,
   getDecryptedBlobUrl,
   loadWorkspace,
@@ -248,6 +255,9 @@ export function useWorkspaceActions({
       }
       if (workspace?.id) {
         await deleteWorkspaceKey(workspace.id);
+      }
+      if (isSharedDeviceMode()) {
+        setSharedDeviceMode(false);
       }
       await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
       router.replace('/login');
@@ -387,6 +397,7 @@ export function useWorkspaceActions({
 
   const performServerDelete = async (id: string, target?: DecryptedFeedItem) => {
     let errorMessage = 'Unable to delete item.';
+    inFlightDeleteIdsRef?.current.add(id);
     try {
       const res = await workspaceFetch(`/api/mvp/items?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (res.status === 404) {
@@ -411,6 +422,8 @@ export function useWorkspaceActions({
         }
       }
       setErrorMsg(errorMessage);
+    } finally {
+      inFlightDeleteIdsRef?.current.delete(id);
     }
   };
 
