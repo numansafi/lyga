@@ -381,18 +381,19 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
       <div className={styles.qrBody}>
         <div className={styles.qrTextGroup}>
           <div className={styles.qrTitle}>Pair another device</div>
+          <div className={styles.qrSubtitle}>Scan with your phone or copy the link</div>
         </div>
         <button
           type="button"
           className={styles.qrCopyLinkBtn}
           data-copied={pairCopied ? 'true' : undefined}
-          title={pairCopied ? 'Pair link copied' : 'Copy pair link'}
-          aria-label={pairCopied ? 'Pair link copied' : 'Copy pair link'}
+          title={pairCopied ? 'Pairing link copied' : 'Copy pairing link'}
+          aria-label={pairCopied ? 'Pairing link copied' : 'Copy pairing link'}
           disabled={!pairUrl}
           onClick={onCopyPairUrl}
         >
           {pairCopied ? <Check size={13} /> : <Copy size={13} />}
-          <span>{pairCopied ? 'Copied' : 'Copy link'}</span>
+          <span>{pairCopied ? 'Copied to clipboard' : 'Copy pairing link'}</span>
         </button>
       </div>
     </div>
