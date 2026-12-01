@@ -112,41 +112,6 @@ export function WorkspaceComposer({
     action();
   };
 
-  const mobileTiles = [
-    {
-      key: 'photos',
-      title: 'Photos',
-      subtitle: 'Library',
-      iconClass: styles.attachIconPhotos,
-      icon: <ImageIcon size={18} />,
-      onSelect: () => mediaInputRef.current?.click(),
-    },
-    {
-      key: 'camera',
-      title: 'Camera',
-      subtitle: 'Capture',
-      iconClass: styles.attachIconCamera,
-      icon: <Camera size={18} />,
-      onSelect: () => cameraInputRef.current?.click(),
-    },
-    {
-      key: 'files',
-      title: 'Files',
-      subtitle: 'Documents',
-      iconClass: styles.attachIconFiles,
-      icon: <FileText size={18} />,
-      onSelect: () => docsInputRef.current?.click(),
-    },
-    {
-      key: 'paste',
-      title: 'Paste',
-      subtitle: 'Clipboard',
-      iconClass: styles.attachIconPaste,
-      icon: <ClipboardPaste size={18} />,
-      onSelect: onPasteFromClipboard,
-    },
-  ];
-
   return (
     <div className={styles.composerDock}>
       {uploadStatus && (
@@ -227,116 +192,103 @@ export function WorkspaceComposer({
       {filter === 'all' || filter === 'text' || filter === 'link' ? (
         <div className={styles.composerBar}>
           <div className={styles.attachMenuWrap} ref={attachMenuWrapRef}>
-            {!isTouchDevice && attachMenuOpen && (
-              <div
-                ref={attachPopoverRef}
-                className={styles.attachPopover}
-                role="menu"
-                aria-label="Attach to My Lyga"
-                onKeyDown={(e) => {
-                  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-                  const items = Array.from(
-                    e.currentTarget.querySelectorAll<HTMLButtonElement>(
-                      '[role="menuitem"]:not(:disabled)'
-                    )
-                  );
-                  if (items.length === 0) return;
-                  e.preventDefault();
-                  const idx = items.indexOf(document.activeElement as HTMLButtonElement);
-                  const nextIdx =
-                    e.key === 'Home'
-                      ? 0
-                      : e.key === 'End'
-                        ? items.length - 1
-                        : e.key === 'ArrowDown'
-                          ? (idx + 1) % items.length
-                          : (idx - 1 + items.length) % items.length;
-                  items[nextIdx]?.focus();
-                }}
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={styles.attachPopoverItem}
-                  onClick={() => handleAttachAction(() => mediaInputRef.current?.click())}
-                >
-                  <span
-                    className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
-                    aria-hidden="true"
-                  >
-                    <ImageIcon size={16} />
-                  </span>
-                  <span>Photos &amp; Videos</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={styles.attachPopoverItem}
-                  onClick={() => handleAttachAction(() => docsInputRef.current?.click())}
-                >
-                  <span
-                    className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
-                    aria-hidden="true"
-                  >
-                    <FileText size={16} />
-                  </span>
-                  <span>Browse Files</span>
-                </button>
-                <div className={styles.attachPopoverDivider} role="separator" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={`${styles.attachPopoverItem} ${styles.attachPopoverItemSplit}`}
-                  onClick={() => handleAttachAction(onPasteFromClipboard)}
-                >
-                  <span className={styles.attachPopoverLeft}>
-                    <span
-                      className={`${styles.attachPopoverIcon} ${styles.attachIconPaste}`}
-                      aria-hidden="true"
-                    >
-                      <ClipboardPaste size={16} />
-                    </span>
-                    <span>Paste</span>
-                  </span>
-                  <kbd className={styles.attachShortcutBadge}>{pasteShortcut}</kbd>
-                </button>
-              </div>
-            )}
-            {isTouchDevice && attachMenuOpen && (
+            {attachMenuOpen && (
               <>
+                {isTouchDevice && (
+                  <div
+                    className={styles.attachSheetBackdrop}
+                    aria-hidden="true"
+                    onClick={() => setAttachMenuOpen(false)}
+                  />
+                )}
                 <div
-                  className={styles.attachSheetBackdrop}
-                  aria-hidden="true"
-                  onClick={() => setAttachMenuOpen(false)}
-                />
-                <div
-                  className={styles.attachSheet}
+                  ref={attachPopoverRef}
+                  className={`${styles.attachPopover} ${isTouchDevice ? styles.attachPopoverMobile : ''}`}
                   role="menu"
                   aria-label="Attach to My Lyga"
+                  onKeyDown={(e) => {
+                    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+                    const items = Array.from(
+                      e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                        '[role="menuitem"]:not(:disabled)'
+                      )
+                    );
+                    if (items.length === 0) return;
+                    e.preventDefault();
+                    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+                    const nextIdx =
+                      e.key === 'Home'
+                        ? 0
+                        : e.key === 'End'
+                          ? items.length - 1
+                          : e.key === 'ArrowDown'
+                            ? (idx + 1) % items.length
+                            : (idx - 1 + items.length) % items.length;
+                    items[nextIdx]?.focus();
+                  }}
                 >
-                  <div className={styles.attachSheetHandle} aria-hidden="true" />
-                  <div className={styles.attachBentoGrid}>
-                    {mobileTiles.map((tile) => (
-                      <button
-                        key={tile.key}
-                        type="button"
-                        role="menuitem"
-                        className={styles.attachBentoTile}
-                        onClick={() => handleAttachAction(tile.onSelect)}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.attachPopoverItem}
+                    onClick={() => handleAttachAction(() => mediaInputRef.current?.click())}
+                  >
+                    <span
+                      className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
+                      aria-hidden="true"
+                    >
+                      <ImageIcon size={16} />
+                    </span>
+                    <span>Photos &amp; Videos</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.attachPopoverItem}
+                    onClick={() => handleAttachAction(() => cameraInputRef.current?.click())}
+                  >
+                    <span
+                      className={`${styles.attachPopoverIcon} ${styles.attachIconCamera}`}
+                      aria-hidden="true"
+                    >
+                      <Camera size={16} />
+                    </span>
+                    <span>Take Photo or Video</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.attachPopoverItem}
+                    onClick={() => handleAttachAction(() => docsInputRef.current?.click())}
+                  >
+                    <span
+                      className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
+                      aria-hidden="true"
+                    >
+                      <FileText size={16} />
+                    </span>
+                    <span>Browse Files</span>
+                  </button>
+                  <div className={styles.attachPopoverDivider} role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={`${styles.attachPopoverItem} ${styles.attachPopoverItemSplit}`}
+                    onClick={() => handleAttachAction(onPasteFromClipboard)}
+                  >
+                    <span className={styles.attachPopoverLeft}>
+                      <span
+                        className={`${styles.attachPopoverIcon} ${styles.attachIconPaste}`}
+                        aria-hidden="true"
                       >
-                        <span
-                          className={`${styles.attachBentoIcon} ${tile.iconClass}`}
-                          aria-hidden="true"
-                        >
-                          {tile.icon}
-                        </span>
-                        <span className={styles.attachBentoText}>
-                          <span className={styles.attachBentoTitle}>{tile.title}</span>
-                          <span className={styles.attachBentoSub}>{tile.subtitle}</span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                        <ClipboardPaste size={16} />
+                      </span>
+                      <span>Paste</span>
+                    </span>
+                    {!isTouchDevice && (
+                      <kbd className={styles.attachShortcutBadge}>{pasteShortcut}</kbd>
+                    )}
+                  </button>
                 </div>
               </>
             )}
