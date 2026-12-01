@@ -22,6 +22,7 @@ import {
   AuthSubmitButton,
   EncryptedBadge,
   QrUnlockPanel,
+  SharedDeviceToggle,
   formatAuthError,
 } from './LoginFields';
 import styles from './Login.module.css';
@@ -694,20 +695,7 @@ export default function LoginPage() {
                   </div>
                 )}
                 {!isSignUp && (
-                  <label className={styles.sharedCheckRow}>
-                    <input
-                      type="checkbox"
-                      className={styles.sharedCheckInput}
-                      checked={sharedDevice}
-                      onChange={(e) => setSharedDevice(e.currentTarget.checked)}
-                    />
-                    <span className={styles.sharedCheckCopy}>
-                      <span className={styles.sharedCheckTitle}>This is a shared device</span>
-                      <span className={styles.sharedCheckSub}>
-                        Don’t save your login on this device.
-                      </span>
-                    </span>
-                  </label>
+                  <SharedDeviceToggle checked={sharedDevice} onChange={setSharedDevice} />
                 )}
                 {errorMsg && <AuthErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />}
                 <AuthSubmitButton loading={loading} disabled={loading || secondaryLoading}>
@@ -764,20 +752,7 @@ export default function LoginPage() {
               }}
               onBlur={handleEmailBlur}
             />
-            <label className={styles.sharedCheckRow}>
-              <input
-                type="checkbox"
-                className={styles.sharedCheckInput}
-                checked={sharedDevice}
-                onChange={(e) => setSharedDevice(e.currentTarget.checked)}
-              />
-              <span className={styles.sharedCheckCopy}>
-                <span className={styles.sharedCheckTitle}>This is a shared device</span>
-                <span className={styles.sharedCheckSub}>
-                  Don’t save your login on this device.
-                </span>
-              </span>
-            </label>
+            <SharedDeviceToggle checked={sharedDevice} onChange={setSharedDevice} />
             {errorMsg && <AuthErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />}
             <AuthSubmitButton loading={loading} disabled={loading || secondaryLoading}>
               Continue in local dev
