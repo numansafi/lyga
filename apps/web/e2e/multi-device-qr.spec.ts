@@ -178,4 +178,45 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     await ctx2.close();
     await ctx1.close();
   });
+
+  test('reuses same device on email sign-in -> sign-out -> QR pair even if localStorage is cleared', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const email = `e2e-qr-relogin-${Date.now()}@lyga.app`;
+
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await page.goto('/login');
+    expect((await page.request.post('/api/auth/session', { data: { devEmail: email } })).status()).toBe(200);
+    await page.goto('/app');
+    await expect(page.getByLabel('Send a note, link, or file')).toBeVisible();
+
+    const wsRes = await page.request.get('/api/mvp/workspace');
+    expect(wsRes.status()).toBe(200);
+    const wsData = (await wsRes.json()) as {
+      workspace: { pair_code: string };
+      devices: Array<{ id: string; label: string }>;
+      deviceId: string;
+    };
+    expect(wsData.devices.length).toBe(1);
+
+    // Sign out and wipe localStorage (simulating iOS Safari storage eviction) while keeping HttpOnly lyga_client_id
+    await page.request.delete('/api/auth/session');
+    await page.evaluate(() => window.localStorage.clear());
+
+    await page.goto(`/pair?code=${encodeURIComponent(wsData.workspace.pair_code)}#wmk=test_wmk_key_for_e2e_1234567890`);
+    await expect(page).toHaveURL(/\/app$/, { timeout: 10_000 });
+
+    const afterWsRes = await page.request.get('/api/mvp/workspace');
+    expect(afterWsRes.status()).toBe(200);
+    const afterWsData = (await afterWsRes.json()) as {
+      devices: Array<{ id: string; label: string }>;
+      deviceId: string;
+    };
+    expect(afterWsData.devices.length).toBe(1);
+    expect(afterWsData.deviceId).toBe(wsData.deviceId);
+
+    await ctx.close();
+  });
 });

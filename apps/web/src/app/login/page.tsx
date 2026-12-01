@@ -12,7 +12,7 @@ import {
   wrapWorkspaceKey,
   type WrappedWorkspaceKey,
 } from '@/lib/mvp/crypto';
-import { getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
+import { detectDeviceName, getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
 import { getWorkspaceKey, saveWorkspaceKey, setSharedDeviceMode } from '@/lib/mvp/key-store';
 import { useQrLoginSession } from '@/lib/mvp/use-qr-login';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
@@ -164,6 +164,7 @@ export default function LoginPage() {
       const keyParams = new URLSearchParams();
       if (knownDeviceId) keyParams.set('deviceId', knownDeviceId);
       if (clientId) keyParams.set('clientId', clientId);
+      keyParams.set('label', detectDeviceName());
       const keyQuery = keyParams.toString();
       const keyUrl = keyQuery ? `/api/mvp/workspace/key?${keyQuery}` : '/api/mvp/workspace/key';
       const keyRes = await fetch(keyUrl, { cache: 'no-store' });
