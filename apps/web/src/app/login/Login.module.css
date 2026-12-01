@@ -613,6 +613,8 @@
 
 .qrFrame {
   position: relative;
+  min-width: 204px;
+  min-height: 204px;
   padding: 10px;
   border-radius: 14px;
   background: #ffffff;
