@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import { Loader } from '@mantine/core';
 import {
   Camera,
@@ -61,9 +68,19 @@ export function WorkspaceComposer({
 }: WorkspaceComposerProps) {
   const attachBtnRef = useRef<HTMLButtonElement | null>(null);
   const attachPopoverRef = useRef<HTMLDivElement | null>(null);
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
 
   useEffect(() => {
-    if (!attachMenuOpen) return;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(pointer: coarse)');
+    const sync = () => setIsTouchDevice(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!attachMenuOpen || isTouchDevice) return;
     const firstItem = attachPopoverRef.current?.querySelector<HTMLButtonElement>(
       '[role="menuitem"]:not(:disabled)'
     );
@@ -76,7 +93,7 @@ export function WorkspaceComposer({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [attachMenuOpen, setAttachMenuOpen]);
+  }, [attachMenuOpen, isTouchDevice, setAttachMenuOpen]);
 
   return (
     <div className={styles.composerDock}>
@@ -158,7 +175,7 @@ export function WorkspaceComposer({
       {filter === 'all' || filter === 'text' || filter === 'link' ? (
         <div className={styles.composerBar}>
           <div className={styles.attachMenuWrap} ref={attachMenuWrapRef}>
-            {attachMenuOpen && (
+            {!isTouchDevice && attachMenuOpen && (
               <div
                 ref={attachPopoverRef}
                 className={styles.attachPopover}
@@ -244,13 +261,24 @@ export function WorkspaceComposer({
             <button
               ref={attachBtnRef}
               type="button"
-              className={`${styles.attachBtn} ${attachMenuOpen ? styles.attachBtnOpen : ''}`}
-              aria-label={attachMenuOpen ? 'Close attachment menu' : 'Open attachment menu'}
-              aria-expanded={attachMenuOpen}
-              aria-haspopup="menu"
+              className={`${styles.attachBtn} ${!isTouchDevice && attachMenuOpen ? styles.attachBtnOpen : ''}`}
+              aria-label={
+                isTouchDevice
+                  ? 'Attach files'
+                  : attachMenuOpen
+                    ? 'Close attachment menu'
+                    : 'Open attachment menu'
+              }
+              aria-expanded={isTouchDevice ? undefined : attachMenuOpen}
+              aria-haspopup={isTouchDevice ? undefined : 'menu'}
               disabled={sending}
               onClick={() => {
                 textareaRef.current?.blur();
+                if (isTouchDevice) {
+                  setAttachMenuOpen(false);
+                  fileInputRef.current?.click();
+                  return;
+                }
                 setAttachMenuOpen((prev) => !prev);
               }}
             >
