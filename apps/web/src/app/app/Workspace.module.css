@@ -2104,10 +2104,77 @@
   background: #101716;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 14px;
-  padding: 12px;
+  padding: 6px 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+}
+
+.commandBarRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.commandSearchBox {
+  flex: 1;
+  min-width: 150px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  color: #5eead4;
+}
+
+.commandDivider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.commandControls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.commandControlBtn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0d1312;
+  color: rgba(204, 251, 241, 0.82);
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.commandControlBtn:hover {
+  border-color: rgba(94, 234, 212, 0.4);
+  color: #f0fdfa;
+}
+
+.commandControlBtnActive {
+  background: #115e59;
+  border-color: rgba(94, 234, 212, 0.45);
+  color: #ffffff;
+}
+
+.commandControlLabel {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .searchBox {
@@ -3171,9 +3238,30 @@
     height: 44px;
   }
 
+  .commandBarRow {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .commandSearchBox {
+    flex-basis: 100%;
+    padding: 6px 8px;
+  }
+
+  .commandDivider {
+    display: none;
+  }
+
+  .commandControls {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
   .filterBtn,
   .devicePill,
   .sortBtn,
+  .commandControlBtn,
   .masterCheckPill,
   .previewBtn,
   .copyRowBtn,
@@ -3741,6 +3829,7 @@
 .uploadDockBtn:focus-visible,
 .devicePill:focus-visible,
 .sortBtn:focus-visible,
+.commandControlBtn:focus-visible,
 .viewSwitchBtn:focus-visible,
 .masterCheckPill:focus-visible,
 .previewBtn:focus-visible,
