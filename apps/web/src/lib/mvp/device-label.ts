@@ -39,8 +39,21 @@ export function getOrCreateBrowserInstanceId(): string | undefined {
   }
 }
 
-export function detectDeviceNameFromUserAgent(ua: string): string {
+export function isStandalonePwa(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.matchMedia?.('(display-mode: standalone)')?.matches) return true;
+    return (navigator as { standalone?: boolean }).standalone === true;
+  } catch {
+    return false;
+  }
+}
+
+export function detectDeviceNameFromUserAgent(ua: string, isStandalone = false): string {
   const os = detectOsName(ua);
+  if (isStandalone) {
+    return os === 'Browser' ? 'Lyga App' : `${os} · App`;
+  }
   const browser = detectBrowserName(ua);
   if (!browser || os === 'Browser') return browser ?? os;
   return `${os} · ${browser}`;
@@ -48,7 +61,7 @@ export function detectDeviceNameFromUserAgent(ua: string): string {
 
 export function detectDeviceName(): string {
   if (typeof navigator === 'undefined') return 'Browser';
-  return detectDeviceNameFromUserAgent(navigator.userAgent);
+  return detectDeviceNameFromUserAgent(navigator.userAgent, isStandalonePwa());
 }
 
 export function getSavedDeviceName(deviceId: string): string {

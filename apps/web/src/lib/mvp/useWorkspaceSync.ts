@@ -130,6 +130,7 @@ export function useWorkspaceSync({
           const wsParams = new URLSearchParams();
           if (knownDeviceId) wsParams.set('deviceId', knownDeviceId);
           if (clientId) wsParams.set('clientId', clientId);
+          wsParams.set('label', detectDeviceName());
           const wsQuery = wsParams.toString();
           const wsUrl = wsQuery ? `/api/mvp/workspace?${wsQuery}` : '/api/mvp/workspace';
           const res = await fetch(wsUrl, { cache: 'no-store' });

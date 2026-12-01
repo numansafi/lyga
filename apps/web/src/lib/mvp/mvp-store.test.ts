@@ -518,4 +518,47 @@ describe('mvp session & workspace-store', () => {
     assert.equal(sanitizeClientInstanceId('bad/chars?in!id_123456'), undefined);
     assert.equal(sanitizeClientInstanceId('valid_id-12345678'), 'valid_id-12345678');
   });
+
+  it('labels standalone PWA as OS · App, auto-numbers duplicate device labels, and renames peer devices', async () => {
+    const { detectDeviceNameFromUserAgent } = await import('./device-label.ts');
+    const {
+      resolveOrAttachUserWorkspace,
+      pairDeviceByCode,
+      renameWorkspaceDevice,
+    } = await import('./workspace-store.ts');
+
+    const iphoneUa =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+    assert.equal(detectDeviceNameFromUserAgent(iphoneUa, true), 'iPhone · App');
+    assert.equal(detectDeviceNameFromUserAgent('UnknownAgent', true), 'Lyga App');
+
+    const first = await resolveOrAttachUserWorkspace(
+      'user-dup-1',
+      'iPhone · Safari',
+      undefined,
+      'client_dup_aaaaaaaaaaaa'
+    );
+    assert.equal(first.ok, true);
+    if (!first.ok) return;
+    assert.equal(first.devices[0]?.label, 'iPhone · Safari');
+
+    const paired = await pairDeviceByCode(
+      first.workspace.pair_code,
+      'iPhone · Safari',
+      undefined,
+      'client_dup_bbbbbbbbbbbb'
+    );
+    assert.equal(paired.ok, true);
+    if (!paired.ok) return;
+    assert.equal(paired.device.label, 'iPhone · Safari (2)');
+
+    // First device can rename the peer device directly
+    const renamed = await renameWorkspaceDevice(
+      first.workspace.id,
+      first.deviceId,
+      paired.device.id,
+      'Numan Work iPhone'
+    );
+    assert.deepEqual(renamed, { ok: true, label: 'Numan Work iPhone' });
+  });
 });

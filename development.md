@@ -45,6 +45,10 @@
 | 2026-11-22 | Keep homepage copy platform-agnostic (**phone and computer**), using `iPhone + Windows` only as an outreach wedge | Prevents Android/Mac/Linux visitors from bouncing on the landing page while still letting PostHog `device_combo_selected` measure which setup converts best. |
 
 ## Changelog
+- **2026-12-01 (Device Disambiguation — PWA Label, Auto-Numbering & Peer Rename):**
+  - Added standalone PWA detection (`isStandalonePwa()` in `device-label.ts`, passed via `GET /api/mvp/workspace?label=...`) so Home-Screen PWAs label as `<OS> · App` (e.g., `iPhone · App`) instead of `iPhone · Safari`.
+  - Added `deduplicateDeviceLabel` in `workspace-store.ts` to auto-number duplicate device labels (`iPhone · Safari` → `iPhone · Safari (2)`) across attach, pair, and replace flows.
+  - Enabled renaming any connected device (including peer devices) in `WorkspaceRailPanel.tsx` via `editingDeviceId` + `PATCH /api/mvp/devices`.
 - **2026-12-01 (Fix Safari Realtime WebSocket CSP & `SecurityError` Fallback):**
   - Added `wss://*.supabase.co` to `Content-Security-Policy` `connect-src` in `apps/web/next.config.ts` so Safari/WebKit permits Supabase Realtime WebSockets instead of throwing `SecurityError: The operation is insecure.`.
   - Extracted `subscribeWorkspaceRealtime` (`apps/web/src/lib/mvp/workspace-realtime.ts` + `workspace-realtime.test.ts`) and delegated from `useWorkspaceSync.ts` so blocked WebSockets (e.g., Safari Lockdown Mode / proxy blocks) never crash React's `useEffect` and fall back cleanly to 4s polling.
