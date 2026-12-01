@@ -85,8 +85,10 @@ export async function GET(req: Request) {
       );
     }
 
-    const deviceLabel = detectDeviceNameFromUserAgent(req.headers.get('user-agent') ?? '');
     const url = new URL(req.url);
+    const queryLabel = url.searchParams.get('label')?.trim().slice(0, 40);
+    const deviceLabel =
+      queryLabel || detectDeviceNameFromUserAgent(req.headers.get('user-agent') ?? '');
     const queryDeviceId = url.searchParams.get('deviceId')?.trim() || undefined;
     const clientId = sanitizeClientInstanceId(url.searchParams.get('clientId'));
     const result = await resolveOrAttachUserWorkspace(
