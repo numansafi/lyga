@@ -241,20 +241,22 @@ export function WorkspaceComposer({
                     </span>
                     <span>Photos &amp; Videos</span>
                   </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={styles.attachPopoverItem}
-                    onClick={() => handleAttachAction(() => cameraInputRef.current?.click())}
-                  >
-                    <span
-                      className={`${styles.attachPopoverIcon} ${styles.attachIconCamera}`}
-                      aria-hidden="true"
+                  {isTouchDevice && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={styles.attachPopoverItem}
+                      onClick={() => handleAttachAction(() => cameraInputRef.current?.click())}
                     >
-                      <Camera size={16} />
-                    </span>
-                    <span>Take Photo or Video</span>
-                  </button>
+                      <span
+                        className={`${styles.attachPopoverIcon} ${styles.attachIconCamera}`}
+                        aria-hidden="true"
+                      >
+                        <Camera size={16} />
+                      </span>
+                      <span>Take Photo or Video</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
