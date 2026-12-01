@@ -12,7 +12,6 @@ import { Loader } from '@mantine/core';
 import {
   FileText,
   Image as ImageIcon,
-  Paperclip,
   Plus,
   UploadCloud,
 } from 'lucide-react';
@@ -183,98 +182,76 @@ export function WorkspaceComposer({
       {filter === 'all' || filter === 'text' || filter === 'link' ? (
         <div className={styles.composerBar}>
           <div className={styles.attachMenuWrap} ref={attachMenuWrapRef}>
-            {attachMenuOpen && (
-              <>
-                {isTouchDevice && (
-                  <div
-                    className={styles.attachSheetBackdrop}
-                    aria-hidden="true"
-                    onClick={() => setAttachMenuOpen(false)}
-                  />
-                )}
-                <div
-                  ref={attachPopoverRef}
-                  className={`${styles.attachPopover} ${isTouchDevice ? styles.attachPopoverMobile : ''}`}
-                  role="menu"
-                  aria-label="Attach to My Lyga"
-                  onKeyDown={(e) => {
-                    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-                    const items = Array.from(
-                      e.currentTarget.querySelectorAll<HTMLButtonElement>(
-                        '[role="menuitem"]:not(:disabled)'
-                      )
-                    );
-                    if (items.length === 0) return;
-                    e.preventDefault();
-                    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
-                    const nextIdx =
-                      e.key === 'Home'
-                        ? 0
-                        : e.key === 'End'
-                          ? items.length - 1
-                          : e.key === 'ArrowDown'
-                            ? (idx + 1) % items.length
-                            : (idx - 1 + items.length) % items.length;
-                    items[nextIdx]?.focus();
-                  }}
+            {!isTouchDevice && attachMenuOpen && (
+              <div
+                ref={attachPopoverRef}
+                className={styles.attachPopover}
+                role="menu"
+                aria-label="Attach to My Lyga"
+                onKeyDown={(e) => {
+                  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+                  const items = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                      '[role="menuitem"]:not(:disabled)'
+                    )
+                  );
+                  if (items.length === 0) return;
+                  e.preventDefault();
+                  const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+                  const nextIdx =
+                    e.key === 'Home'
+                      ? 0
+                      : e.key === 'End'
+                        ? items.length - 1
+                        : e.key === 'ArrowDown'
+                          ? (idx + 1) % items.length
+                          : (idx - 1 + items.length) % items.length;
+                  items[nextIdx]?.focus();
+                }}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.attachPopoverItem}
+                  onClick={() => handleAttachAction(() => mediaInputRef.current?.click())}
                 >
-                  {isTouchDevice ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={`${styles.attachPopoverItem} ${styles.attachPopoverItemCenter}`}
-                      onClick={() => handleAttachAction(() => fileInputRef.current?.click())}
-                    >
-                      <span
-                        className={`${styles.attachPopoverIcon} ${styles.attachIconCamera}`}
-                        aria-hidden="true"
-                      >
-                        <Paperclip size={16} />
-                      </span>
-                      <span>Choose Photo or File</span>
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={styles.attachPopoverItem}
-                        onClick={() => handleAttachAction(() => mediaInputRef.current?.click())}
-                      >
-                        <span
-                          className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
-                          aria-hidden="true"
-                        >
-                          <ImageIcon size={16} />
-                        </span>
-                        <span>Photos &amp; Videos</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={styles.attachPopoverItem}
-                        onClick={() => handleAttachAction(() => docsInputRef.current?.click())}
-                      >
-                        <span
-                          className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
-                          aria-hidden="true"
-                        >
-                          <FileText size={16} />
-                        </span>
-                        <span>Browse Files</span>
-                      </button>
-                    </>
-                  )}
-                </div>
-              </>
+                  <span
+                    className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
+                    aria-hidden="true"
+                  >
+                    <ImageIcon size={16} />
+                  </span>
+                  <span>Photos &amp; Videos</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.attachPopoverItem}
+                  onClick={() => handleAttachAction(() => docsInputRef.current?.click())}
+                >
+                  <span
+                    className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
+                    aria-hidden="true"
+                  >
+                    <FileText size={16} />
+                  </span>
+                  <span>Browse Files</span>
+                </button>
+              </div>
             )}
             <button
               ref={attachBtnRef}
               type="button"
-              className={`${styles.attachBtn} ${attachMenuOpen ? styles.attachBtnOpen : ''}`}
-              aria-label={attachMenuOpen ? 'Close attachment menu' : 'Open attachment menu'}
-              aria-expanded={attachMenuOpen}
-              aria-haspopup="menu"
+              className={`${styles.attachBtn} ${!isTouchDevice && attachMenuOpen ? styles.attachBtnOpen : ''}`}
+              aria-label={
+                isTouchDevice
+                  ? 'Attach files'
+                  : attachMenuOpen
+                    ? 'Close attachment menu'
+                    : 'Open attachment menu'
+              }
+              aria-expanded={isTouchDevice ? undefined : attachMenuOpen}
+              aria-haspopup={isTouchDevice ? undefined : 'menu'}
               disabled={sending}
               onKeyDown={(e) => {
                 if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
@@ -282,6 +259,16 @@ export function WorkspaceComposer({
                 }
               }}
               onClick={() => {
+                if (isTouchDevice) {
+                  const keyboardOpen =
+                    document.documentElement.dataset.kb === 'open' ||
+                    document.activeElement === textareaRef.current;
+                  textareaRef.current?.blur();
+                  setAttachMenuOpen(false);
+                  if (keyboardOpen) return;
+                  fileInputRef.current?.click();
+                  return;
+                }
                 textareaRef.current?.blur();
                 setAttachMenuOpen((prev) => !prev);
               }}
