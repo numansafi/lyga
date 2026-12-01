@@ -613,6 +613,8 @@
 
 .qrFrame {
   position: relative;
+  min-width: 204px;
+  min-height: 204px;
   padding: 10px;
   border-radius: 14px;
   background: #ffffff;
@@ -627,6 +629,26 @@
   height: 184px;
   display: grid;
   place-items: center;
+}
+
+.qrSkeleton {
+  animation: qrSkeletonPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes qrSkeletonPulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qrSkeleton {
+    animation: none;
+  }
 }
 
 .qrRefreshBtn {

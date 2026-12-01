@@ -6,9 +6,97 @@ import { Loader } from '@mantine/core';
 import { Lock, RefreshCw, X } from 'lucide-react';
 import styles from './Login.module.css';
 
+const SKELETON_FINDERS: Array<[number, number]> = [
+  [0, 0],
+  [18, 0],
+  [0, 18],
+];
+
+const SKELETON_MODULES: Array<[number, number, number?]> = [
+  [8, 1, 2], [11, 1, 1], [13, 1, 3], [8, 3, 1], [10, 3, 2], [14, 3, 2],
+  [9, 5, 3], [13, 5, 1], [15, 5, 1], [1, 8, 2], [4, 8, 2], [7, 8, 1],
+  [17, 8, 2], [20, 8, 3], [2, 10, 1], [5, 10, 2], [18, 10, 2], [22, 10, 2],
+  [1, 12, 3], [5, 12, 1], [19, 12, 2], [22, 12, 1], [2, 14, 2], [6, 14, 1],
+  [17, 14, 3], [21, 14, 2], [1, 16, 1], [4, 16, 2], [8, 17, 2], [12, 17, 3],
+  [17, 17, 2], [21, 17, 2], [9, 19, 1], [11, 19, 2], [15, 19, 2], [19, 19, 1],
+  [22, 19, 2], [8, 21, 3], [13, 21, 2], [17, 21, 2], [21, 21, 3], [9, 23, 2],
+  [14, 23, 1], [18, 23, 3], [22, 23, 1],
+];
+
+function QrLoadingFallback() {
+  return (
+    <div className={styles.qrPlaceholder} role="status" aria-label="Loading QR code">
+      <svg
+        width={184}
+        height={184}
+        viewBox="-1.5 -1.5 28 28"
+        className={styles.qrSkeleton}
+        aria-hidden="true"
+        shapeRendering="geometricPrecision"
+      >
+        {SKELETON_FINDERS.map(([fx, fy]) => (
+          <g key={`sf-${fx}-${fy}`}>
+            <rect
+              x={fx + 0.5}
+              y={fy + 0.5}
+              width={6}
+              height={6}
+              rx={1.7}
+              fill="none"
+              stroke="rgba(14, 78, 73, 0.22)"
+              strokeWidth={1}
+            />
+            <rect
+              x={fx + 2}
+              y={fy + 2}
+              width={3}
+              height={3}
+              rx={0.9}
+              fill="rgba(14, 78, 73, 0.18)"
+            />
+          </g>
+        ))}
+
+        {SKELETON_MODULES.map(([x, y, span = 1]) => (
+          <rect
+            key={`sm-${x}-${y}`}
+            x={x + 0.08}
+            y={y + 0.08}
+            width={span - 0.16}
+            height={0.84}
+            rx={0.42}
+            fill="rgba(14, 78, 73, 0.14)"
+          />
+        ))}
+
+        <rect
+          x={9.25}
+          y={9.25}
+          width={6.5}
+          height={6.5}
+          rx={1.82}
+          fill="#ffffff"
+          stroke="rgba(204, 251, 241, 0.9)"
+          strokeWidth={0.35}
+        />
+        <g transform="translate(9.38, 9.16) scale(0.024375)">
+          <path
+            d="M64 94L92 66v116h100l-28 28"
+            fill="none"
+            stroke="rgba(17, 94, 89, 0.3)"
+            strokeWidth={28}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 const LygaQrCode = dynamic(
   () => import('@/components/LygaQrCode').then((m) => m.LygaQrCode),
-  { ssr: false }
+  { ssr: false, loading: () => <QrLoadingFallback /> }
 );
 
 /** Map raw Supabase auth provider errors into plain-language recovery copy. */
@@ -142,8 +230,8 @@ export function QrUnlockPanel({
               )}
             </>
           ) : (
-            <div className={styles.qrPlaceholder}>
-              {qrExpired || qrError ? (
+            qrExpired || qrError ? (
+              <div className={styles.qrPlaceholder}>
                 <div className={styles.qrRetryWrap}>
                   <p
                     className={qrError ? styles.qrErrorText : styles.qrExpiredText}
@@ -156,10 +244,10 @@ export function QrUnlockPanel({
                     <span>{qrError ? 'Retry QR' : 'Refresh QR'}</span>
                   </button>
                 </div>
-              ) : (
-                <Loader color="spruce" size="sm" role="status" aria-label="Loading QR code" />
-              )}
-            </div>
+              </div>
+            ) : (
+              <QrLoadingFallback />
+            )
           )}
         </div>
       </div>
