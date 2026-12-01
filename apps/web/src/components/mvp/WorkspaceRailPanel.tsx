@@ -310,8 +310,8 @@ interface WorkspaceRailPanelProps {
   myDeviceName: string;
   setMyDeviceName: (name: string) => void;
   setDevices: Dispatch<SetStateAction<Array<{ id: string; label: string }>>>;
-  editingName: boolean;
-  setEditingName: (v: boolean) => void;
+  editingDeviceId: string | null;
+  setEditingDeviceId: (id: string | null) => void;
   nameDraft: string;
   setNameDraft: (v: string) => void;
   confirmDisconnectId: string | null;
@@ -342,8 +342,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
   myDeviceName,
   setMyDeviceName,
   setDevices,
-  editingName,
-  setEditingName,
+  editingDeviceId,
+  setEditingDeviceId,
   nameDraft,
   setNameDraft,
   confirmDisconnectId,
@@ -558,19 +558,31 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
         </div>
       </div>
       {showQr && renderQrCard()}
-      {editingName && deviceId && (
+      {editingDeviceId && (
         <form
           className={styles.deviceEditRow}
           onSubmit={(e) => {
             e.preventDefault();
-            const saved = saveDeviceName(deviceId, nameDraft);
-            setMyDeviceName(saved);
-            setDevices((prev) => prev.map((d) => (d.id === deviceId ? { ...d, label: saved } : d)));
-            setEditingName(false);
+            const targetId = editingDeviceId;
+            const saved =
+              targetId === deviceId
+                ? saveDeviceName(targetId, nameDraft)
+                : nameDraft.trim().slice(0, 32);
+            if (!saved) {
+              setEditingDeviceId(null);
+              return;
+            }
+            if (targetId === deviceId) {
+              setMyDeviceName(saved);
+            }
+            setDevices((prev) =>
+              prev.map((d) => (d.id === targetId ? { ...d, label: saved } : d))
+            );
+            setEditingDeviceId(null);
             void workspaceFetch('/api/mvp/devices', {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ id: deviceId, label: saved }),
+              body: JSON.stringify({ id: targetId, label: saved }),
             }).catch(() => undefined);
           }}
         >
@@ -583,7 +595,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
             autoFocus
             onChange={(e) => setNameDraft(e.currentTarget.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setEditingName(false);
+              if (e.key === 'Escape') setEditingDeviceId(null);
             }}
           />
           <button type="submit" className={styles.deviceIconBtn} aria-label="Save device name">
@@ -610,51 +622,53 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
                   <span className={styles.connectedDevName}>{label}</span>
                   {isCurrent && <span className={styles.connectedDevTag}>you</span>}
                 </div>
-                {isCurrent ? (
-                  !editingName && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {editingDeviceId !== dev.id && (
                     <button
                       type="button"
                       className={styles.deviceIconBtn}
                       aria-label={`Rename ${label}`}
                       onClick={() => {
-                        setNameDraft(myDeviceName);
-                        setEditingName(true);
+                        setNameDraft(label);
+                        setEditingDeviceId(dev.id);
                       }}
                     >
                       <Pencil size={12} />
                     </button>
-                  )
-                ) : confirmDisconnectId === dev.id ? (
-                  <button
-                    type="button"
-                    className={`${styles.removeDevBtn} ${styles.removeDevConfirm}`}
-                    aria-label={`Confirm disconnect ${label}`}
-                    onClick={() => {
-                      setConfirmDisconnectId(null);
-                      onRemoveDevice(dev.id);
-                    }}
-                  >
-                    Confirm?
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={styles.removeDevBtn}
-                    aria-label={`Disconnect ${label}`}
-                    onClick={() => {
-                      setConfirmDisconnectId(dev.id);
-                      if (disconnectTimerRef.current !== null) {
-                        window.clearTimeout(disconnectTimerRef.current);
-                      }
-                      disconnectTimerRef.current = window.setTimeout(
-                        () => setConfirmDisconnectId((curr) => (curr === dev.id ? null : curr)),
-                        4000
-                      );
-                    }}
-                  >
-                    Disconnect
-                  </button>
-                )}
+                  )}
+                  {!isCurrent &&
+                    (confirmDisconnectId === dev.id ? (
+                      <button
+                        type="button"
+                        className={`${styles.removeDevBtn} ${styles.removeDevConfirm}`}
+                        aria-label={`Confirm disconnect ${label}`}
+                        onClick={() => {
+                          setConfirmDisconnectId(null);
+                          onRemoveDevice(dev.id);
+                        }}
+                      >
+                        Confirm?
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.removeDevBtn}
+                        aria-label={`Disconnect ${label}`}
+                        onClick={() => {
+                          setConfirmDisconnectId(dev.id);
+                          if (disconnectTimerRef.current !== null) {
+                            window.clearTimeout(disconnectTimerRef.current);
+                          }
+                          disconnectTimerRef.current = window.setTimeout(
+                            () => setConfirmDisconnectId((curr) => (curr === dev.id ? null : curr)),
+                            4000
+                          );
+                        }}
+                      >
+                        Disconnect
+                      </button>
+                    ))}
+                </div>
               </div>
             );
           })}

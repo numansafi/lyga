@@ -72,7 +72,7 @@ export default function WorkspacePage() {
   const [deviceLimitState, setDeviceLimitState] = useState<DeviceLimitState | null>(null);
   const [replacingDeviceId, setReplacingDeviceId] = useState<string | null>(null);
   const [myDeviceName, setMyDeviceName] = useState('This device');
-  const [editingName, setEditingName] = useState(false);
+  const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [deviceCount, setDeviceCount] = useState(1);
   const [usedBytes, setUsedBytes] = useState(0);
@@ -1237,8 +1237,8 @@ export default function WorkspacePage() {
         myDeviceName={myDeviceName}
         setMyDeviceName={setMyDeviceName}
         setDevices={setDevices}
-        editingName={editingName}
-        setEditingName={setEditingName}
+        editingDeviceId={editingDeviceId}
+        setEditingDeviceId={setEditingDeviceId}
         nameDraft={nameDraft}
         setNameDraft={setNameDraft}
         confirmDisconnectId={confirmDisconnectId}

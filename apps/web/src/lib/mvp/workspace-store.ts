@@ -71,6 +71,22 @@ function pickFreeColorSlot(devices: DeviceRecord[], preferred?: number | null): 
   return devices.length % 4;
 }
 
+/** Auto-number duplicate device labels (e.g., `iPhone · Safari` -> `iPhone · Safari (2)`). */
+function deduplicateDeviceLabel(
+  baseLabel: string,
+  existingDevices: ReadonlyArray<{ label: string }>
+): string {
+  const clean = baseLabel.trim().slice(0, 40) || 'Browser';
+  const taken = new Set(existingDevices.map((d) => d.label.trim().toLowerCase()));
+  if (!taken.has(clean.toLowerCase())) return clean;
+  for (let n = 2; n < 100; n += 1) {
+    const suffix = ` (${n})`;
+    const candidate = `${clean.slice(0, 40 - suffix.length)}${suffix}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return clean;
+}
+
 export async function createWorkspaceWithDevice(
   deviceLabel = 'Browser',
   userId?: string,
@@ -203,7 +219,7 @@ export async function resolveOrAttachUserWorkspace(
         const created: DeviceRecord = {
           id: randomUUID(),
           workspace_id: ws.id,
-          label,
+          label: deduplicateDeviceLabel(label, devList),
           ...(clientId ? { client_instance_id: clientId } : {}),
           color_slot: pickFreeColorSlot(devList),
           created_at: now,
@@ -273,7 +289,7 @@ export async function resolveOrAttachUserWorkspace(
       const dev: DeviceRecord = {
         id: randomUUID(),
         workspace_id: ws.id,
-        label,
+        label: deduplicateDeviceLabel(label, devs),
         ...(clientId ? { client_instance_id: clientId } : {}),
         color_slot: pickFreeColorSlot(devs),
         created_at: now,
@@ -417,7 +433,7 @@ export async function replaceWorkspaceDeviceForUser(
     const created: DeviceRecord = {
       id: randomUUID(),
       workspace_id: ws.id,
-      label,
+      label: deduplicateDeviceLabel(label, remaining),
       ...(clientId ? { client_instance_id: clientId } : {}),
       color_slot: pickFreeColorSlot(remaining, target.color_slot),
       created_at: now,
@@ -474,7 +490,7 @@ export async function replaceWorkspaceDeviceForUser(
     const created: DeviceRecord = {
       id: randomUUID(),
       workspace_id: ws.id,
-      label,
+      label: deduplicateDeviceLabel(label, remaining),
       ...(clientId ? { client_instance_id: clientId } : {}),
       color_slot: pickFreeColorSlot(remaining, target.color_slot),
       created_at: now,
@@ -653,7 +669,7 @@ export async function pairDeviceByCode(
     const device: DeviceRecord = {
       id: randomUUID(),
       workspace_id: workspace.id,
-      label,
+      label: deduplicateDeviceLabel(label, devList),
       ...(clientId ? { client_instance_id: clientId } : {}),
       color_slot: pickFreeColorSlot(devList),
       created_at: now,
@@ -710,7 +726,7 @@ export async function pairDeviceByCode(
     const device: DeviceRecord = {
       id: randomUUID(),
       workspace_id: workspace.id,
-      label,
+      label: deduplicateDeviceLabel(label, existingDevices),
       ...(clientId ? { client_instance_id: clientId } : {}),
       color_slot: pickFreeColorSlot(existingDevices),
       created_at: now,
