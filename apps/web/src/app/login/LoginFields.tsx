@@ -6,9 +6,17 @@ import { Loader } from '@mantine/core';
 import { Lock, RefreshCw, X } from 'lucide-react';
 import styles from './Login.module.css';
 
+function QrLoadingFallback() {
+  return (
+    <div className={styles.qrPlaceholder}>
+      <Loader color="spruce" size="sm" role="status" aria-label="Loading QR code" />
+    </div>
+  );
+}
+
 const LygaQrCode = dynamic(
   () => import('@/components/LygaQrCode').then((m) => m.LygaQrCode),
-  { ssr: false }
+  { ssr: false, loading: () => <QrLoadingFallback /> }
 );
 
 /** Map raw Supabase auth provider errors into plain-language recovery copy. */
