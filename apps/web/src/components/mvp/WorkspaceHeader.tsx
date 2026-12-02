@@ -7,8 +7,6 @@ import type { TabFilter } from '@/lib/mvp/feed-selectors';
 import styles from '@/app/app/Workspace.module.css';
 
 interface WorkspaceHeaderProps {
-  deviceCount: number;
-  maxDevices: number;
   totalItems: number;
   counts: Record<FeedItemKind, number>;
   filter: TabFilter;
@@ -24,8 +22,6 @@ interface WorkspaceHeaderProps {
 }
 
 export const WorkspaceHeader = memo(function WorkspaceHeader({
-  deviceCount,
-  maxDevices,
   totalItems,
   counts,
   filter,
@@ -99,7 +95,7 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
     <header className={styles.chatHeader}>
       <div className={styles.chatIdentity}>
         <div className={styles.chatAvatar} aria-hidden="true">
-          <svg width="20" height="20" viewBox="48 48 160 178" fill="none">
+          <svg width="17" height="17" viewBox="48 48 160 178" fill="none">
             <path
               stroke="#FFFFFF"
               strokeWidth="28"
@@ -120,10 +116,6 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
                 <span className={styles.hideMobile}>End-to-end </span>
                 <span className={styles.chatSubEncryptedWord}>encrypted</span>
               </span>
-            </span>
-            <span className={styles.hideMobile}>·</span>
-            <span className={styles.hideMobile}>
-              {deviceCount} of {maxDevices} devices
             </span>
           </div>
         </div>
