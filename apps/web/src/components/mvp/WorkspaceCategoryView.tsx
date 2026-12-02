@@ -193,7 +193,14 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
               </button>
             )}
 
-            <Menu position="bottom-end" withinPortal shadow="md" width={264}>
+            <Menu
+              position="bottom-end"
+              offset={{ mainAxis: 10, crossAxis: 8 }}
+              middlewares={{ flip: true, shift: { padding: 8 } }}
+              withinPortal
+              shadow="md"
+              width={264}
+            >
               <Menu.Target>
                 <button
                   type="button"
