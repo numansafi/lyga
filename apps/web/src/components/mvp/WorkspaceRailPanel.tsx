@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { memo, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import dynamic from 'next/dynamic';
 import { Modal } from '@mantine/core';
 import {
@@ -11,9 +11,14 @@ import {
   Copy,
   Download,
   Eraser,
+  FileText,
+  Film,
+  Image as ImageIcon,
+  Lock,
   LogOut,
   MessageSquare,
   Pencil,
+  QrCode,
   ShieldCheck,
   Sparkles,
   UserX,
@@ -24,7 +29,8 @@ import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { saveDeviceName } from '@/lib/mvp/device-label';
 import {
   formatBytes,
-  getLinkPreviewInfo,
+  getFileExtension,
+  getPreviewKind,
   type DecryptedFeedItem,
   type DeviceOption,
   type TabFilter,
@@ -284,10 +290,12 @@ export function WorkspaceAccountMenu({
 
 interface WorkspaceRailPanelProps {
   desktopMenuProps: WorkspaceAccountMenuProps;
-  pinnedItems: DecryptedFeedItem[];
-  copiedId: string | null;
-  onCopyPinned: (id: string, text: string) => void;
+  recentMedia: DecryptedFeedItem[];
+  recentFiles: DecryptedFeedItem[];
+  previewUrls: Record<string, string>;
+  downloadingId: string | null;
   onPreview: (item: DecryptedFeedItem) => void;
+  onDownload: (item: DecryptedFeedItem) => void;
   usedBytes: number;
   workspaceLimits: {
     plan: 'free' | 'pro';
@@ -297,13 +305,10 @@ interface WorkspaceRailPanelProps {
   vaultBreakdown: {
     mediaBytes: number;
     mediaCount: number;
-    mediaPct: number;
     fileBytes: number;
     fileCount: number;
-    filePct: number;
     noteBytes: number;
     noteCount: number;
-    notePct: number;
   };
   onSelectFilter: (filter: TabFilter) => void;
   devices: Array<{ id: string; label: string }>;
@@ -330,10 +335,12 @@ interface WorkspaceRailPanelProps {
 
 export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
   desktopMenuProps,
-  pinnedItems,
-  copiedId,
-  onCopyPinned,
+  recentMedia,
+  recentFiles,
+  previewUrls,
+  downloadingId,
   onPreview,
+  onDownload,
   usedBytes,
   workspaceLimits,
   vaultBreakdown,
@@ -360,12 +367,28 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
   onCloseQrModal,
 }: WorkspaceRailPanelProps) {
   const disconnectTimerRef = useRef<number | null>(null);
+  const [recentTabOverride, setRecentTabOverride] = useState<'media' | 'files' | null>(null);
+  const activeRecentTab: 'media' | 'files' =
+    recentTabOverride ?? (recentMedia.length === 0 && recentFiles.length > 0 ? 'files' : 'media');
 
   useEffect(() => {
     return () => {
       if (disconnectTimerRef.current !== null) window.clearTimeout(disconnectTimerRef.current);
     };
   }, []);
+
+  const maxDevices =
+    workspaceLimits.plan === 'pro' ? PLANS.pro.maxDevices : PLANS.free.maxDevices;
+
+  const handleSelectFilter = (nextFilter: TabFilter) => {
+    if (qrModalOpen) onCloseQrModal();
+    onSelectFilter(nextFilter);
+  };
+
+  const handlePreview = (item: DecryptedFeedItem) => {
+    if (qrModalOpen) onCloseQrModal();
+    onPreview(item);
+  };
 
   const renderQrCard = () => (
     <div className={styles.qrCard}>
@@ -401,58 +424,172 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
     </div>
   );
 
-  const renderPinnedSection = () => (
-    <div className={`${styles.railSection} ${styles.pinnedSection}`}>
+  const renderRecentSection = () => (
+    <div className={`${styles.railSection} ${styles.recentSection}`}>
       <div className={styles.sectionHeaderRow}>
-        <span className={styles.sectionTitle}>Pinned</span>
-        <span className={styles.sectionMuted}>
-          {pinnedItems.length} {pinnedItems.length === 1 ? 'item' : 'items'}
-        </span>
-      </div>
-      {pinnedItems.length === 0 ? (
-        <p className={styles.pinnedEmpty}>Pin any message, link, or file to keep it here.</p>
-      ) : (
-        <div className={styles.pinnedList}>
-          {pinnedItems.map((item) => {
-            const label =
-              item.meta.fileName ||
-              item.meta.title ||
-              item.bodyText?.slice(0, 48) ||
-              'Encrypted item';
-            const actionLabel =
-              item.raw.kind === 'link'
-                ? 'Open'
-                : item.raw.kind === 'file' || item.raw.kind === 'media'
-                  ? 'View'
-                  : 'Copy';
-            return (
-              <button
-                key={item.raw.id}
-                type="button"
-                className={styles.pinnedRow}
-                onClick={() => {
-                  if (item.raw.kind === 'link') {
-                    const href = item.bodyText ? getLinkPreviewInfo(item.bodyText)?.safeHref : null;
-                    if (href) {
-                      window.open(href, '_blank', 'noopener,noreferrer');
-                    } else {
-                      onPreview(item);
-                    }
-                  } else if (item.raw.kind === 'file' || item.raw.kind === 'media') {
-                    onPreview(item);
-                  } else if (item.bodyText) {
-                    onCopyPinned(item.raw.id, item.bodyText);
-                  }
-                }}
-              >
-                <span className={styles.pinnedRowLabel}>{label}</span>
-                <span className={styles.pinnedRowAction}>
-                  {copiedId === item.raw.id ? 'Copied' : actionLabel}
-                </span>
-              </button>
-            );
-          })}
+        <span className={styles.sectionTitle}>Recent</span>
+        <div className={styles.recentMiniTabs} role="group" aria-label="Recent items">
+          <button
+            type="button"
+            aria-pressed={activeRecentTab === 'media'}
+            className={styles.recentMiniTab}
+            onClick={() => setRecentTabOverride('media')}
+          >
+            Media
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeRecentTab === 'files'}
+            className={styles.recentMiniTab}
+            onClick={() => setRecentTabOverride('files')}
+          >
+            Files
+          </button>
         </div>
+      </div>
+
+      {activeRecentTab === 'media' ? (
+        recentMedia.length === 0 ? (
+          <div className={styles.recentEmptyBox}>
+            <span className={styles.recentEmptyTitle}>No photos or videos yet</span>
+            <span className={styles.recentEmptyDesc}>
+              Drop media in your feed for 1-click pickup across devices.
+            </span>
+          </div>
+        ) : (
+          <>
+            <div className={styles.recentMediaGrid}>
+              {recentMedia.map((item) => {
+                const previewUrl = previewUrls[item.raw.id];
+                const kind = getPreviewKind(item);
+                const ext = getFileExtension(item.meta.fileName || item.meta.title).toUpperCase();
+                const name = item.meta.fileName || item.meta.title || 'Media item';
+                const isVideo = kind === 'video';
+                const isDownloading = downloadingId === item.raw.id;
+
+                return (
+                  <div key={item.raw.id} className={styles.recentMediaTile}>
+                    <button
+                      type="button"
+                      className={styles.recentMediaOpenBtn}
+                      aria-label={`Preview ${name}`}
+                      title={name}
+                      onClick={() => handlePreview(item)}
+                    >
+                      {previewUrl ? (
+                        isVideo ? (
+                          <video
+                            src={previewUrl}
+                            className={styles.recentMediaThumb}
+                            muted
+                            playsInline
+                            preload="metadata"
+                          />
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={previewUrl}
+                            alt={name}
+                            className={styles.recentMediaThumb}
+                            loading="lazy"
+                          />
+                        )
+                      ) : (
+                        <span className={styles.recentMediaFallback} aria-hidden="true">
+                          {isVideo ? <Film size={16} /> : <ImageIcon size={16} />}
+                        </span>
+                      )}
+                      <span className={styles.recentMediaScrim} aria-hidden="true" />
+                      <span className={styles.recentMediaBadge}>{ext}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.recentMediaSaveBtn}
+                      aria-label={`Download ${name}`}
+                      title={`Download ${name}`}
+                      disabled={isDownloading}
+                      onClick={() => onDownload(item)}
+                    >
+                      <Download size={11} aria-hidden="true" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            {vaultBreakdown.mediaCount > recentMedia.length && (
+              <button
+                type="button"
+                className={styles.recentViewAllBtn}
+                onClick={() => handleSelectFilter('media')}
+              >
+                <span>All {vaultBreakdown.mediaCount} media</span>
+                <ChevronRight size={12} aria-hidden="true" />
+              </button>
+            )}
+          </>
+        )
+      ) : recentFiles.length === 0 ? (
+        <div className={styles.recentEmptyBox}>
+          <span className={styles.recentEmptyTitle}>No files yet</span>
+          <span className={styles.recentEmptyDesc}>
+            Drop PDFs or documents in your feed for quick access here.
+          </span>
+        </div>
+      ) : (
+        <>
+          <div className={styles.recentFilesList}>
+            {recentFiles.map((item) => {
+              const name = item.meta.fileName || item.meta.title || 'Encrypted file';
+              const sizeLabel = formatBytes(Number(item.raw.size_bytes || 0));
+              const ext = getFileExtension(name).toUpperCase();
+              const canPreview = getPreviewKind(item) !== null;
+              const isDownloading = downloadingId === item.raw.id;
+
+              return (
+                <div key={item.raw.id} className={styles.recentFileRow}>
+                  <button
+                    type="button"
+                    className={styles.recentFileMainBtn}
+                    aria-label={canPreview ? `Preview ${name}` : `Download ${name}`}
+                    title={name}
+                    disabled={!canPreview && isDownloading}
+                    onClick={() => (canPreview ? handlePreview(item) : onDownload(item))}
+                  >
+                    <span className={styles.recentFileIcon} aria-hidden="true">
+                      <FileText size={13} />
+                    </span>
+                    <span className={styles.recentFileMeta}>
+                      <span className={styles.recentFileName}>{name}</span>
+                      <span className={styles.recentFileSub}>
+                        {sizeLabel} · {ext}
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.recentFileSaveBtn}
+                    aria-label={`Download ${name}`}
+                    title={`Download ${name}`}
+                    disabled={isDownloading}
+                    onClick={() => onDownload(item)}
+                  >
+                    {isDownloading ? '…' : 'Save'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {vaultBreakdown.fileCount > recentFiles.length && (
+            <button
+              type="button"
+              className={styles.recentViewAllBtn}
+              onClick={() => handleSelectFilter('file')}
+            >
+              <span>All {vaultBreakdown.fileCount} files</span>
+              <ChevronRight size={12} aria-hidden="true" />
+            </button>
+          )}
+        </>
       )}
     </div>
   );
@@ -554,7 +691,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
               type="button"
               className={styles.vaultItemBtn}
               data-empty={cat.count === 0 ? 'true' : undefined}
-              onClick={() => onSelectFilter(cat.filter)}
+              onClick={() => handleSelectFilter(cat.filter)}
             >
               <span className={styles.vaultItemLeft}>
                 <span className={`${styles.vaultSwatch} ${cat.toneClass}`} />
@@ -594,11 +731,14 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
         {devices.length >= 2 ? (
           <div
             role="status"
-            className={styles.syncStatusPill}
+            className={styles.railStatusHeader}
             title="End-to-end encrypted sync active"
           >
             <span className={styles.syncStatusDot} aria-hidden="true" />
-            <span>{devices.length} devices connected</span>
+            <span className={styles.sectionTitle}>Devices</span>
+            <span className={styles.sectionMuted}>
+              {devices.length} / {maxDevices}
+            </span>
           </div>
         ) : (
           <button
@@ -619,7 +759,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
             className={styles.qrToggleBtn}
             onClick={() => setShowQr((prev) => !prev)}
           >
-            {showQr ? 'Hide QR' : 'Show QR'}
+            <QrCode size={12} aria-hidden="true" />
+            <span>{showQr ? 'Hide QR' : 'Pair'}</span>
           </button>
         </div>
       </div>
@@ -676,9 +817,13 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
             const opt = deviceOptionMap.get(dev.id);
             const dotColor = opt?.dotColor ?? (isCurrent ? '#2dd4bf' : '#7dd3fc');
             const label = isCurrent ? myDeviceName : dev.label;
+            const isConfirming = confirmDisconnectId === dev.id;
 
             return (
-              <div key={dev.id} className={styles.connectedDevRow}>
+              <div
+                key={dev.id}
+                className={`${styles.connectedDevRow} ${isConfirming ? styles.connectedDevRowConfirming : ''}`}
+              >
                 <div className={styles.connectedDevInfo}>
                   <span
                     className={styles.deviceDot}
@@ -688,12 +833,13 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
                   <span className={styles.connectedDevName}>{label}</span>
                   {isCurrent && <span className={styles.connectedDevTag}>you</span>}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <div className={styles.connectedDevActions}>
                   {editingDeviceId !== dev.id && (
                     <button
                       type="button"
                       className={styles.deviceIconBtn}
                       aria-label={`Rename ${label}`}
+                      title={`Rename ${label}`}
                       onClick={() => {
                         setNameDraft(label);
                         setEditingDeviceId(dev.id);
@@ -703,7 +849,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
                     </button>
                   )}
                   {!isCurrent &&
-                    (confirmDisconnectId === dev.id ? (
+                    (isConfirming ? (
                       <button
                         type="button"
                         className={`${styles.removeDevBtn} ${styles.removeDevConfirm}`}
@@ -731,7 +877,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
                           );
                         }}
                       >
-                        Disconnect
+                        Remove
                       </button>
                     ))}
                 </div>
@@ -743,6 +889,60 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
     </div>
   );
 
+  const renderVaultFooter = () => (
+    <div className={styles.railFooter}>
+      {workspaceLimits.plan === 'pro' ? (
+        <>
+          <div className={styles.railFooterE2ee}>
+            <span className={styles.railFooterBadge}>
+              <Lock size={11} aria-hidden="true" />
+              <span>AES-256 E2EE active</span>
+            </span>
+            <span>Zero-knowledge</span>
+          </div>
+          <div className={styles.railFooterActions}>
+            <button
+              type="button"
+              className={styles.railFooterBtn}
+              disabled={!desktopMenuProps.pairUrl}
+              onClick={desktopMenuProps.onCopyRecoveryLink}
+            >
+              {desktopMenuProps.recoveryCopied ? (
+                <Check size={12} aria-hidden="true" />
+              ) : (
+                <ShieldCheck size={12} aria-hidden="true" />
+              )}
+              <span>{desktopMenuProps.recoveryCopied ? 'Copied' : 'Backup key'}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.railFooterBtn}
+              disabled={desktopMenuProps.itemsCount === 0 || desktopMenuProps.exportingZip}
+              onClick={desktopMenuProps.onExportZip}
+            >
+              <Archive size={12} aria-hidden="true" />
+              <span>{desktopMenuProps.exportingZip ? 'Exporting…' : 'Export ZIP'}</span>
+            </button>
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          className={styles.railUpgradeCard}
+          onClick={desktopMenuProps.onOpenUpgradeModal}
+        >
+          <span className={styles.railUpgradeMeta}>
+            <span className={styles.railUpgradeTitle}>Upgrade to Pro</span>
+            <span className={styles.railUpgradeSub}>
+              {PLANS.pro.maxStorageLabel} · {PLANS.pro.maxFileLabel} files · Never expire
+            </span>
+          </span>
+          <span className={styles.railUpgradePrice}>{PLANS.pro.priceLabel}/mo</span>
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <>
       <aside className={styles.rail} aria-label="Workspace devices and pairing">
@@ -750,11 +950,14 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
           <WorkspaceAccountMenu {...desktopMenuProps} showLabel />
         </div>
         <div className={styles.railHairline} />
-        {renderDeviceCard()}
-        <div className={styles.railHairline} />
-        {renderStorageCard()}
-        <div className={styles.railHairline} />
-        {renderPinnedSection()}
+        <div className={styles.railBody}>
+          {renderDeviceCard()}
+          <div className={styles.railHairline} />
+          {renderStorageCard()}
+          <div className={styles.railHairline} />
+          {renderRecentSection()}
+        </div>
+        {renderVaultFooter()}
       </aside>
 
       <Modal
@@ -776,7 +979,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
           <div className={styles.railHairline} />
           {renderStorageCard()}
           <div className={styles.railHairline} />
-          {renderPinnedSection()}
+          {renderRecentSection()}
         </div>
       </Modal>
     </>
