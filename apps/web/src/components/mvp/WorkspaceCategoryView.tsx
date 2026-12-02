@@ -16,7 +16,6 @@ import {
   MoreHorizontal,
   Pencil,
   Pin,
-  Search,
   StickyNote,
   Trash2,
   UploadCloud,
@@ -137,44 +136,54 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
       ];
   const hasActiveFilter = deviceFilter !== 'all' || sortBy !== 'newest';
   const totalDeviceItemCount = deviceOptions.reduce((sum, d) => sum + d.count, 0);
+  const itemNoun = (count: number) => {
+    if (filter === 'text') return count === 1 ? 'note' : 'notes';
+    if (filter === 'link') return count === 1 ? 'link' : 'links';
+    if (filter === 'file') return count === 1 ? 'file' : 'files';
+    if (filter === 'code') return count === 1 ? 'snippet' : 'snippets';
+    return count === 1 ? 'item' : 'items';
+  };
+  const summaryText =
+    deviceFilter !== 'all' && !searchQuery
+      ? `${visibleIds.length} of ${totalDeviceItemCount} ${itemNoun(totalDeviceItemCount)}`
+      : `${visibleIds.length} ${itemNoun(visibleIds.length)}`;
 
   return (
     <div className={styles.categoryView}>
       <div className={styles.categoryToolbar}>
         <div className={styles.commandBarRow}>
-          <div className={styles.commandSearchBox}>
-            <Search size={14} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search workspace items"
-              className={styles.searchInput}
-              placeholder={`Search ${
-                filter === 'text'
-                  ? 'notes'
-                  : filter === 'media'
-                    ? 'media'
-                    : filter === 'link'
-                      ? 'links'
-                      : filter === 'code'
-                        ? 'code'
-                        : 'files'
-              }…`}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.currentTarget.value)}
-            />
-            {searchQuery && (
+          <div className={styles.categorySummaryGroup}>
+            <span className={styles.categorySummary}>{summaryText}</span>
+
+            {activeDevice && (
               <button
                 type="button"
-                className={styles.floatingToastClose}
-                aria-label="Clear search"
-                onClick={() => setSearchQuery('')}
+                className={styles.activeFilterChip}
+                onClick={() => setDeviceFilter('all')}
+                aria-label={`Clear ${activeDevice.label} filter`}
               >
-                <X size={13} />
+                <span
+                  className={styles.deviceDot}
+                  style={{ backgroundColor: activeDevice.dotColor }}
+                  aria-hidden="true"
+                />
+                <span>{activeDevice.label}</span>
+                <X size={11} className={styles.activeFilterChipClose} aria-hidden="true" />
+              </button>
+            )}
+
+            {sortBy !== 'newest' && (
+              <button
+                type="button"
+                className={styles.activeFilterChip}
+                onClick={() => setSortBy('newest')}
+                aria-label={`Reset sort from ${sortLabel} to Newest`}
+              >
+                <span>{sortLabel}</span>
+                <X size={11} className={styles.activeFilterChipClose} aria-hidden="true" />
               </button>
             )}
           </div>
-
-          <span className={styles.commandDivider} aria-hidden="true" />
 
           <div className={styles.commandControls}>
             {filter === 'media' && (
@@ -320,37 +329,6 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
           </div>
         </div>
 
-        {hasActiveFilter && (
-          <div className={styles.mobileActiveFilterRow}>
-            <button
-              type="button"
-              className={styles.mobileActiveFilterChip}
-              onClick={() => {
-                setDeviceFilter('all');
-                setSortBy('newest');
-              }}
-              aria-label="Clear active filters"
-            >
-              {activeDevice && (
-                <span
-                  className={styles.deviceDot}
-                  style={{ backgroundColor: activeDevice.dotColor }}
-                  aria-hidden="true"
-                />
-              )}
-              <span>
-                {[
-                  activeDevice ? activeDevice.label : null,
-                  sortBy !== 'newest' ? sortLabel : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-              <X size={12} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
         {selectedIds.length > 0 && (
           <div className={styles.bulkBar}>
             <span className={styles.bulkCount}>{selectedIds.length} selected</span>
@@ -402,11 +380,11 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
             {searchQuery || deviceFilter !== 'all'
               ? 'No items match your current filter.'
               : filter === 'text'
-                ? 'No notes saved yet. Send a note from the All tab to keep it here.'
+                ? 'No notes saved yet. Send a note from Feed to keep it here.'
                 : filter === 'media'
                   ? 'No photos or videos yet. Click Upload or drop files anywhere.'
                   : filter === 'link'
-                    ? 'No saved links yet. Paste a URL in All to capture it here.'
+                    ? 'No saved links yet. Paste a URL in Feed to capture it here.'
                     : 'No files yet. Click Upload or drop documents anywhere.'}
           </div>
           {(searchQuery || deviceFilter !== 'all') && (

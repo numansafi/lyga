@@ -4,6 +4,7 @@ import {
   buildCategoryGroups,
   computeVaultBreakdown,
   formatBytes,
+  formatStorageBytes,
   getDateGroupLabel,
   getLinkPreviewInfo,
   getPreviewKind,
@@ -40,6 +41,12 @@ describe('mvp feed-selectors', () => {
     assert.equal(formatBytes(512), '< 1 KB');
     assert.equal(formatBytes(2048), '2 KB');
     assert.equal(formatBytes(5 * 1024 * 1024), '5.0 MB');
+    assert.equal(formatStorageBytes(0), '0 MB');
+    assert.equal(formatStorageBytes(512), '< 0.1 MB');
+    assert.equal(formatStorageBytes(1022 * 1024), '1.0 MB');
+    assert.equal(formatStorageBytes(5 * 1024 * 1024), '5.0 MB');
+    assert.equal(formatStorageBytes(100 * 1024 * 1024), '0.1 GB');
+    assert.equal(formatStorageBytes(1.5 * 1024 ** 3), '1.50 GB');
     assert.equal(getPreviewKind(makeItem({ title: 'clip.MOV', kind: 'media' })), 'video');
     assert.equal(getPreviewKind(makeItem({ title: 'photo.heic', kind: 'media' })), 'image');
     assert.equal(getPreviewKind(makeItem({ title: 'spec.pdf', kind: 'file' })), 'pdf');
@@ -173,5 +180,19 @@ describe('mvp feed-selectors', () => {
     assert.equal(formatted.endsWith('….docx'), true);
     assert.equal(formatted.length <= 50, true);
     assert.equal(formatBubbleFileName('short.pdf'), 'short.pdf');
+  });
+
+  it('parses persisted tab filters and falls back to all for invalid values', async () => {
+    const { parseTabFilter } = await import('./feed-selectors.ts');
+    assert.equal(parseTabFilter('all'), 'all');
+    assert.equal(parseTabFilter('text'), 'text');
+    assert.equal(parseTabFilter('media'), 'media');
+    assert.equal(parseTabFilter('link'), 'link');
+    assert.equal(parseTabFilter('file'), 'file');
+    assert.equal(parseTabFilter('code'), 'code');
+    assert.equal(parseTabFilter(null), 'all');
+    assert.equal(parseTabFilter(undefined), 'all');
+    assert.equal(parseTabFilter(''), 'all');
+    assert.equal(parseTabFilter('bogus'), 'all');
   });
 });

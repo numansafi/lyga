@@ -15,6 +15,7 @@ import {
   buildDeviceOptions,
   computeVaultBreakdown,
   countFeedKinds,
+  parseTabFilter,
   type DecryptedFeedItem,
   type TabFilter,
 } from '@/lib/mvp/feed-selectors';
@@ -86,6 +87,28 @@ export default function WorkspacePage() {
   const [hkdfKey, setHkdfKey] = useState<CryptoKey | null>(null);
   const [pairUrl, setPairUrl] = useState('');
   const [filter, setFilter] = useState<TabFilter>('all');
+
+  useEffect(() => {
+    try {
+      const saved = parseTabFilter(window.sessionStorage.getItem('lyga:active-tab'));
+      if (saved !== 'all') setFilter(saved);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const selectFilter = useCallback((next: TabFilter) => {
+    setFilter(next);
+    try {
+      if (next === 'all') {
+        window.sessionStorage.removeItem('lyga:active-tab');
+      } else {
+        window.sessionStorage.setItem('lyga:active-tab', next);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [deviceFilter, setDeviceFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'largest'>('newest');
@@ -396,8 +419,7 @@ export default function WorkspacePage() {
         e.key === '/' &&
         !e.metaKey &&
         !e.ctrlKey &&
-        !e.altKey &&
-        filter === 'all'
+        !e.altKey
       ) {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -408,7 +430,7 @@ export default function WorkspacePage() {
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
-  }, [allSearchOpen, filter]);
+  }, [allSearchOpen]);
 
   const {
     previewUrls,
@@ -689,6 +711,11 @@ export default function WorkspacePage() {
     });
   }, []);
 
+  const onCloseAllSearch = useCallback(() => {
+    setAllSearchOpen(false);
+    setSearchQuery('');
+  }, []);
+
   const onOpenDevicesModal = useCallback(() => {
     setShowQr(true);
     setQrModalOpen(true);
@@ -747,9 +774,13 @@ export default function WorkspacePage() {
   );
 
   const vaultBreakdown = useMemo(() => computeVaultBreakdown(items), [items]);
-  const pinnedItems = useMemo(
-    () => items.filter((it) => pinnedIds.includes(it.raw.id)),
-    [items, pinnedIds]
+  const recentMedia = useMemo(
+    () => items.filter((it) => it.raw.kind === 'media').slice(0, 6),
+    [items]
+  );
+  const recentFiles = useMemo(
+    () => items.filter((it) => it.raw.kind === 'file').slice(0, 4),
+    [items]
   );
 
   const handleSignOut = useCallback(async () => {
@@ -823,7 +854,7 @@ export default function WorkspacePage() {
     [commonMenuProps]
   );
 
-  const workspaceLimits = getWorkspaceLimits(workspace);
+  const workspaceLimits = useMemo(() => getWorkspaceLimits(workspace), [workspace]);
 
   const handleReplaceDeviceAtLimit = async (targetDeviceId: string) => {
     setReplacingDeviceId(targetDeviceId);
@@ -1016,44 +1047,19 @@ export default function WorkspacePage() {
         )}
 
         <WorkspaceHeader
-          deviceCount={deviceCount}
-          maxDevices={workspace?.max_devices ?? 2}
           totalItems={items.length}
           counts={counts}
           filter={filter}
           searchOpen={allSearchOpen}
+          searchQuery={searchQuery}
+          searchInputRef={allSearchInputRef}
+          onSearchQueryChange={setSearchQuery}
           onToggleSearch={onToggleAllSearch}
-          onSelectFilter={setFilter}
+          onCloseSearch={onCloseAllSearch}
+          onSelectFilter={selectFilter}
           onOpenDevicesModal={onOpenDevicesModal}
           mobileAccountMenu={mobileAccountMenu}
         />
-
-        {filter === 'all' && allSearchOpen && (
-          <div className={styles.allSearchBar}>
-            <div className={styles.searchBox}>
-              <Search size={14} aria-hidden="true" />
-              <input
-                ref={allSearchInputRef}
-                type="search"
-                aria-label="Search all encrypted items"
-                className={styles.searchInput}
-                placeholder="Search notes, links, media, and files…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.currentTarget.value)}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className={styles.floatingToastClose}
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery('')}
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
 
         {isOffline && (
           <div className={styles.offlineBanner} role="status" aria-live="polite">
@@ -1242,14 +1248,16 @@ export default function WorkspacePage() {
 
       <WorkspaceRailPanel
         desktopMenuProps={desktopMenuProps}
-        pinnedItems={pinnedItems}
-        copiedId={copiedId}
-        onCopyPinned={onCopyItemText}
+        recentMedia={recentMedia}
+        recentFiles={recentFiles}
+        previewUrls={previewUrls}
+        downloadingId={downloadingId}
         onPreview={onPreviewItem}
+        onDownload={onDownloadItem}
         usedBytes={usedBytes}
         workspaceLimits={workspaceLimits}
         vaultBreakdown={vaultBreakdown}
-        onSelectFilter={setFilter}
+        onSelectFilter={selectFilter}
         devices={devices}
         deviceId={deviceId}
         deviceOptionMap={deviceOptionMap}

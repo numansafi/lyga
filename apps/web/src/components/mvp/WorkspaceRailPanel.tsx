@@ -1,17 +1,21 @@
 'use client';
 
-import { memo, useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { memo, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import dynamic from 'next/dynamic';
 import { Modal } from '@mantine/core';
 import {
   Archive,
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Download,
   Eraser,
+  Lock,
   LogOut,
   MessageSquare,
   Pencil,
+  QrCode,
   ShieldCheck,
   Sparkles,
   UserX,
@@ -21,8 +25,7 @@ import { type WorkspaceRecord } from '@/lib/mvp/constants';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { saveDeviceName } from '@/lib/mvp/device-label';
 import {
-  formatBytes,
-  getLinkPreviewInfo,
+  formatStorageBytes,
   type DecryptedFeedItem,
   type DeviceOption,
   type TabFilter,
@@ -282,10 +285,12 @@ export function WorkspaceAccountMenu({
 
 interface WorkspaceRailPanelProps {
   desktopMenuProps: WorkspaceAccountMenuProps;
-  pinnedItems: DecryptedFeedItem[];
-  copiedId: string | null;
-  onCopyPinned: (id: string, text: string) => void;
+  recentMedia: DecryptedFeedItem[];
+  recentFiles: DecryptedFeedItem[];
+  previewUrls: Record<string, string>;
+  downloadingId: string | null;
   onPreview: (item: DecryptedFeedItem) => void;
+  onDownload: (item: DecryptedFeedItem) => void;
   usedBytes: number;
   workspaceLimits: {
     plan: 'free' | 'pro';
@@ -295,13 +300,10 @@ interface WorkspaceRailPanelProps {
   vaultBreakdown: {
     mediaBytes: number;
     mediaCount: number;
-    mediaPct: number;
     fileBytes: number;
     fileCount: number;
-    filePct: number;
     noteBytes: number;
     noteCount: number;
-    notePct: number;
   };
   onSelectFilter: (filter: TabFilter) => void;
   devices: Array<{ id: string; label: string }>;
@@ -328,10 +330,6 @@ interface WorkspaceRailPanelProps {
 
 export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
   desktopMenuProps,
-  pinnedItems,
-  copiedId,
-  onCopyPinned,
-  onPreview,
   usedBytes,
   workspaceLimits,
   vaultBreakdown,
@@ -358,12 +356,21 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
   onCloseQrModal,
 }: WorkspaceRailPanelProps) {
   const disconnectTimerRef = useRef<number | null>(null);
+  const [storageExpanded, setStorageExpanded] = useState(false);
 
   useEffect(() => {
     return () => {
       if (disconnectTimerRef.current !== null) window.clearTimeout(disconnectTimerRef.current);
     };
   }, []);
+
+  const maxDevices =
+    workspaceLimits.plan === 'pro' ? PLANS.pro.maxDevices : PLANS.free.maxDevices;
+
+  const handleSelectFilter = (nextFilter: TabFilter) => {
+    if (qrModalOpen) onCloseQrModal();
+    onSelectFilter(nextFilter);
+  };
 
   const renderQrCard = () => (
     <div className={styles.qrCard}>
@@ -399,144 +406,159 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
     </div>
   );
 
-  const renderPinnedSection = () => (
-    <div className={`${styles.railSection} ${styles.pinnedSection}`}>
-      <div className={styles.sectionHeaderRow}>
-        <span className={styles.sectionTitle}>Pinned</span>
-        <span className={styles.sectionMuted}>
-          {pinnedItems.length} {pinnedItems.length === 1 ? 'item' : 'items'}
-        </span>
-      </div>
-      {pinnedItems.length === 0 ? (
-        <p className={styles.pinnedEmpty}>Pin any message, link, or file to keep it here.</p>
-      ) : (
-        <div className={styles.pinnedList}>
-          {pinnedItems.map((item) => {
-            const label =
-              item.meta.fileName ||
-              item.meta.title ||
-              item.bodyText?.slice(0, 48) ||
-              'Encrypted item';
-            const actionLabel =
-              item.raw.kind === 'link'
-                ? 'Open'
-                : item.raw.kind === 'file' || item.raw.kind === 'media'
-                  ? 'View'
-                  : 'Copy';
-            return (
-              <button
-                key={item.raw.id}
-                type="button"
-                className={styles.pinnedRow}
-                onClick={() => {
-                  if (item.raw.kind === 'link') {
-                    const href = item.bodyText ? getLinkPreviewInfo(item.bodyText)?.safeHref : null;
-                    if (href) {
-                      window.open(href, '_blank', 'noopener,noreferrer');
-                    } else {
-                      onPreview(item);
-                    }
-                  } else if (item.raw.kind === 'file' || item.raw.kind === 'media') {
-                    onPreview(item);
-                  } else if (item.bodyText) {
-                    onCopyPinned(item.raw.id, item.bodyText);
-                  }
-                }}
-              >
-                <span className={styles.pinnedRowLabel}>{label}</span>
-                <span className={styles.pinnedRowAction}>
-                  {copiedId === item.raw.id ? 'Copied' : actionLabel}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+  const renderStorageCard = () => {
+    const planConfig = workspaceLimits.plan === 'pro' ? PLANS.pro : PLANS.free;
+    const maxBytes = Math.max(1, workspaceLimits.maxStorageBytes);
+    const usedPct = Math.min(100, (usedBytes / maxBytes) * 100);
+    const isNearLimit = usedPct >= 80;
+    const isBreakdownOpen = storageExpanded || isNearLimit;
 
-  const renderStorageCard = () => (
-    <div className={styles.railSection}>
-      <div className={styles.storageRow}>
-        <span>Storage</span>
-        <span>
-          {formatBytes(usedBytes)} / {formatBytes(workspaceLimits.maxStorageBytes)}
-        </span>
-      </div>
-      <div className={styles.vaultBarTrack} aria-hidden="true">
-        {vaultBreakdown.mediaPct > 0 && (
+    const segmentWidth = (bytes: number) =>
+      bytes > 0 ? `${Math.max(2, Math.min(100, (bytes / maxBytes) * 100))}%` : '0%';
+
+    const categories = [
+      {
+        filter: 'media' as const,
+        label: 'Photos & Videos',
+        shortLabel: 'media',
+        toneClass: styles.vaultToneMedia,
+        bytes: vaultBreakdown.mediaBytes,
+        count: vaultBreakdown.mediaCount,
+      },
+      {
+        filter: 'file' as const,
+        label: 'Files & PDFs',
+        shortLabel: 'files',
+        toneClass: styles.vaultToneFiles,
+        bytes: vaultBreakdown.fileBytes,
+        count: vaultBreakdown.fileCount,
+      },
+      {
+        filter: 'text' as const,
+        label: 'Notes & Links',
+        shortLabel: 'notes',
+        toneClass: styles.vaultToneNotes,
+        bytes: vaultBreakdown.noteBytes,
+        count: vaultBreakdown.noteCount,
+      },
+    ];
+
+    const summaryParts = categories
+      .filter((c) => c.count > 0)
+      .map((c) => `${c.count.toLocaleString()} ${c.shortLabel}`);
+    const summaryLabel = summaryParts.length > 0 ? summaryParts.join(' · ') : '0 items';
+
+    return (
+      <div className={styles.railSection}>
+        <div className={styles.storageHeader}>
+          <div className={styles.storageRow}>
+            <span>Storage</span>
+            <span className={styles.storageQuota}>
+              {isNearLimit && (
+                <span className={styles.storagePctBadge} data-warning="true">
+                  {Math.round(usedPct)}%
+                </span>
+              )}
+              <strong className={styles.storageUsedInline}>{formatStorageBytes(usedBytes)}</strong>
+              <span className={styles.storageOfTotal}> / {planConfig.maxStorageLabel}</span>
+            </span>
+          </div>
+
           <div
-            className={`${styles.vaultSeg} ${styles.vaultToneMedia}`}
-            style={{ width: `${vaultBreakdown.mediaPct}%` }}
-          />
-        )}
-        {vaultBreakdown.filePct > 0 && (
-          <div
-            className={`${styles.vaultSeg} ${styles.vaultToneFiles}`}
-            style={{ width: `${vaultBreakdown.filePct}%` }}
-          />
-        )}
-        {vaultBreakdown.notePct > 0 && (
-          <div
-            className={`${styles.vaultSeg} ${styles.vaultToneNotes}`}
-            style={{ width: `${vaultBreakdown.notePct}%` }}
-          />
+            className={styles.vaultBarTrack}
+            role="progressbar"
+            aria-label="Storage used"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Number(usedPct.toFixed(1))}
+          >
+            {vaultBreakdown.mediaBytes > 0 && (
+              <div
+                className={`${styles.vaultSeg} ${styles.vaultToneMedia}`}
+                style={{ width: segmentWidth(vaultBreakdown.mediaBytes) }}
+              />
+            )}
+            {vaultBreakdown.fileBytes > 0 && (
+              <div
+                className={`${styles.vaultSeg} ${styles.vaultToneFiles}`}
+                style={{ width: segmentWidth(vaultBreakdown.fileBytes) }}
+              />
+            )}
+            {vaultBreakdown.noteBytes > 0 && (
+              <div
+                className={`${styles.vaultSeg} ${styles.vaultToneNotes}`}
+                style={{ width: segmentWidth(vaultBreakdown.noteBytes) }}
+              />
+            )}
+          </div>
+
+          <div className={styles.storageSummaryRow}>
+            <button
+              type="button"
+              className={styles.storageBreakdownBtn}
+              aria-expanded={isBreakdownOpen}
+              onClick={() => setStorageExpanded((prev) => !prev)}
+            >
+              <span>{summaryLabel}</span>
+              <ChevronDown size={12} aria-hidden="true" />
+            </button>
+            <span className={styles.storageRetention}>
+              {workspaceLimits.expiryDays === null
+                ? 'Never expires'
+                : `${workspaceLimits.expiryDays}-day expiry`}
+            </span>
+          </div>
+        </div>
+
+        {isBreakdownOpen && (
+          <div className={styles.storageBreakdownPanel}>
+            <div className={styles.vaultList}>
+              {categories.map((cat) => (
+                <button
+                  key={cat.filter}
+                  type="button"
+                  className={styles.vaultItemBtn}
+                  data-empty={cat.count === 0 ? 'true' : undefined}
+                  onClick={() => handleSelectFilter(cat.filter)}
+                >
+                  <span className={styles.vaultItemLeft}>
+                    <span className={`${styles.vaultSwatch} ${cat.toneClass}`} />
+                    <span>{cat.label}</span>
+                  </span>
+                  <span className={styles.vaultItemValue}>
+                    <span className={styles.vaultItemCount}>
+                      {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'}
+                    </span>
+                    <span className={styles.vaultItemSize}>{formatStorageBytes(cat.bytes)}</span>
+                    <ChevronRight size={12} className={styles.vaultItemChevron} aria-hidden="true" />
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className={styles.storageBreakdownFoot}>
+              Up to {planConfig.maxFileLabel} per file
+            </div>
+          </div>
         )}
       </div>
-      <div className={styles.vaultList}>
-        <button type="button" className={styles.vaultItemBtn} onClick={() => onSelectFilter('media')}>
-          <span className={styles.vaultItemLeft}>
-            <span className={`${styles.vaultSwatch} ${styles.vaultToneMedia}`} />
-            <span>Photos &amp; Videos</span>
-          </span>
-          <span className={styles.vaultItemValue}>
-            {formatBytes(vaultBreakdown.mediaBytes)} ({vaultBreakdown.mediaCount})
-          </span>
-        </button>
-        <button type="button" className={styles.vaultItemBtn} onClick={() => onSelectFilter('file')}>
-          <span className={styles.vaultItemLeft}>
-            <span className={`${styles.vaultSwatch} ${styles.vaultToneFiles}`} />
-            <span>Files &amp; PDFs</span>
-          </span>
-          <span className={styles.vaultItemValue}>
-            {formatBytes(vaultBreakdown.fileBytes)} ({vaultBreakdown.fileCount})
-          </span>
-        </button>
-        <button type="button" className={styles.vaultItemBtn} onClick={() => onSelectFilter('text')}>
-          <span className={styles.vaultItemLeft}>
-            <span className={`${styles.vaultSwatch} ${styles.vaultToneNotes}`} />
-            <span>Notes &amp; Links</span>
-          </span>
-          <span className={styles.vaultItemValue}>
-            {formatBytes(vaultBreakdown.noteBytes)} ({vaultBreakdown.noteCount})
-          </span>
-        </button>
-      </div>
-      <div className={styles.vaultDivider} />
-      <div className={styles.vaultMetaRow}>
-        <span>
-          {workspaceLimits.expiryDays === null
-            ? 'Files: Never expire'
-            : `Auto-delete: After ${workspaceLimits.expiryDays} days`}
-        </span>
-        <span>
-          Max {workspaceLimits.plan === 'pro' ? PLANS.pro.maxFileLabel : PLANS.free.maxFileLabel} / file
-        </span>
-      </div>
-    </div>
-  );
+    );
+  };
 
   const renderDeviceCard = () => (
     <div className={styles.railSection}>
-      <div className={styles.deviceRow}>
+      <div
+        className={`${styles.deviceRow} ${devices.length >= 2 ? styles.deviceHeaderBar : ''}`}
+      >
         {devices.length >= 2 ? (
           <div
             role="status"
-            className={styles.syncStatusPill}
+            className={styles.devicesHeader}
             title="End-to-end encrypted sync active"
           >
-            <span className={styles.syncStatusDot} aria-hidden="true" />
-            <span>{devices.length} devices connected</span>
+            <span className={styles.devicesHeaderTitle}>Devices</span>
+            <span className={styles.devicesHeaderCount}>
+              {devices.length} / {maxDevices}
+            </span>
           </div>
         ) : (
           <button
@@ -557,11 +579,19 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
             className={styles.qrToggleBtn}
             onClick={() => setShowQr((prev) => !prev)}
           >
-            {showQr ? 'Hide QR' : 'Show QR'}
+            <QrCode size={12} aria-hidden="true" />
+            <span>{showQr ? 'Hide QR' : 'Pair'}</span>
           </button>
         </div>
       </div>
-      {showQr && renderQrCard()}
+      <div
+        className={styles.qrCollapse}
+        data-open={showQr ? 'true' : 'false'}
+        aria-hidden={!showQr}
+        inert={!showQr}
+      >
+        <div className={styles.qrCollapseInner}>{renderQrCard()}</div>
+      </div>
       {editingDeviceId && (
         <form
           className={styles.deviceEditRow}
@@ -614,9 +644,13 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
             const opt = deviceOptionMap.get(dev.id);
             const dotColor = opt?.dotColor ?? (isCurrent ? '#2dd4bf' : '#7dd3fc');
             const label = isCurrent ? myDeviceName : dev.label;
+            const isConfirming = confirmDisconnectId === dev.id;
 
             return (
-              <div key={dev.id} className={styles.connectedDevRow}>
+              <div
+                key={dev.id}
+                className={`${styles.connectedDevRow} ${isConfirming ? styles.connectedDevRowConfirming : ''}`}
+              >
                 <div className={styles.connectedDevInfo}>
                   <span
                     className={styles.deviceDot}
@@ -626,12 +660,13 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
                   <span className={styles.connectedDevName}>{label}</span>
                   {isCurrent && <span className={styles.connectedDevTag}>you</span>}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <div className={styles.connectedDevActions}>
                   {editingDeviceId !== dev.id && (
                     <button
                       type="button"
                       className={styles.deviceIconBtn}
                       aria-label={`Rename ${label}`}
+                      title={`Rename ${label}`}
                       onClick={() => {
                         setNameDraft(label);
                         setEditingDeviceId(dev.id);
@@ -641,7 +676,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
                     </button>
                   )}
                   {!isCurrent &&
-                    (confirmDisconnectId === dev.id ? (
+                    (isConfirming ? (
                       <button
                         type="button"
                         className={`${styles.removeDevBtn} ${styles.removeDevConfirm}`}
@@ -669,7 +704,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
                           );
                         }}
                       >
-                        Disconnect
+                        Remove
                       </button>
                     ))}
                 </div>
@@ -681,6 +716,62 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
     </div>
   );
 
+  const renderVaultFooter = () => (
+    <div className={styles.railFooter}>
+      {workspaceLimits.plan === 'pro' ? (
+        <>
+          <div className={styles.railFooterE2ee}>
+            <span
+              className={styles.railFooterBadge}
+              title="AES-256-GCM End-to-End Encrypted · Zero-knowledge"
+            >
+              <Lock size={11} aria-hidden="true" />
+              <span>End-to-end encrypted</span>
+            </span>
+          </div>
+          <div className={styles.railFooterActions}>
+            <button
+              type="button"
+              className={styles.railFooterBtn}
+              disabled={!desktopMenuProps.pairUrl}
+              onClick={desktopMenuProps.onCopyRecoveryLink}
+            >
+              {desktopMenuProps.recoveryCopied ? (
+                <Check size={12} aria-hidden="true" />
+              ) : (
+                <ShieldCheck size={12} aria-hidden="true" />
+              )}
+              <span>{desktopMenuProps.recoveryCopied ? 'Copied' : 'Backup key'}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.railFooterBtn}
+              disabled={desktopMenuProps.itemsCount === 0 || desktopMenuProps.exportingZip}
+              onClick={desktopMenuProps.onExportZip}
+            >
+              <Archive size={12} aria-hidden="true" />
+              <span>{desktopMenuProps.exportingZip ? 'Exporting…' : 'Export ZIP'}</span>
+            </button>
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          className={styles.railUpgradeCard}
+          onClick={desktopMenuProps.onOpenUpgradeModal}
+        >
+          <span className={styles.railUpgradeMeta}>
+            <span className={styles.railUpgradeTitle}>Upgrade to Pro</span>
+            <span className={styles.railUpgradeSub}>
+              {PLANS.pro.maxStorageLabel} · {PLANS.pro.maxFileLabel} files · Never expire
+            </span>
+          </span>
+          <span className={styles.railUpgradePrice}>{PLANS.pro.priceLabel}/mo</span>
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <>
       <aside className={styles.rail} aria-label="Workspace devices and pairing">
@@ -688,11 +779,12 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
           <WorkspaceAccountMenu {...desktopMenuProps} showLabel />
         </div>
         <div className={styles.railHairline} />
-        {renderDeviceCard()}
-        <div className={styles.railHairline} />
-        {renderStorageCard()}
-        <div className={styles.railHairline} />
-        {renderPinnedSection()}
+        <div className={styles.railBody}>
+          {renderDeviceCard()}
+          <div className={styles.railHairline} />
+          {renderStorageCard()}
+        </div>
+        {renderVaultFooter()}
       </aside>
 
       <Modal
@@ -713,8 +805,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
           {renderDeviceCard()}
           <div className={styles.railHairline} />
           {renderStorageCard()}
-          <div className={styles.railHairline} />
-          {renderPinnedSection()}
         </div>
       </Modal>
     </>
