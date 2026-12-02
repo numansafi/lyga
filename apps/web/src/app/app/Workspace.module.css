@@ -297,6 +297,11 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  scrollbar-width: none;
+}
+
+.messageStream::-webkit-scrollbar {
+  display: none;
 }
 
 .messageStream > * {
@@ -4137,7 +4142,6 @@
   color: #ffffff;
 }
 
-.messageStream,
 .rail,
 .bubbleCode,
 .previewCode,
@@ -4146,7 +4150,6 @@
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
 }
 
-.messageStream::-webkit-scrollbar,
 .rail::-webkit-scrollbar,
 .bubbleCode::-webkit-scrollbar,
 .previewCode::-webkit-scrollbar,
@@ -4155,7 +4158,6 @@
   height: 8px;
 }
 
-.messageStream::-webkit-scrollbar-track,
 .rail::-webkit-scrollbar-track,
 .bubbleCode::-webkit-scrollbar-track,
 .previewCode::-webkit-scrollbar-track,
@@ -4163,7 +4165,6 @@
   background: transparent;
 }
 
-.messageStream::-webkit-scrollbar-thumb,
 .rail::-webkit-scrollbar-thumb,
 .bubbleCode::-webkit-scrollbar-thumb,
 .previewCode::-webkit-scrollbar-thumb,
@@ -4174,7 +4175,6 @@
   background-clip: content-box;
 }
 
-.messageStream::-webkit-scrollbar-thumb:hover,
 .rail::-webkit-scrollbar-thumb:hover,
 .bubbleCode::-webkit-scrollbar-thumb:hover,
 .previewCode::-webkit-scrollbar-thumb:hover {
