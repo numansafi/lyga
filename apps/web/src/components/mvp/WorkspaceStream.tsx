@@ -2,6 +2,7 @@
 
 import {
   memo,
+  useEffect,
   useRef,
   useState,
   type Dispatch,
@@ -234,16 +235,62 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   const isDownloading = downloadingId === item.raw.id;
 
   const trayRef = useRef<HTMLDivElement | null>(null);
+  const foregroundRef = useRef<HTMLDivElement | null>(null);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchState = useRef<{
     startX: number;
     startY: number;
     baseOffset: number;
     lock: 'h' | 'v' | null;
     currentOffset: number;
-  }>({ startX: 0, startY: 0, baseOffset: 0, lock: null, currentOffset: 0 });
-  const [dragOffset, setDragOffset] = useState<number | null>(null);
+    didVibrate: boolean;
+  }>({ startX: 0, startY: 0, baseOffset: 0, lock: null, currentOffset: 0, didVibrate: false });
+  const [flashedAction, setFlashedAction] = useState<
+    'pin' | 'save' | 'copy' | 'edit' | 'delete' | null
+  >(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (!isSwiped) {
+      setConfirmDelete(false);
+    }
+  }, [isSwiped]);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    };
+  }, []);
 
   const getTrayWidth = () => trayRef.current?.offsetWidth || (canEdit ? 160 : 120);
+
+  const triggerActionWithFlash = (
+    action: 'pin' | 'save' | 'copy' | 'edit' | 'delete',
+    fn: () => void
+  ) => {
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    setFlashedAction(action);
+    if (typeof navigator !== 'undefined') navigator.vibrate?.(8);
+    fn();
+    flashTimerRef.current = setTimeout(() => {
+      setFlashedAction(null);
+      setConfirmDelete(false);
+      setSelectedBubbleId(null);
+    }, 110);
+  };
+
+  const clearInlineDragStyles = () => {
+    if (foregroundRef.current) {
+      foregroundRef.current.style.transition = '';
+      foregroundRef.current.style.transform = '';
+    }
+    if (trayRef.current) {
+      trayRef.current.style.transition = '';
+      trayRef.current.style.opacity = '';
+      trayRef.current.style.transform = '';
+      trayRef.current.style.pointerEvents = '';
+    }
+  };
 
   const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
     if (e.touches.length !== 1) return;
@@ -256,6 +303,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
       baseOffset,
       lock: null,
       currentOffset: baseOffset,
+      didVibrate: isSwiped,
     };
   };
 
@@ -273,15 +321,38 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     if (st.lock !== 'h') return;
 
     const trayWidth = getTrayWidth();
-    const next = isSelf
-      ? Math.max(-trayWidth - 10, Math.min(0, st.baseOffset + dx))
-      : Math.min(trayWidth + 10, Math.max(0, st.baseOffset + dx));
+    const raw = st.baseOffset + dx;
+    let next: number;
+    if (isSelf) {
+      const clamped = Math.min(0, raw);
+      next = clamped < -trayWidth ? -trayWidth + (clamped + trayWidth) * 0.22 : clamped;
+    } else {
+      const clamped = Math.max(0, raw);
+      next = clamped > trayWidth ? trayWidth + (clamped - trayWidth) * 0.22 : clamped;
+    }
     st.currentOffset = next;
-    setDragOffset(next);
+
+    if (!st.didVibrate && Math.abs(next) >= trayWidth * 0.4) {
+      st.didVibrate = true;
+      if (typeof navigator !== 'undefined') navigator.vibrate?.(8);
+    }
+
+    if (foregroundRef.current) {
+      foregroundRef.current.style.transition = 'none';
+      foregroundRef.current.style.transform = `translate3d(${next}px, 0, 0)`;
+    }
+    if (trayRef.current) {
+      const progress = Math.min(1, Math.abs(next) / trayWidth);
+      trayRef.current.style.transition = 'none';
+      trayRef.current.style.opacity = String(progress);
+      trayRef.current.style.transform = `scale(${0.85 + 0.15 * progress})`;
+      trayRef.current.style.pointerEvents = progress > 0.25 ? 'auto' : 'none';
+    }
   };
 
   const handleTouchEnd = () => {
     const st = touchState.current;
+    clearInlineDragStyles();
     if (st.lock === 'h') {
       const trayWidth = getTrayWidth();
       const pastThreshold = isSelf
@@ -294,13 +365,10 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
       }
     }
     st.lock = null;
-    setDragOffset(null);
   };
 
-  const activeOffset =
-    dragOffset !== null ? dragOffset : isSwiped ? (isSelf ? -getTrayWidth() : getTrayWidth()) : 0;
-  const isTrayVisible =
-    isSwiped || (dragOffset !== null && (isSelf ? dragOffset < -6 : dragOffset > 6));
+  const snappedOffset = isSwiped ? (isSelf ? -getTrayWidth() : getTrayWidth()) : 0;
+  const isTrayVisible = isSwiped;
 
   const hoverActions = (
     <div className={styles.bubbleHoverActions}>
@@ -396,13 +464,12 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
           <button
             type="button"
             tabIndex={isTrayVisible ? 0 : -1}
-            className={`${styles.swipeTrayBtn} ${isPinned ? styles.swipeTrayBtnActive : ''}`}
+            className={`${styles.swipeTrayBtn} ${isPinned ? styles.swipeTrayBtnActive : ''} ${
+              flashedAction === 'pin' ? styles.swipeTrayBtnFlashed : ''
+            }`}
             title={isPinned ? 'Unpin' : 'Pin'}
             aria-label={isPinned ? 'Unpin' : 'Pin'}
-            onClick={() => {
-              togglePin(item.raw.id);
-              setSelectedBubbleId(null);
-            }}
+            onClick={() => triggerActionWithFlash('pin', () => togglePin(item.raw.id))}
           >
             <Pin size={16} aria-hidden="true" />
           </button>
@@ -411,14 +478,13 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
             <button
               type="button"
               tabIndex={isTrayVisible ? 0 : -1}
-              className={styles.swipeTrayBtn}
+              className={`${styles.swipeTrayBtn} ${
+                flashedAction === 'save' ? styles.swipeTrayBtnFlashed : ''
+              }`}
               title="Save"
               aria-label={`Save ${item.meta.fileName || item.meta.title}`}
               disabled={isDownloading}
-              onClick={() => {
-                onDownload(item);
-                setSelectedBubbleId(null);
-              }}
+              onClick={() => triggerActionWithFlash('save', () => onDownload(item))}
             >
               <ArrowDownToLine size={16} aria-hidden="true" />
             </button>
@@ -426,15 +492,14 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
             <button
               type="button"
               tabIndex={isTrayVisible ? 0 : -1}
-              className={styles.swipeTrayBtn}
-              title={copiedId === item.raw.id ? 'Copied' : 'Copy'}
+              className={`${styles.swipeTrayBtn} ${
+                flashedAction === 'copy' ? styles.swipeTrayBtnFlashed : ''
+              }`}
+              title={copiedId === item.raw.id || flashedAction === 'copy' ? 'Copied' : 'Copy'}
               aria-label={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
-              onClick={() => {
-                onCopyText(item.raw.id, copyValue);
-                setSelectedBubbleId(null);
-              }}
+              onClick={() => triggerActionWithFlash('copy', () => onCopyText(item.raw.id, copyValue))}
             >
-              {copiedId === item.raw.id ? (
+              {copiedId === item.raw.id || flashedAction === 'copy' ? (
                 <Check size={16} aria-hidden="true" />
               ) : (
                 <Copy size={16} aria-hidden="true" />
@@ -446,13 +511,12 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
             <button
               type="button"
               tabIndex={isTrayVisible ? 0 : -1}
-              className={styles.swipeTrayBtn}
+              className={`${styles.swipeTrayBtn} ${
+                flashedAction === 'edit' ? styles.swipeTrayBtnFlashed : ''
+              }`}
               title="Edit"
               aria-label="Edit message"
-              onClick={() => {
-                onEditItem(item);
-                setSelectedBubbleId(null);
-              }}
+              onClick={() => triggerActionWithFlash('edit', () => onEditItem(item))}
             >
               <Pencil size={16} aria-hidden="true" />
             </button>
@@ -461,23 +525,31 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
           <button
             type="button"
             tabIndex={isTrayVisible ? 0 : -1}
-            className={`${styles.swipeTrayBtn} ${styles.swipeTrayBtnDanger}`}
-            title="Delete"
-            aria-label="Delete message"
+            className={`${styles.swipeTrayBtn} ${styles.swipeTrayBtnDanger} ${
+              confirmDelete ? styles.swipeTrayBtnConfirm : ''
+            } ${flashedAction === 'delete' ? styles.swipeTrayBtnDangerFlashed : ''}`}
+            title={confirmDelete ? 'Tap again to delete' : 'Delete'}
+            aria-label={confirmDelete ? 'Confirm delete message' : 'Delete message'}
             onClick={() => {
-              onDeleteItem(item.raw.id);
-              setSelectedBubbleId(null);
+              if (!confirmDelete) {
+                setConfirmDelete(true);
+                if (typeof navigator !== 'undefined') navigator.vibrate?.(8);
+                return;
+              }
+              triggerActionWithFlash('delete', () => onDeleteItem(item.raw.id));
             }}
           >
-            <Trash2 size={16} aria-hidden="true" />
+            <Trash2 size={confirmDelete ? 14 : 16} aria-hidden="true" />
+            {confirmDelete && <span>Delete</span>}
           </button>
         </div>
 
         {/* Foreground swipeable bubble */}
         <div
-          className={`${styles.swipeForeground} ${dragOffset !== null ? styles.swipeDragging : ''}`}
+          ref={foregroundRef}
+          className={styles.swipeForeground}
           style={
-            activeOffset !== 0 ? { transform: `translate3d(${activeOffset}px, 0, 0)` } : undefined
+            snappedOffset !== 0 ? { transform: `translate3d(${snappedOffset}px, 0, 0)` } : undefined
           }
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
