@@ -12,12 +12,11 @@ import {
   LayoutGrid,
   Link2,
   List,
-  Minus,
+  ListFilter,
   MoreHorizontal,
   Pencil,
   Pin,
   Search,
-  SlidersHorizontal,
   StickyNote,
   Trash2,
   UploadCloud,
@@ -178,17 +177,35 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
           <span className={styles.commandDivider} aria-hidden="true" />
 
           <div className={styles.commandControls}>
+            {filter === 'media' && (
+              <button
+                type="button"
+                className={styles.commandControlBtn}
+                aria-label={mediaView === 'list' ? 'Switch to grid view' : 'Switch to list view'}
+                title={mediaView === 'list' ? 'Grid view' : 'List view'}
+                onClick={() => setMediaView(mediaView === 'list' ? 'grid' : 'list')}
+              >
+                {mediaView === 'list' ? (
+                  <LayoutGrid size={14} aria-hidden="true" />
+                ) : (
+                  <List size={14} aria-hidden="true" />
+                )}
+              </button>
+            )}
+
             <Menu position="bottom-end" withinPortal shadow="md" width={220}>
               <Menu.Target>
                 <button
                   type="button"
-                  aria-label="Filter and sort"
+                  aria-label="Filter and options"
+                  title="Filter & options"
                   className={`${styles.commandControlBtn} ${
-                    hasActiveFilter ? styles.commandControlBtnActive : ''
+                    hasActiveFilter || someSelected || allSelected
+                      ? styles.commandControlBtnActive
+                      : ''
                   }`}
                 >
-                  <SlidersHorizontal size={13} aria-hidden="true" />
-                  <span>Filter</span>
+                  <ListFilter size={14} aria-hidden="true" />
                 </button>
               </Menu.Target>
               <Menu.Dropdown className={styles.bubbleMenuDropdown}>
@@ -244,66 +261,32 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
                   </Menu.Item>
                 ))}
 
-                {filter === 'media' && (
+                {visibleIds.length > 0 && (
                   <>
                     <Menu.Divider />
-                    <Menu.Label>Layout</Menu.Label>
                     <Menu.Item
                       className={styles.bubbleMenuItem}
-                      data-active={mediaView === 'list' ? 'true' : undefined}
-                      leftSection={<List size={13} />}
-                      rightSection={mediaView === 'list' ? <Check size={13} /> : null}
-                      onClick={() => setMediaView('list')}
+                      data-active={allSelected ? 'true' : undefined}
+                      rightSection={
+                        <span className={styles.deviceMenuMeta}>
+                          {visibleIds.length}
+                          {allSelected && <Check size={12} />}
+                        </span>
+                      }
+                      onClick={() => {
+                        if (allSelected) {
+                          setSelectedIds([]);
+                        } else {
+                          setSelectedIds(visibleIds);
+                        }
+                      }}
                     >
-                      List
-                    </Menu.Item>
-                    <Menu.Item
-                      className={styles.bubbleMenuItem}
-                      data-active={mediaView === 'grid' ? 'true' : undefined}
-                      leftSection={<LayoutGrid size={13} />}
-                      rightSection={mediaView === 'grid' ? <Check size={13} /> : null}
-                      onClick={() => setMediaView('grid')}
-                    >
-                      Grid
+                      {allSelected ? 'Deselect all' : 'Select all'}
                     </Menu.Item>
                   </>
                 )}
               </Menu.Dropdown>
             </Menu>
-
-            <button
-              type="button"
-              data-has-selection={someSelected || allSelected ? 'true' : undefined}
-              className={`${styles.masterCheckPill} ${
-                allSelected || someSelected ? styles.masterCheckPillActive : ''
-              }`}
-              aria-label={allSelected ? 'Deselect all items' : 'Select all items'}
-              aria-pressed={allSelected}
-              disabled={visibleIds.length === 0}
-              onClick={() => {
-                if (allSelected) {
-                  setSelectedIds([]);
-                } else {
-                  setSelectedIds(visibleIds);
-                }
-              }}
-            >
-              <span
-                className={`${styles.itemCheckbox} ${
-                  allSelected ? styles.itemCheckboxChecked : ''
-                } ${someSelected ? styles.itemCheckboxIndeterminate : ''}`}
-                aria-hidden="true"
-              >
-                {allSelected ? (
-                  <Check size={11} strokeWidth={3} />
-                ) : someSelected ? (
-                  <Minus size={11} strokeWidth={3} />
-                ) : null}
-              </span>
-              <span className={styles.masterCheckLabel}>
-                {someSelected || allSelected ? `${selectedIds.length}` : 'Select'}
-              </span>
-            </button>
 
             {(filter === 'media' || filter === 'file') && (
               <button
