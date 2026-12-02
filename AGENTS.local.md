@@ -28,3 +28,13 @@ Full-stack Next.js (App Router) + TypeScript + Mantine UI engineer building **Ly
 - **Zero Tailwind CSS:** Use Mantine UI (`@mantine/core`, `@mantine/hooks`) and CSS Modules only.
 - **E2EE Key Discipline (MVP):** Workspace Master Keys (`#wmk=`) and public Drop Link keys (`#key=`) must stay in URL `#` fragments and client storage (`IndexedDB` / `sessionStorage` in shared-device mode / `expo-secure-store`)—never sent to the server.
 - **Windows PowerShell Commands:** Use `pnpm.cmd` / `npm.cmd` in PowerShell when `.ps1` execution policy blocks `pnpm` / `npm`.
+
+## Responsive & Cross-Device Rules
+- **Breakpoints & Touch Mode:** Verify `375px` (small phone), `390–430px` (standard phone), `768px` (tablet), and `1280px+` (desktop). Keep layout-narrowing rules under `(max-width: 920px)` / `720px` / `640px`, and keep touch-only interaction fallbacks under `@media (hover: none)` so touch-screen Windows laptops do not get mobile layouts.
+- **Colocate `@media` Overrides:** When editing `apps/web/src/app/app/Workspace.module.css`, search for the class across all `@media` blocks before changing layout rules, and place new `@media` overrides near their base class.
+- **Mobile-Safe Defaults:**
+  - `min-width: 0` and `overflow-wrap: anywhere` on flex/grid children containing text or inputs.
+  - `font-size: 16px` on mobile `<input>` / `<textarea>` elements (prevents iOS Safari auto-zoom).
+  - `min-height: 44px` on mobile buttons for tap accuracy.
+  - `var(--app-height, 100dvh)` and `env(safe-area-inset-*)` on full-height shells, overlays, and bottom bars (never `100vh`).
+- **Automated Coverage:** `pnpm test:e2e` runs both `chromium` (desktop) and `mobile-chromium` (`390×844`, `hasTouch: true`) on `apps/web/e2e/responsive.spec.ts`.
