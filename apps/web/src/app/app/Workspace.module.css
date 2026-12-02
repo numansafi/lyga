@@ -1022,11 +1022,17 @@
   right: 0;
   z-index: 1;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   padding: 0 2px 0 8px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 130ms ease;
+}
+
+.msgIn .swipeTray {
+  left: 0;
+  right: auto;
+  padding: 0 8px 0 2px;
 }
 
 .swipeTrayVisible {
@@ -1036,39 +1042,42 @@
 
 .swipeTrayBtn {
   appearance: none;
-  min-width: 50px;
+  min-width: 36px;
   min-height: 44px;
-  height: 100%;
-  max-height: 60px;
-  padding: 4px 6px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #101716;
-  color: #f0fdfa;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
   display: inline-flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  font-size: 10.5px;
-  font-weight: 500;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .swipeTrayBtn:active {
   background: rgba(255, 255, 255, 0.08);
+  color: #f0fdfa;
+  transform: scale(0.92);
 }
 
 .swipeTrayBtnActive {
-  background: #0f2421;
-  border-color: rgba(20, 184, 166, 0.42);
+  background: rgba(20, 184, 166, 0.14);
   color: #2dd4bf;
 }
 
 .swipeTrayBtnDanger {
-  background: rgba(127, 29, 29, 0.28);
-  border-color: rgba(248, 113, 113, 0.28);
+  color: #f87171;
+}
+
+.swipeTrayBtnDanger:active {
+  background: rgba(248, 113, 113, 0.14);
   color: #fca5a5;
 }
 
@@ -1134,6 +1143,7 @@
     overflow: hidden;
   }
 
+  .bubbleHoverActions,
   .topToolbar {
     display: none;
   }
