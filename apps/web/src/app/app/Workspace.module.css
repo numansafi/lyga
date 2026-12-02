@@ -37,7 +37,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .chatIdentity {
@@ -45,6 +45,7 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
+  flex-shrink: 0;
 }
 
 .chatAvatar {
@@ -76,33 +77,48 @@
 .chatSubEncrypted {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 1px 8px;
+  gap: 3.5px;
+  padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(17, 94, 89, 0.30);
-  border: 1px solid rgba(20, 184, 166, 0.30);
+  background: rgba(17, 94, 89, 0.22);
+  border: 1px solid rgba(20, 184, 166, 0.24);
   color: #5eead4;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
 }
 
 .headerRight {
   display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .headerNavRow {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .filterStrip {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.filterStrip::-webkit-scrollbar {
+  display: none;
 }
 
 .filterDivider {
@@ -126,6 +142,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
 }
@@ -255,7 +273,7 @@
 }
 
 .headerActions {
-  display: inline-flex;
+  display: none;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
@@ -2535,6 +2553,32 @@
   min-height: 28px;
 }
 
+.deviceHeaderBar {
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(240, 253, 250, 0.08);
+}
+
+.devicesHeader {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.devicesHeaderTitle {
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--app-text-muted);
+}
+
+.devicesHeaderCount {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(148, 163, 184, 0.72);
+}
+
 .deviceEditRow {
   display: flex;
   align-items: center;
@@ -2607,6 +2651,18 @@
   min-width: 0;
 }
 
+.deviceGlyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--app-text-muted);
+  flex-shrink: 0;
+}
+
+.deviceGlyphCurrent {
+  color: #f0fdfa;
+}
+
 .connectedDevName {
   font-size: 12.5px;
   font-weight: 500;
@@ -2618,11 +2674,12 @@
 
 .connectedDevTag {
   font-size: 10.5px;
-  font-weight: 600;
-  padding: 1px 6px;
+  font-weight: 500;
+  padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(20, 184, 166, 0.14);
-  color: #5eead4;
+  border: 1px solid rgba(240, 253, 250, 0.14);
+  background: transparent;
+  color: var(--app-text-muted);
   flex-shrink: 0;
 }
 
@@ -3581,6 +3638,7 @@
   }
 
   .headerActions {
+    display: inline-flex;
     grid-column: 2;
     grid-row: 1;
     justify-self: end;
@@ -3681,10 +3739,6 @@
 
   .hideMobile {
     display: none;
-  }
-
-  .chatSubEncryptedWord {
-    text-transform: capitalize;
   }
 
   .chatAvatar {
