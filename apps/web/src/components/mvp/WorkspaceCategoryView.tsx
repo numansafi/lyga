@@ -21,6 +21,7 @@ import {
   Search,
   StickyNote,
   Trash2,
+  UploadCloud,
   X,
 } from 'lucide-react';
 import { DarkFileBadge } from '@/components/mvp/DarkFileBadge';
@@ -68,6 +69,8 @@ interface WorkspaceCategoryViewProps {
   onBulkDelete: () => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
+  onTriggerUpload: () => void;
+  uploadDisabled?: boolean;
 }
 
 export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
@@ -100,6 +103,8 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
   onBulkDelete,
   onEditItem,
   onDeleteItem,
+  onTriggerUpload,
+  uploadDisabled = false,
 }: WorkspaceCategoryViewProps) {
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
 
@@ -329,6 +334,19 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
               </span>
               <span>{someSelected || allSelected ? `${selectedIds.length}` : 'Select'}</span>
             </button>
+
+            {(filter === 'media' || filter === 'file') && (
+              <button
+                type="button"
+                className={styles.commandUploadBtn}
+                disabled={uploadDisabled}
+                aria-label={filter === 'media' ? 'Upload media' : 'Upload files'}
+                onClick={onTriggerUpload}
+              >
+                <UploadCloud size={14} aria-hidden="true" />
+                <span>Upload</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -385,10 +403,10 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
               : filter === 'text'
                 ? 'No notes saved yet. Send a note from the All tab to keep it here.'
                 : filter === 'media'
-                  ? 'No photos or videos yet. Upload full-quality media below.'
+                  ? 'No photos or videos yet. Click Upload or drop files anywhere.'
                   : filter === 'link'
                     ? 'No saved links yet. Paste a URL in All to capture it here.'
-                    : 'No files yet. Drop or upload documents below.'}
+                    : 'No files yet. Click Upload or drop documents anywhere.'}
           </div>
           {(searchQuery || deviceFilter !== 'all') && (
             <button

@@ -804,6 +804,11 @@
   gap: 10px;
 }
 
+.composerDockEmpty {
+  padding: 0;
+  gap: 0;
+}
+
 .composerBar {
   width: 100%;
   max-width: 100%;
@@ -827,6 +832,14 @@
     box-shadow 160ms ease-out;
 }
 
+.composerBarCentered {
+  max-width: 680px;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
 .composerBar:focus-within {
   background: rgba(16, 23, 22, 0.96);
   border-color: rgba(94, 234, 212, 0.55);
@@ -835,49 +848,37 @@
     0 0 0 3px rgba(94, 234, 212, 0.12);
 }
 
-.uploadDockBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  border: 1.5px dashed rgba(45, 212, 191, 0.45);
-  background: rgba(17, 94, 89, 0.18);
-  flex-wrap: wrap;
-}
-
-.uploadDockText {
-  font-size: 13px;
-  font-weight: 500;
-  color: #ccfbf1;
-}
-
-.uploadDockBtn {
+.mobileUploadFab {
+  display: none;
   appearance: none;
   border: 0;
-  border-radius: 999px;
-  padding: 7px 14px;
+  position: fixed;
+  right: 18px;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 35;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 9999px;
   background: #2dd4bf;
   color: #042220;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   cursor: pointer;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
   transition: transform 120ms ease-out, background-color 140ms ease;
 }
 
-.uploadDockBtn:hover:not(:disabled) {
+.mobileUploadFab:hover:not(:disabled) {
   background: #5eead4;
 }
 
-.uploadDockBtn:active:not(:disabled) {
-  transform: scale(0.97);
+.mobileUploadFab:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
-.uploadDockBtn:disabled {
+.mobileUploadFab:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -2111,8 +2112,10 @@
 }
 
 .categoryToolbar {
-  background: #101716;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(16, 23, 22, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 14px;
   padding: 6px 8px;
   display: flex;
@@ -2178,6 +2181,37 @@
   background: #115e59;
   border-color: rgba(94, 234, 212, 0.45);
   color: #ffffff;
+}
+
+.commandUploadBtn {
+  appearance: none;
+  border: 0;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #2dd4bf;
+  color: #042220;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 120ms ease-out, background-color 140ms ease;
+}
+
+.commandUploadBtn:hover:not(:disabled) {
+  background: #5eead4;
+}
+
+.commandUploadBtn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.commandUploadBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .commandControlLabel {
@@ -2314,33 +2348,30 @@
 }
 
 .dateGroupLabel {
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #5eead4;
-  padding-left: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(204, 251, 241, 0.58);
+  padding-left: 12px;
 }
 
 .groupCard {
-  background: #101716;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  overflow: hidden;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
 }
 
 .groupTableHead {
   display: grid;
   gap: 12px;
   align-items: center;
-  padding: 8px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  margin-bottom: 2px;
   font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #64748b;
-  background: rgba(255, 255, 255, 0.015);
+  font-weight: 500;
+  color: rgba(148, 163, 184, 0.72);
+  background: transparent;
 }
 
 .groupTableColsFile {
@@ -2356,19 +2387,16 @@
   align-items: center;
   gap: 12px;
   min-height: 44px;
-  padding: 6px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 6px 12px;
+  border-bottom: 0;
+  border-radius: 10px;
   transition: background-color 120ms ease;
   content-visibility: auto;
   contain-intrinsic-size: auto 44px;
 }
 
 .groupRow:hover {
-  background: #141e1c;
-}
-
-.groupRow:last-child {
-  border-bottom: 0;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .groupRowLeft {
@@ -2480,6 +2508,19 @@
   justify-content: flex-end;
   gap: 2px;
   flex-shrink: 0;
+  transition: opacity 120ms ease;
+}
+
+@media (hover: hover) {
+  .groupRowActions {
+    opacity: 0;
+  }
+
+  .groupRow:hover .groupRowActions,
+  .groupRow:focus-within .groupRowActions,
+  .groupRowSelected .groupRowActions {
+    opacity: 1;
+  }
 }
 
 .actionPrimaryBtn {
@@ -2502,8 +2543,13 @@
   }
 
   .groupRowDevice,
-  .groupRowMono {
+  .groupRowMono,
+  .commandUploadBtn {
     display: none;
+  }
+
+  .mobileUploadFab {
+    display: inline-flex;
   }
 }
 
@@ -2540,7 +2586,8 @@
   .sendBtn:active:not(:disabled),
   .saveBtnIn:active:not(:disabled),
   .bubbleIconBtn:active:not(:disabled),
-  .uploadDockBtn:active:not(:disabled),
+  .mobileUploadFab:active:not(:disabled),
+  .commandUploadBtn:active:not(:disabled),
   .pinnedRow:hover .pinnedRowAction {
     transform: none;
   }
@@ -3845,7 +3892,8 @@
 .actionIconBtn:focus-visible,
 .bubbleIconBtn:focus-visible,
 .saveBtnIn:focus-visible,
-.uploadDockBtn:focus-visible,
+.mobileUploadFab:focus-visible,
+.commandUploadBtn:focus-visible,
 .devicePill:focus-visible,
 .sortBtn:focus-visible,
 .commandControlBtn:focus-visible,
