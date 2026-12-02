@@ -3509,24 +3509,26 @@
     height: 44px;
   }
 
+  .categoryToolbar {
+    padding: 4px 6px;
+  }
+
   .commandBarRow {
-    flex-wrap: wrap;
     gap: 6px;
   }
 
   .commandSearchBox {
-    flex-basis: 100%;
-    padding: 6px 8px;
-  }
-
-  .commandDivider {
-    display: none;
+    min-width: 0;
+    padding: 4px 6px;
   }
 
   .commandControls {
-    width: 100%;
-    justify-content: flex-end;
-    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .commandControlBtn {
+    min-width: 40px;
+    justify-content: center;
   }
 
   .filterBtn,
