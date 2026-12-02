@@ -61,6 +61,15 @@ export function formatBytes(bytes: number): string {
   return '< 1 KB';
 }
 
+export function formatStorageBytes(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+  if (bytes >= 100 * 1024 ** 2) return `${Math.max(0.1, bytes / 1024 ** 3).toFixed(1)} GB`;
+  if (bytes <= 0) return '0 MB';
+  const mb = bytes / 1024 ** 2;
+  if (mb < 0.1) return '< 0.1 MB';
+  return `${mb.toFixed(1)} MB`;
+}
+
 export function formatTime(iso: string): string {
   try {
     return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
