@@ -16,7 +16,6 @@ import {
   MoreHorizontal,
   Pencil,
   Pin,
-  Search,
   StickyNote,
   Trash2,
   UploadCloud,
@@ -142,39 +141,9 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
     <div className={styles.categoryView}>
       <div className={styles.categoryToolbar}>
         <div className={styles.commandBarRow}>
-          <div className={styles.commandSearchBox}>
-            <Search size={14} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search workspace items"
-              className={styles.searchInput}
-              placeholder={`Search ${
-                filter === 'text'
-                  ? 'notes'
-                  : filter === 'media'
-                    ? 'media'
-                    : filter === 'link'
-                      ? 'links'
-                      : filter === 'code'
-                        ? 'code'
-                        : 'files'
-              }…`}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.currentTarget.value)}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className={styles.floatingToastClose}
-                aria-label="Clear search"
-                onClick={() => setSearchQuery('')}
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-
-          <span className={styles.commandDivider} aria-hidden="true" />
+          <span className={styles.categorySummary}>
+            {visibleIds.length} {visibleIds.length === 1 ? 'item' : 'items'}
+          </span>
 
           <div className={styles.commandControls}>
             {filter === 'media' && (
