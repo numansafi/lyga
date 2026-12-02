@@ -133,7 +133,7 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
           <button
             type="button"
             className={styles.mobilePairBtn}
-            aria-label="Open workspace devices, storage, and pinned items"
+            aria-label="Open workspace devices, storage, and recent items"
             onClick={onOpenDevicesModal}
           >
             <Smartphone size={14} aria-hidden="true" />

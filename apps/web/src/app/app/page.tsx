@@ -770,9 +770,13 @@ export default function WorkspacePage() {
   );
 
   const vaultBreakdown = useMemo(() => computeVaultBreakdown(items), [items]);
-  const pinnedItems = useMemo(
-    () => items.filter((it) => pinnedIds.includes(it.raw.id)),
-    [items, pinnedIds]
+  const recentMedia = useMemo(
+    () => items.filter((it) => it.raw.kind === 'media').slice(0, 6),
+    [items]
+  );
+  const recentFiles = useMemo(
+    () => items.filter((it) => it.raw.kind === 'file').slice(0, 4),
+    [items]
   );
 
   const handleSignOut = useCallback(async () => {
@@ -846,7 +850,7 @@ export default function WorkspacePage() {
     [commonMenuProps]
   );
 
-  const workspaceLimits = getWorkspaceLimits(workspace);
+  const workspaceLimits = useMemo(() => getWorkspaceLimits(workspace), [workspace]);
 
   const handleReplaceDeviceAtLimit = async (targetDeviceId: string) => {
     setReplacingDeviceId(targetDeviceId);
@@ -1265,10 +1269,12 @@ export default function WorkspacePage() {
 
       <WorkspaceRailPanel
         desktopMenuProps={desktopMenuProps}
-        pinnedItems={pinnedItems}
-        copiedId={copiedId}
-        onCopyPinned={onCopyItemText}
+        recentMedia={recentMedia}
+        recentFiles={recentFiles}
+        previewUrls={previewUrls}
+        downloadingId={downloadingId}
         onPreview={onPreviewItem}
+        onDownload={onDownloadItem}
         usedBytes={usedBytes}
         workspaceLimits={workspaceLimits}
         vaultBreakdown={vaultBreakdown}

@@ -1398,7 +1398,7 @@
 
 .rail {
   height: var(--app-height, 100dvh);
-  overflow-y: auto;
+  overflow: hidden;
   background: #0d1312;
   border-left: 1px solid rgba(255, 255, 255, 0.08);
   padding: 0;
@@ -1407,13 +1407,39 @@
   gap: 0;
 }
 
+.railBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(240, 253, 250, 0.14) transparent;
+}
+
+.railBody::-webkit-scrollbar {
+  width: 5px;
+}
+
+.railBody::-webkit-scrollbar-thumb {
+  background: rgba(240, 253, 250, 0.14);
+  border-radius: 999px;
+}
+
 .railHeaderBar {
-  padding: 14px 16px 12px;
+  padding: 12px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-shrink: 0;
+}
+
+.railStatusHeader {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
 }
 
 .syncStatusPill {
@@ -1434,10 +1460,11 @@
 }
 
 .syncStatusDot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
-  background: #34d399;
+  background: #2dd4bf;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.16);
   flex-shrink: 0;
 }
 
@@ -1450,10 +1477,11 @@
 
 .syncStatusSingle .syncStatusDot {
   background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.16);
 }
 
 .railSection {
-  padding: 14px 16px;
+  padding: 13px 14px;
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -1462,7 +1490,7 @@
 
 .railHairline {
   height: 1px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(240, 253, 250, 0.08);
   flex-shrink: 0;
 }
 
@@ -1485,68 +1513,437 @@
   color: var(--app-text-muted);
 }
 
-.pinnedSection {
-  min-height: 0;
-  overflow-y: auto;
+.recentSection {
+  flex: 1;
 }
 
-.pinnedEmpty {
-  margin: 0;
+.recentMiniTabs {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: #111918;
+  border: 1px solid rgba(240, 253, 250, 0.08);
+  gap: 2px;
+}
+
+.recentMiniTab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--app-text-muted);
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.23, 1, 0.32, 1), color 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.recentMiniTab:active {
+  transform: scale(0.97);
+}
+
+.recentMiniTab[aria-pressed='true'] {
+  background: #1a2726;
+  color: #f0fdfa;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.recentEmptyBox {
+  padding: 14px 12px;
+  border-radius: 10px;
+  border: 1px dashed rgba(240, 253, 250, 0.13);
+  background: rgba(240, 253, 250, 0.015);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.recentEmptyTitle {
   font-size: 12px;
+  font-weight: 500;
+  color: var(--app-text-soft);
+}
+
+.recentEmptyDesc {
+  font-size: 11.5px;
   line-height: 1.45;
   color: var(--app-text-muted);
   text-wrap: pretty;
 }
 
-.pinnedList {
+.recentMediaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.recentMediaTile {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #132524, #0d1514);
+  border: 1px solid rgba(240, 253, 250, 0.08);
+  transition: border-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) {
+  .recentMediaTile:hover {
+    border-color: rgba(20, 184, 166, 0.35);
+  }
+  .recentMediaTile:hover .recentMediaSaveBtn {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+}
+
+.recentMediaTile:focus-within .recentMediaSaveBtn {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.recentMediaOpenBtn {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: relative;
+  cursor: pointer;
+}
+
+.recentMediaOpenBtn:active {
+  transform: scale(0.97);
+}
+
+.recentMediaThumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.recentMediaFallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: rgba(204, 251, 241, 0.52);
+}
+
+.recentMediaScrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(6, 9, 8, 0.72) 0%, transparent 55%);
+  pointer-events: none;
+}
+
+.recentMediaBadge {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  font-family: var(--font-mono), monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(6, 9, 8, 0.76);
+  color: #f0fdfa;
+  pointer-events: none;
+}
+
+.recentMediaSaveBtn {
+  appearance: none;
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(240, 253, 250, 0.16);
+  background: rgba(6, 9, 8, 0.82);
+  color: #f0fdfa;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(2px);
+  transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1), transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease;
+}
+
+.recentMediaSaveBtn:hover {
+  background: #14b8a6;
+  border-color: #2dd4bf;
+  color: #042f2e;
+}
+
+.recentMediaSaveBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (hover: none) {
+  .recentMediaSaveBtn {
+    opacity: 1;
+    pointer-events: auto;
+    width: 30px;
+    height: 30px;
+    transform: none;
+  }
+}
+
+.recentFilesList {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.pinnedRow {
-  appearance: none;
-  border: 1px solid rgba(94, 234, 212, 0.07);
-  background: rgba(255, 255, 255, 0.025);
-  border-radius: 10px;
-  padding: 8px 10px;
-  width: 100%;
+.recentFileRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  font-family: inherit;
-  font-size: 12px;
-  color: #ecfdf5;
-  cursor: pointer;
-  text-align: left;
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #111918;
+  border: 1px solid rgba(240, 253, 250, 0.08);
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-.pinnedRow:hover {
-  background: rgba(45, 212, 191, 0.09);
-  border-color: rgba(94, 234, 212, 0.24);
+@media (hover: hover) {
+  .recentFileRow:hover {
+    background: #162120;
+    border-color: rgba(240, 253, 250, 0.14);
+  }
 }
 
-.pinnedRowLabel {
+.recentFileMainBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recentFileIcon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgba(240, 253, 250, 0.05);
+  color: #93c5fd;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.recentFileMeta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.recentFileName {
+  font-size: 12px;
+  font-weight: 500;
+  color: #f0fdfa;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.pinnedRowAction {
+.recentFileSub {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-text-muted);
+}
+
+.recentFileSaveBtn {
+  appearance: none;
+  border: 0;
+  background: rgba(20, 184, 166, 0.1);
+  color: #5eead4;
+  font-family: inherit;
   font-size: 11px;
   font-weight: 600;
-  color: #2dd4bf;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
   flex-shrink: 0;
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 140ms ease, transform 120ms ease;
 }
 
-.pinnedRow:hover .pinnedRowAction {
-  transform: translateX(2px);
+.recentFileSaveBtn:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) {
+  .recentFileSaveBtn:hover {
+    background: rgba(20, 184, 166, 0.2);
+  }
+}
+
+.recentFileSaveBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.recentViewAllBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 4px 2px 0;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #5eead4;
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+
+.recentViewAllBtn:hover {
+  opacity: 0.85;
+}
+
+.railFooter {
+  margin-top: auto;
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgba(240, 253, 250, 0.08);
+  background: rgba(10, 15, 14, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.railFooterE2ee {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--app-text-muted);
+}
+
+.railFooterBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #5eead4;
+  font-weight: 500;
+}
+
+.railFooterActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.railFooterBtn {
+  appearance: none;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #111918;
+  border: 1px solid rgba(240, 253, 250, 0.08);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--app-text-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+.railFooterBtn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .railFooterBtn:hover:not(:disabled) {
+    background: #162120;
+    color: #f0fdfa;
+  }
+}
+
+.railFooterBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.railUpgradeCard {
+  appearance: none;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: rgba(20, 184, 166, 0.09);
+  border: 1px solid rgba(20, 184, 166, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.railUpgradeCard:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) {
+  .railUpgradeCard:hover {
+    background: rgba(20, 184, 166, 0.15);
+  }
+}
+
+.railUpgradeMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.railUpgradeTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f0fdfa;
+}
+
+.railUpgradeSub {
+  font-size: 10.5px;
+  color: var(--app-text-soft);
+}
+
+.railUpgradePrice {
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(20, 184, 166, 0.16);
+  border: 1px solid rgba(20, 184, 166, 0.32);
+  color: #5eead4;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .deviceActions {
@@ -2087,12 +2484,10 @@
 }
 
 .devicesList {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  margin: 2px -6px 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .connectedDevRow {
@@ -2100,19 +2495,29 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  min-height: 32px;
+  transition: background-color 140ms ease;
+}
+
+@media (hover: hover) {
+  .connectedDevRow:hover {
+    background: #111918;
+  }
 }
 
 .connectedDevInfo {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
 }
 
 .connectedDevName {
   font-size: 12.5px;
   font-weight: 500;
-  color: rgba(240, 253, 250, 0.9);
+  color: rgba(240, 253, 250, 0.92);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2123,52 +2528,88 @@
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(45, 212, 191, 0.14);
+  background: rgba(20, 184, 166, 0.14);
   color: #5eead4;
+  flex-shrink: 0;
+}
+
+.connectedDevActions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.connectedDevRow:hover .connectedDevActions,
+.connectedDevRow:focus-within .connectedDevActions,
+.connectedDevRowConfirming .connectedDevActions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .connectedDevActions {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .removeDevBtn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: rgba(204, 251, 241, 0.72);
+  color: var(--app-text-muted);
   font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   line-height: 1.2;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+.removeDevBtn:active {
+  transform: scale(0.96);
 }
 
 .removeDevBtn:hover {
   background: rgba(248, 113, 113, 0.14);
-  border-color: rgba(248, 113, 113, 0.35);
+  border-color: rgba(248, 113, 113, 0.32);
   color: #fca5a5;
 }
 
 .qrToggleBtn {
   appearance: none;
-  border: 1px solid rgba(94, 234, 212, 0.28);
-  background: rgba(45, 212, 191, 0.12);
+  border: 1px solid rgba(20, 184, 166, 0.3);
+  background: rgba(20, 184, 166, 0.12);
   color: #5eead4;
   font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 9px;
-  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.qrToggleBtn:active {
+  transform: scale(0.97);
 }
 
 .qrToggleBtn:hover {
-  background: rgba(45, 212, 191, 0.22);
+  background: rgba(20, 184, 166, 0.22);
 }
 
 .storageRow {
@@ -2181,10 +2622,17 @@
   color: #f0fdfa;
 }
 
+.storageQuota {
+  font-family: var(--font-mono), monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--app-text-muted);
+}
+
 .vaultBarTrack {
-  height: 7px;
+  height: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(240, 253, 250, 0.08);
   overflow: hidden;
   display: flex;
   gap: 2px;
@@ -2201,23 +2649,27 @@
 
 .vaultSeg {
   height: 100%;
+  flex-basis: 0;
+  min-width: 4px;
   border-radius: 999px;
   transform-origin: left;
   animation: vaultBarGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transition: width 220ms ease;
+  transition: flex-grow 220ms ease;
 }
 
 .vaultList {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
+  margin: 0 -6px;
 }
 
 .vaultItemBtn {
   appearance: none;
   border: 0;
   background: transparent;
-  padding: 2px 0;
+  padding: 5px 8px;
+  border-radius: 8px;
   width: 100%;
   display: flex;
   align-items: center;
@@ -2226,49 +2678,78 @@
   font-size: 12px;
   cursor: pointer;
   text-align: left;
+  transition: background-color 140ms ease, transform 120ms ease;
 }
 
-.vaultItemBtn:hover .vaultItemLeft {
-  color: #f0fdfa;
+.vaultItemBtn:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  .vaultItemBtn:hover {
+    background: #111918;
+  }
+  .vaultItemBtn:hover .vaultItemLeft {
+    color: #f0fdfa;
+  }
+  .vaultItemBtn:hover .vaultItemChevron {
+    opacity: 1;
+    transform: translateX(1px);
+  }
 }
 
 .vaultItemLeft {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--app-text-muted);
+  color: var(--app-text-soft);
   transition: color 120ms ease;
 }
 
 .vaultSwatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
   flex-shrink: 0;
 }
 
 .vaultItemValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: #ecfdf5;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
+.vaultItemCount {
+  color: var(--app-text-muted);
+  font-weight: 400;
+}
+
+.vaultItemChevron {
+  opacity: 0;
+  color: var(--app-text-muted);
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
 .vaultDivider {
   height: 1px;
-  background: rgba(94, 234, 212, 0.1);
+  background: rgba(240, 253, 250, 0.08);
 }
 
 .vaultMetaRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--app-text-muted);
 }
 
 .vaultMetaRow span:last-child {
-  color: #ecfdf5;
+  color: var(--app-text-soft);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .categoryView {
@@ -2792,7 +3273,12 @@
   .bubbleIconBtn:active:not(:disabled),
   .mobileUploadFab:active:not(:disabled),
   .commandUploadBtn:active:not(:disabled),
-  .pinnedRow:hover .pinnedRowAction {
+  .recentMiniTab:active,
+  .recentMediaOpenBtn:active,
+  .recentFileSaveBtn:active,
+  .railFooterBtn:active,
+  .railUpgradeCard:active,
+  .recentMediaSaveBtn {
     transform: none;
   }
 }
@@ -3007,8 +3493,12 @@
 .mobileModalStack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
   padding-bottom: 12px;
+}
+
+.mobileModalStack .railSection {
+  padding: 4px 0;
 }
 
 .thumbBtn,
@@ -3541,6 +4031,12 @@
   .bulkDeleteBtn,
   .qrToggleBtn,
   .qrCopyLinkBtn,
+  .removeDevBtn,
+  .vaultItemBtn,
+  .recentMiniTab,
+  .recentFileMainBtn,
+  .recentFileSaveBtn,
+  .recentViewAllBtn,
   .recoveryUnlockBtn,
   .recoverySecondaryBtn {
     min-height: 44px;
@@ -4143,8 +4639,15 @@
 }
 
 .accountPopBtn:focus-visible,
-.pinnedRow:focus-visible,
 .vaultItemBtn:focus-visible,
+.recentMiniTab:focus-visible,
+.recentMediaOpenBtn:focus-visible,
+.recentMediaSaveBtn:focus-visible,
+.recentFileMainBtn:focus-visible,
+.recentFileSaveBtn:focus-visible,
+.recentViewAllBtn:focus-visible,
+.railFooterBtn:focus-visible,
+.railUpgradeCard:focus-visible,
 .attachPopoverItem:focus-visible {
   outline: 2px solid #5eead4;
   outline-offset: -2px;
