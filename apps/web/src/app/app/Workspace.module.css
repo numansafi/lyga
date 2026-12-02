@@ -832,12 +832,23 @@
 
 .composerBarCentered {
   max-width: 860px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  border-radius: 0;
+  padding: 2px 0;
+  box-shadow: none;
 }
 
 .composerBar:focus-within {
   background: rgba(16, 23, 22, 0.96);
   box-shadow: 0 0 0 2px rgba(94, 234, 212, 0.35);
+}
+
+.composerBarCentered:focus-within {
+  background: transparent;
+  box-shadow: none;
 }
 
 .mobileUploadFab {
