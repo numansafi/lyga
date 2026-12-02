@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
-import { Loader, Menu } from '@mantine/core';
+import { Drawer, Loader, Menu } from '@mantine/core';
 import {
   ArrowDownToLine,
   ArrowUpDown,
@@ -19,6 +19,7 @@ import {
   Pencil,
   Pin,
   Search,
+  SlidersHorizontal,
   StickyNote,
   Trash2,
   UploadCloud,
@@ -107,6 +108,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
   uploadDisabled = false,
 }: WorkspaceCategoryViewProps) {
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   useEffect(() => {
     if (selectedIds.length === 0) setConfirmBulkDelete(false);
@@ -137,6 +139,10 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
         ['newest', 'Newest'],
         ['oldest', 'Oldest'],
       ];
+  const hasActiveMobileFilter = deviceFilter !== 'all' || sortBy !== 'newest';
+  const hasActiveSheetState =
+    hasActiveMobileFilter || (filter === 'media' && mediaView === 'list');
+  const totalDeviceItemCount = deviceOptions.reduce((sum, d) => sum + d.count, 0);
 
   return (
     <div className={styles.categoryView}>
@@ -177,135 +183,149 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
           <span className={styles.commandDivider} aria-hidden="true" />
 
           <div className={styles.commandControls}>
-            <Menu position="bottom-end" withinPortal shadow="md">
-              <Menu.Target>
-                <button
-                  type="button"
-                  aria-label="Filter by device"
-                  className={`${styles.commandControlBtn} ${
-                    activeDevice ? styles.commandControlBtnActive : ''
-                  }`}
-                >
-                  {activeDevice && (
-                    <span
-                      className={styles.deviceDot}
-                      style={{ backgroundColor: activeDevice.dotColor }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className={styles.commandControlLabel}>
-                    {activeDevice ? activeDevice.label : 'All devices'}
-                  </span>
-                  <ChevronDown size={13} aria-hidden="true" />
-                </button>
-              </Menu.Target>
-              <Menu.Dropdown className={styles.bubbleMenuDropdown}>
-                <Menu.Item
-                  className={styles.bubbleMenuItem}
-                  data-active={deviceFilter === 'all' ? 'true' : undefined}
-                  rightSection={
-                    <span className={styles.deviceMenuMeta}>
-                      {deviceOptions.reduce((sum, d) => sum + d.count, 0)}
-                    </span>
-                  }
-                  onClick={() => setDeviceFilter('all')}
-                >
-                  All devices
-                </Menu.Item>
-                {deviceOptions.map((dev) => (
-                  <Menu.Item
-                    key={dev.id}
-                    className={styles.bubbleMenuItem}
-                    data-active={deviceFilter === dev.id ? 'true' : undefined}
-                    leftSection={
-                      <span
-                        className={styles.deviceDot}
-                        style={{ backgroundColor: dev.dotColor }}
-                        aria-hidden="true"
-                      />
-                    }
-                    rightSection={<span className={styles.deviceMenuMeta}>{dev.count}</span>}
-                    onClick={() => setDeviceFilter(dev.id)}
-                  >
-                    {dev.label}
-                  </Menu.Item>
-                ))}
-              </Menu.Dropdown>
-            </Menu>
-
-            {hasLargestSort ? (
+            <div className={styles.desktopFilterControls}>
               <Menu position="bottom-end" withinPortal shadow="md">
                 <Menu.Target>
                   <button
                     type="button"
-                    aria-label="Sort items"
+                    aria-label="Filter by device"
                     className={`${styles.commandControlBtn} ${
-                      sortBy !== 'newest' ? styles.commandControlBtnActive : ''
+                      activeDevice ? styles.commandControlBtnActive : ''
                     }`}
                   >
-                    <ArrowUpDown size={13} aria-hidden="true" />
-                    <span>{sortLabel}</span>
+                    {activeDevice && (
+                      <span
+                        className={styles.deviceDot}
+                        style={{ backgroundColor: activeDevice.dotColor }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className={styles.commandControlLabel}>
+                      {activeDevice ? activeDevice.label : 'All devices'}
+                    </span>
                     <ChevronDown size={13} aria-hidden="true" />
                   </button>
                 </Menu.Target>
                 <Menu.Dropdown className={styles.bubbleMenuDropdown}>
-                  {sortOptions.map(([key, label]) => (
+                  <Menu.Item
+                    className={styles.bubbleMenuItem}
+                    data-active={deviceFilter === 'all' ? 'true' : undefined}
+                    rightSection={
+                      <span className={styles.deviceMenuMeta}>{totalDeviceItemCount}</span>
+                    }
+                    onClick={() => setDeviceFilter('all')}
+                  >
+                    All devices
+                  </Menu.Item>
+                  {deviceOptions.map((dev) => (
                     <Menu.Item
-                      key={key}
+                      key={dev.id}
                       className={styles.bubbleMenuItem}
-                      rightSection={sortBy === key ? <Check size={13} /> : null}
-                      onClick={() => setSortBy(key)}
+                      data-active={deviceFilter === dev.id ? 'true' : undefined}
+                      leftSection={
+                        <span
+                          className={styles.deviceDot}
+                          style={{ backgroundColor: dev.dotColor }}
+                          aria-hidden="true"
+                        />
+                      }
+                      rightSection={<span className={styles.deviceMenuMeta}>{dev.count}</span>}
+                      onClick={() => setDeviceFilter(dev.id)}
                     >
-                      {label}
+                      {dev.label}
                     </Menu.Item>
                   ))}
                 </Menu.Dropdown>
               </Menu>
-            ) : (
-              <button
-                type="button"
-                aria-label={`Sort order: ${sortLabel}. Click to switch.`}
-                className={`${styles.commandControlBtn} ${
-                  sortBy !== 'newest' ? styles.commandControlBtnActive : ''
-                }`}
-                onClick={() => setSortBy(sortBy === 'newest' ? 'oldest' : 'newest')}
-              >
-                <ArrowUpDown size={13} aria-hidden="true" />
-                <span>{sortLabel}</span>
-              </button>
-            )}
 
-            {filter === 'media' && (
-              <div className={styles.viewSwitchGroup} role="group" aria-label="Media layout">
+              {hasLargestSort ? (
+                <Menu position="bottom-end" withinPortal shadow="md">
+                  <Menu.Target>
+                    <button
+                      type="button"
+                      aria-label="Sort items"
+                      className={`${styles.commandControlBtn} ${
+                        sortBy !== 'newest' ? styles.commandControlBtnActive : ''
+                      }`}
+                    >
+                      <ArrowUpDown size={13} aria-hidden="true" />
+                      <span>{sortLabel}</span>
+                      <ChevronDown size={13} aria-hidden="true" />
+                    </button>
+                  </Menu.Target>
+                  <Menu.Dropdown className={styles.bubbleMenuDropdown}>
+                    {sortOptions.map(([key, label]) => (
+                      <Menu.Item
+                        key={key}
+                        className={styles.bubbleMenuItem}
+                        rightSection={sortBy === key ? <Check size={13} /> : null}
+                        onClick={() => setSortBy(key)}
+                      >
+                        {label}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Dropdown>
+                </Menu>
+              ) : (
                 <button
                   type="button"
-                  className={`${styles.viewSwitchBtn} ${
-                    mediaView === 'grid' ? styles.viewSwitchBtnActive : ''
+                  aria-label={`Sort order: ${sortLabel}. Click to switch.`}
+                  className={`${styles.commandControlBtn} ${
+                    sortBy !== 'newest' ? styles.commandControlBtnActive : ''
                   }`}
-                  aria-label="Grid view"
-                  aria-pressed={mediaView === 'grid'}
-                  title="Grid view"
-                  onClick={() => setMediaView('grid')}
+                  onClick={() => setSortBy(sortBy === 'newest' ? 'oldest' : 'newest')}
                 >
-                  <LayoutGrid size={13} />
+                  <ArrowUpDown size={13} aria-hidden="true" />
+                  <span>{sortLabel}</span>
                 </button>
-                <button
-                  type="button"
-                  className={`${styles.viewSwitchBtn} ${
-                    mediaView === 'list' ? styles.viewSwitchBtnActive : ''
-                  }`}
-                  aria-label="List view"
-                  aria-pressed={mediaView === 'list'}
-                  title="List view"
-                  onClick={() => setMediaView('list')}
-                >
-                  <List size={13} />
-                </button>
-              </div>
-            )}
+              )}
+
+              {filter === 'media' && (
+                <div className={styles.viewSwitchGroup} role="group" aria-label="Media layout">
+                  <button
+                    type="button"
+                    className={`${styles.viewSwitchBtn} ${
+                      mediaView === 'grid' ? styles.viewSwitchBtnActive : ''
+                    }`}
+                    aria-label="Grid view"
+                    aria-pressed={mediaView === 'grid'}
+                    title="Grid view"
+                    onClick={() => setMediaView('grid')}
+                  >
+                    <LayoutGrid size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.viewSwitchBtn} ${
+                      mediaView === 'list' ? styles.viewSwitchBtnActive : ''
+                    }`}
+                    aria-label="List view"
+                    aria-pressed={mediaView === 'list'}
+                    title="List view"
+                    onClick={() => setMediaView('list')}
+                  >
+                    <List size={13} />
+                  </button>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
+              className={`${styles.mobileFilterBtn} ${
+                hasActiveSheetState ? styles.commandControlBtnActive : ''
+              }`}
+              aria-label="Filter and sort"
+              aria-expanded={mobileFilterOpen}
+              onClick={() => setMobileFilterOpen(true)}
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              {hasActiveSheetState && <span className={styles.mobileFilterDot} aria-hidden="true" />}
+            </button>
+
+            <button
+              type="button"
+              data-has-selection={someSelected || allSelected ? 'true' : undefined}
               className={`${styles.masterCheckPill} ${
                 allSelected || someSelected ? styles.masterCheckPillActive : ''
               }`}
@@ -332,7 +352,9 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
                   <Minus size={11} strokeWidth={3} />
                 ) : null}
               </span>
-              <span>{someSelected || allSelected ? `${selectedIds.length}` : 'Select'}</span>
+              <span className={styles.masterCheckLabel}>
+                {someSelected || allSelected ? `${selectedIds.length}` : 'Select'}
+              </span>
             </button>
 
             {(filter === 'media' || filter === 'file') && (
@@ -349,6 +371,37 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
             )}
           </div>
         </div>
+
+        {hasActiveMobileFilter && (
+          <div className={styles.mobileActiveFilterRow}>
+            <button
+              type="button"
+              className={styles.mobileActiveFilterChip}
+              onClick={() => {
+                setDeviceFilter('all');
+                setSortBy('newest');
+              }}
+              aria-label="Clear active filters"
+            >
+              {activeDevice && (
+                <span
+                  className={styles.deviceDot}
+                  style={{ backgroundColor: activeDevice.dotColor }}
+                  aria-hidden="true"
+                />
+              )}
+              <span>
+                {[
+                  activeDevice ? activeDevice.label : null,
+                  sortBy !== 'newest' ? sortLabel : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              <X size={12} aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         {selectedIds.length > 0 && (
           <div className={styles.bulkBar}>
@@ -519,18 +572,6 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
                   const showSizeCol = filter === 'file' || filter === 'media';
                   return (
                     <>
-                      <div
-                        className={`${styles.groupTableHead} ${
-                          showSizeCol ? styles.groupTableColsFile : styles.groupTableColsNote
-                        }`}
-                      >
-                        <div />
-                        <div>Name</div>
-                        <div>Device</div>
-                        {showSizeCol && <div>Size</div>}
-                        <div>Time</div>
-                        <div />
-                      </div>
                       {group.items.map((item) => {
                         const kind = item.raw.kind;
                         const isFile = kind === 'media' || kind === 'file';
