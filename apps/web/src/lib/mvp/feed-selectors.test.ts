@@ -174,4 +174,18 @@ describe('mvp feed-selectors', () => {
     assert.equal(formatted.length <= 50, true);
     assert.equal(formatBubbleFileName('short.pdf'), 'short.pdf');
   });
+
+  it('parses persisted tab filters and falls back to all for invalid values', async () => {
+    const { parseTabFilter } = await import('./feed-selectors.ts');
+    assert.equal(parseTabFilter('all'), 'all');
+    assert.equal(parseTabFilter('text'), 'text');
+    assert.equal(parseTabFilter('media'), 'media');
+    assert.equal(parseTabFilter('link'), 'link');
+    assert.equal(parseTabFilter('file'), 'file');
+    assert.equal(parseTabFilter('code'), 'code');
+    assert.equal(parseTabFilter(null), 'all');
+    assert.equal(parseTabFilter(undefined), 'all');
+    assert.equal(parseTabFilter(''), 'all');
+    assert.equal(parseTabFilter('bogus'), 'all');
+  });
 });
