@@ -24,6 +24,12 @@ import {
   subscribeWorkspaceRealtime,
   type WorkspaceRealtimeHandle,
 } from '@/lib/mvp/workspace-realtime';
+import {
+  clearWorkspaceSyncError,
+  shouldSurfaceWorkspaceSyncError,
+  WORKSPACE_HTTP_ERROR_MESSAGE,
+  WORKSPACE_LOAD_ERROR_MESSAGE,
+} from '@/lib/mvp/workspace-sync-policy';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
 export interface WorkspaceDeviceSummary {
@@ -84,6 +90,9 @@ export function useWorkspaceSync({
   const inFlightLoadRef = useRef<Promise<void> | null>(null);
   const queuedLoadRef = useRef<Promise<void> | null>(null);
   const realtimeHandleRef = useRef<WorkspaceRealtimeHandle | null>(null);
+  const workspaceIdRef = useRef(workspaceId);
+  workspaceIdRef.current = workspaceId;
+  const consecutiveBackgroundFailuresRef = useRef(0);
 
   const decryptItems = useCallback(
     async (rawItems: FeedItemRecord[], key: CryptoKey): Promise<DecryptedFeedItem[]> => {
@@ -120,8 +129,9 @@ export function useWorkspaceSync({
     [decryptedCacheRef]
   );
 
-  const loadWorkspace = useCallback(async () => {
-    const runSingleLoad = () => {
+  const loadWorkspace = useCallback(async (options?: { background?: boolean }) => {
+    const isBackground = Boolean(options?.background);
+    const runSingleLoad = (background: boolean) => {
       const task = (async () => {
         try {
           let knownDeviceId = '';
@@ -165,7 +175,19 @@ export function useWorkspaceSync({
           router.replace('/login?disconnected=1');
           return;
         } else {
-          setErrorMsg('Unable to load workspace.');
+          const hasLoadedWorkspace = Boolean(workspaceIdRef.current);
+          if (background && hasLoadedWorkspace) {
+            consecutiveBackgroundFailuresRef.current += 1;
+          }
+          if (
+            shouldSurfaceWorkspaceSyncError({
+              hasLoadedWorkspace,
+              isBackground: background,
+              consecutiveFailures: consecutiveBackgroundFailuresRef.current,
+            })
+          ) {
+            setErrorMsg(WORKSPACE_HTTP_ERROR_MESSAGE);
+          }
         }
         return;
       }
@@ -207,6 +229,8 @@ export function useWorkspaceSync({
               bodyText: null,
             }))
           );
+          consecutiveBackgroundFailuresRef.current = 0;
+          setErrorMsg(clearWorkspaceSyncError);
           return;
         }
         wmk = generateWorkspaceKey();
@@ -232,8 +256,23 @@ export function useWorkspaceSync({
           ? decrypted.filter((it) => it.raw.id !== pendingId && !inFlightDeletes?.has(it.raw.id))
           : decrypted
       );
-        } catch {
-          setErrorMsg('Unable to load workspace. Refresh to try again.');
+      consecutiveBackgroundFailuresRef.current = 0;
+      setErrorMsg(clearWorkspaceSyncError);
+        } catch (err) {
+          const hasLoadedWorkspace = Boolean(workspaceIdRef.current);
+          if (background && hasLoadedWorkspace) {
+            consecutiveBackgroundFailuresRef.current += 1;
+          }
+          if (
+            shouldSurfaceWorkspaceSyncError({
+              hasLoadedWorkspace,
+              isBackground: background,
+              consecutiveFailures: consecutiveBackgroundFailuresRef.current,
+              error: err,
+            })
+          ) {
+            setErrorMsg(WORKSPACE_LOAD_ERROR_MESSAGE);
+          }
         } finally {
           inFlightLoadRef.current = null;
         }
@@ -248,13 +287,13 @@ export function useWorkspaceSync({
           .catch(() => undefined)
           .then(() => {
             queuedLoadRef.current = null;
-            return runSingleLoad();
+            return runSingleLoad(isBackground);
           });
       }
       return queuedLoadRef.current;
     }
 
-    return runSingleLoad();
+    return runSingleLoad(isBackground);
   }, [
     decryptItems,
     router,
@@ -290,7 +329,7 @@ export function useWorkspaceSync({
       const now = Date.now();
       if (now - lastRefreshAt < 400) return;
       lastRefreshAt = now;
-      void loadWorkspace();
+      void loadWorkspace({ background: true });
     };
 
     const setPollInterval = (nextMs: number) => {
@@ -311,7 +350,7 @@ export function useWorkspaceSync({
       supabase: getSupabaseBrowser(),
       workspaceId,
       onRefresh: () => {
-        if (!disposed) void loadWorkspace();
+        if (!disposed) void loadWorkspace({ background: true });
       },
       onPollIntervalChange: setPollInterval,
     });
