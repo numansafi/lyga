@@ -230,7 +230,7 @@ export function WorkspaceComposer({
                       className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
                       aria-hidden="true"
                     >
-                      <UploadCloud size={16} />
+                      <UploadCloud size={14} />
                     </span>
                     <span>Upload</span>
                   </button>
@@ -246,7 +246,7 @@ export function WorkspaceComposer({
                         className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
                         aria-hidden="true"
                       >
-                        <ImageIcon size={16} />
+                        <ImageIcon size={14} />
                       </span>
                       <span>Photos &amp; Videos</span>
                     </button>
@@ -260,7 +260,7 @@ export function WorkspaceComposer({
                         className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
                         aria-hidden="true"
                       >
-                        <FileText size={16} />
+                        <FileText size={14} />
                       </span>
                       <span>Browse Files</span>
                     </button>
