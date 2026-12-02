@@ -9,7 +9,7 @@ import {
   type SetStateAction,
   type TouchEvent as ReactTouchEvent,
 } from 'react';
-import { Loader } from '@mantine/core';
+import { Loader, Menu } from '@mantine/core';
 import {
   ArrowDownToLine,
   Check,
@@ -17,6 +17,7 @@ import {
   Eye,
   Link2,
   Lock,
+  MoreHorizontal,
   Pencil,
   Pin,
   Send,
@@ -242,13 +243,13 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   }>({ startX: 0, startY: 0, baseOffset: 0, lock: null, currentOffset: 0 });
   const [dragOffset, setDragOffset] = useState<number | null>(null);
 
-  const getTrayWidth = () => trayRef.current?.offsetWidth || (canEdit ? 220 : 168);
+  const getTrayWidth = () => trayRef.current?.offsetWidth || (canEdit ? 160 : 120);
 
   const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
     if (e.touches.length !== 1) return;
     const touch = e.touches[0];
     const trayWidth = getTrayWidth();
-    const baseOffset = isSwiped ? -trayWidth : 0;
+    const baseOffset = isSwiped ? (isSelf ? -trayWidth : trayWidth) : 0;
     touchState.current = {
       startX: touch.clientX,
       startY: touch.clientY,
@@ -272,7 +273,9 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     if (st.lock !== 'h') return;
 
     const trayWidth = getTrayWidth();
-    const next = Math.max(-trayWidth - 10, Math.min(0, st.baseOffset + dx));
+    const next = isSelf
+      ? Math.max(-trayWidth - 10, Math.min(0, st.baseOffset + dx))
+      : Math.min(trayWidth + 10, Math.max(0, st.baseOffset + dx));
     st.currentOffset = next;
     setDragOffset(next);
   };
@@ -281,7 +284,10 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     const st = touchState.current;
     if (st.lock === 'h') {
       const trayWidth = getTrayWidth();
-      if (st.currentOffset < -trayWidth * 0.4) {
+      const pastThreshold = isSelf
+        ? st.currentOffset < -trayWidth * 0.4
+        : st.currentOffset > trayWidth * 0.4;
+      if (pastThreshold) {
         setSelectedBubbleId(item.raw.id);
       } else {
         setSelectedBubbleId(null);
@@ -291,8 +297,88 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     setDragOffset(null);
   };
 
-  const activeOffset = dragOffset !== null ? dragOffset : isSwiped ? -getTrayWidth() : 0;
-  const isTrayVisible = isSwiped || (dragOffset !== null && dragOffset < -6);
+  const activeOffset =
+    dragOffset !== null ? dragOffset : isSwiped ? (isSelf ? -getTrayWidth() : getTrayWidth()) : 0;
+  const isTrayVisible =
+    isSwiped || (dragOffset !== null && (isSelf ? dragOffset < -6 : dragOffset > 6));
+
+  const hoverActions = (
+    <div className={styles.bubbleHoverActions}>
+      {!isFile && (
+        <button
+          type="button"
+          className={styles.actionIconBtn}
+          title={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
+          aria-label={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onCopyText(item.raw.id, copyValue);
+          }}
+        >
+          {copiedId === item.raw.id ? (
+            <Check size={13} aria-hidden="true" />
+          ) : (
+            <Copy size={13} aria-hidden="true" />
+          )}
+        </button>
+      )}
+      <Menu
+        position={isSelf ? 'bottom-end' : 'bottom-start'}
+        withinPortal
+        shadow="md"
+        width={148}
+        classNames={{
+          dropdown: styles.bubbleMenuDropdown,
+          item: styles.bubbleMenuItem,
+          divider: styles.bubbleMenuDivider,
+        }}
+      >
+        <Menu.Target>
+          <button
+            type="button"
+            className={styles.actionIconBtn}
+            title="Message actions"
+            aria-label="Message actions"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <MoreHorizontal size={14} aria-hidden="true" />
+          </button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {isFile && pKind && (
+            <Menu.Item
+              leftSection={<Eye size={13} aria-hidden="true" />}
+              onClick={() => onPreview(item)}
+            >
+              Preview
+            </Menu.Item>
+          )}
+          {canEdit && (
+            <Menu.Item
+              leftSection={<Pencil size={13} aria-hidden="true" />}
+              onClick={() => onEditItem(item)}
+            >
+              Edit
+            </Menu.Item>
+          )}
+          <Menu.Item
+            leftSection={<Pin size={13} aria-hidden="true" />}
+            onClick={() => togglePin(item.raw.id)}
+          >
+            {isPinned ? 'Unpin' : 'Pin'}
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Item
+            data-danger="true"
+            leftSection={<Trash2 size={13} aria-hidden="true" />}
+            onClick={() => onDeleteItem(item.raw.id)}
+          >
+            Delete
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+    </div>
+  );
 
   return (
     <div
@@ -301,7 +387,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
       } ${isSwiped ? styles.msgSelected : ''}`}
     >
       <div className={styles.swipeViewport}>
-        {/* Mobile/Touch: Swipe-to-reveal action tray */}
+        {/* Mobile/Touch: Swipe-to-reveal icon-only action tray */}
         <div
           ref={trayRef}
           className={`${styles.swipeTray} ${isTrayVisible ? styles.swipeTrayVisible : ''}`}
@@ -311,14 +397,14 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
             type="button"
             tabIndex={isTrayVisible ? 0 : -1}
             className={`${styles.swipeTrayBtn} ${isPinned ? styles.swipeTrayBtnActive : ''}`}
+            title={isPinned ? 'Unpin' : 'Pin'}
             aria-label={isPinned ? 'Unpin' : 'Pin'}
             onClick={() => {
               togglePin(item.raw.id);
               setSelectedBubbleId(null);
             }}
           >
-            <Pin size={15} aria-hidden="true" />
-            <span>{isPinned ? 'Unpin' : 'Pin'}</span>
+            <Pin size={16} aria-hidden="true" />
           </button>
 
           {isFile ? (
@@ -326,6 +412,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
               type="button"
               tabIndex={isTrayVisible ? 0 : -1}
               className={styles.swipeTrayBtn}
+              title="Save"
               aria-label={`Save ${item.meta.fileName || item.meta.title}`}
               disabled={isDownloading}
               onClick={() => {
@@ -333,14 +420,14 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                 setSelectedBubbleId(null);
               }}
             >
-              <ArrowDownToLine size={15} aria-hidden="true" />
-              <span>Save</span>
+              <ArrowDownToLine size={16} aria-hidden="true" />
             </button>
           ) : (
             <button
               type="button"
               tabIndex={isTrayVisible ? 0 : -1}
               className={styles.swipeTrayBtn}
+              title={copiedId === item.raw.id ? 'Copied' : 'Copy'}
               aria-label={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
               onClick={() => {
                 onCopyText(item.raw.id, copyValue);
@@ -348,11 +435,10 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
               }}
             >
               {copiedId === item.raw.id ? (
-                <Check size={15} aria-hidden="true" />
+                <Check size={16} aria-hidden="true" />
               ) : (
-                <Copy size={15} aria-hidden="true" />
+                <Copy size={16} aria-hidden="true" />
               )}
-              <span>{copiedId === item.raw.id ? 'Copied' : 'Copy'}</span>
             </button>
           )}
 
@@ -361,14 +447,14 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
               type="button"
               tabIndex={isTrayVisible ? 0 : -1}
               className={styles.swipeTrayBtn}
+              title="Edit"
               aria-label="Edit message"
               onClick={() => {
                 onEditItem(item);
                 setSelectedBubbleId(null);
               }}
             >
-              <Pencil size={15} aria-hidden="true" />
-              <span>Edit</span>
+              <Pencil size={16} aria-hidden="true" />
             </button>
           )}
 
@@ -376,14 +462,14 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
             type="button"
             tabIndex={isTrayVisible ? 0 : -1}
             className={`${styles.swipeTrayBtn} ${styles.swipeTrayBtnDanger}`}
+            title="Delete"
             aria-label="Delete message"
             onClick={() => {
               onDeleteItem(item.raw.id);
               setSelectedBubbleId(null);
             }}
           >
-            <Trash2 size={15} aria-hidden="true" />
-            <span>Delete</span>
+            <Trash2 size={16} aria-hidden="true" />
           </button>
         </div>
 
@@ -406,79 +492,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
           }}
         >
           <div className={styles.bubbleCluster}>
-            {/* Desktop: 1-click top-border floating toolbar */}
-            <div className={styles.topToolbar}>
-              {isFile && pKind && (
-                <button
-                  type="button"
-                  className={styles.topToolbarBtn}
-                  title="Preview"
-                  aria-label="Preview"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onPreview(item);
-                  }}
-                >
-                  <Eye size={13} aria-hidden="true" />
-                </button>
-              )}
-              {!isFile && (
-                <button
-                  type="button"
-                  className={styles.topToolbarBtn}
-                  title={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
-                  aria-label={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCopyText(item.raw.id, copyValue);
-                  }}
-                >
-                  {copiedId === item.raw.id ? (
-                    <Check size={13} aria-hidden="true" />
-                  ) : (
-                    <Copy size={13} aria-hidden="true" />
-                  )}
-                </button>
-              )}
-              {canEdit && (
-                <button
-                  type="button"
-                  className={styles.topToolbarBtn}
-                  title="Edit message"
-                  aria-label="Edit message"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEditItem(item);
-                  }}
-                >
-                  <Pencil size={13} aria-hidden="true" />
-                </button>
-              )}
-              <button
-                type="button"
-                className={`${styles.topToolbarBtn} ${isPinned ? styles.topToolbarBtnActive : ''}`}
-                title={isPinned ? 'Unpin' : 'Pin'}
-                aria-label={isPinned ? 'Unpin' : 'Pin'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  togglePin(item.raw.id);
-                }}
-              >
-                <Pin size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={`${styles.topToolbarBtn} ${styles.actionDeleteBtn}`}
-                title="Delete message"
-                aria-label="Delete message"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeleteItem(item.raw.id);
-                }}
-              >
-                <Trash2 size={13} aria-hidden="true" />
-              </button>
-            </div>
+            {isSelf && hoverActions}
 
             <div
               className={`${isSelf ? styles.bubbleOut : `${styles.bubbleIn} ${peerClass}`} ${
@@ -602,6 +616,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                   );
                 })()}
             </div>
+            {!isSelf && hoverActions}
           </div>
         </div>
       </div>
