@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Loader } from '@mantine/core';
 import {
+  Camera,
   FileText,
   Image as ImageIcon,
   Plus,
@@ -220,20 +221,36 @@ export function WorkspaceComposer({
                 }}
               >
                 {isTouchDevice ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={styles.attachPopoverItem}
-                    onClick={() => handleAttachAction(() => fileInputRef.current?.click())}
-                  >
-                    <span
-                      className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
-                      aria-hidden="true"
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={styles.attachPopoverItem}
+                      onClick={() => handleAttachAction(() => fileInputRef.current?.click())}
                     >
-                      <UploadCloud size={14} />
-                    </span>
-                    <span>Upload</span>
-                  </button>
+                      <span
+                        className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
+                        aria-hidden="true"
+                      >
+                        <UploadCloud size={14} />
+                      </span>
+                      <span>Upload</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={styles.attachPopoverItem}
+                      onClick={() => handleAttachAction(() => cameraInputRef.current?.click())}
+                    >
+                      <span
+                        className={`${styles.attachPopoverIcon} ${styles.attachIconCamera}`}
+                        aria-hidden="true"
+                      >
+                        <Camera size={14} />
+                      </span>
+                      <span>Camera</span>
+                    </button>
+                  </>
                 ) : (
                   <>
                     <button
