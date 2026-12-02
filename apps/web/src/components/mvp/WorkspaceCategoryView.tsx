@@ -193,7 +193,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
               </button>
             )}
 
-            <Menu position="bottom-end" withinPortal shadow="md" width={220}>
+            <Menu position="bottom-end" withinPortal shadow="md" width={264}>
               <Menu.Target>
                 <button
                   type="button"
@@ -208,58 +208,68 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
                   <ListFilter size={14} aria-hidden="true" />
                 </button>
               </Menu.Target>
-              <Menu.Dropdown className={styles.bubbleMenuDropdown}>
-                <Menu.Label>Device</Menu.Label>
-                <Menu.Item
-                  className={styles.bubbleMenuItem}
-                  data-active={deviceFilter === 'all' ? 'true' : undefined}
-                  rightSection={
-                    <span className={styles.deviceMenuMeta}>
-                      {totalDeviceItemCount}
-                      {deviceFilter === 'all' && <Check size={12} />}
-                    </span>
-                  }
-                  onClick={() => setDeviceFilter('all')}
-                >
-                  All devices
-                </Menu.Item>
-                {deviceOptions.map((dev) => (
-                  <Menu.Item
-                    key={dev.id}
-                    className={styles.bubbleMenuItem}
-                    data-active={deviceFilter === dev.id ? 'true' : undefined}
-                    leftSection={
-                      <span
-                        className={styles.deviceDot}
-                        style={{ backgroundColor: dev.dotColor }}
-                        aria-hidden="true"
-                      />
-                    }
-                    rightSection={
-                      <span className={styles.deviceMenuMeta}>
-                        {dev.count}
-                        {deviceFilter === dev.id && <Check size={12} />}
-                      </span>
-                    }
-                    onClick={() => setDeviceFilter(dev.id)}
+              <Menu.Dropdown className={`${styles.bubbleMenuDropdown} ${styles.filterMenuDropdown}`}>
+                <div className={styles.filterSection}>
+                  <div className={styles.filterSectionLabel}>Sort</div>
+                  <div
+                    className={styles.filterSegmentGroup}
+                    style={{
+                      gridTemplateColumns: `repeat(${sortOptions.length}, minmax(0, 1fr))`,
+                    }}
+                    role="group"
+                    aria-label="Sort by"
                   >
-                    {dev.label}
-                  </Menu.Item>
-                ))}
+                    {sortOptions.map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`${styles.filterSegmentBtn} ${
+                          sortBy === key ? styles.filterSegmentBtnActive : ''
+                        }`}
+                        aria-pressed={sortBy === key}
+                        onClick={() => setSortBy(key)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-                <Menu.Divider />
-                <Menu.Label>Sort by</Menu.Label>
-                {sortOptions.map(([key, label]) => (
-                  <Menu.Item
-                    key={key}
-                    className={styles.bubbleMenuItem}
-                    data-active={sortBy === key ? 'true' : undefined}
-                    rightSection={sortBy === key ? <Check size={13} /> : null}
-                    onClick={() => setSortBy(key)}
-                  >
-                    {label}
-                  </Menu.Item>
-                ))}
+                <div className={styles.filterSection}>
+                  <div className={styles.filterSectionLabel}>Device</div>
+                  <div className={styles.filterChipGrid} role="group" aria-label="Filter by device">
+                    <button
+                      type="button"
+                      className={`${styles.filterChip} ${
+                        deviceFilter === 'all' ? styles.filterChipActive : ''
+                      }`}
+                      aria-pressed={deviceFilter === 'all'}
+                      onClick={() => setDeviceFilter('all')}
+                    >
+                      <span>All</span>
+                      <span className={styles.filterChipCount}>{totalDeviceItemCount}</span>
+                    </button>
+                    {deviceOptions.map((dev) => (
+                      <button
+                        key={dev.id}
+                        type="button"
+                        className={`${styles.filterChip} ${
+                          deviceFilter === dev.id ? styles.filterChipActive : ''
+                        }`}
+                        aria-pressed={deviceFilter === dev.id}
+                        onClick={() => setDeviceFilter(dev.id)}
+                      >
+                        <span
+                          className={styles.deviceDot}
+                          style={{ backgroundColor: dev.dotColor }}
+                          aria-hidden="true"
+                        />
+                        <span className={styles.filterChipLabel}>{dev.label}</span>
+                        <span className={styles.filterChipCount}>{dev.count}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
                 {visibleIds.length > 0 && (
                   <>
