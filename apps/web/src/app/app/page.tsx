@@ -419,8 +419,7 @@ export default function WorkspacePage() {
         e.key === '/' &&
         !e.metaKey &&
         !e.ctrlKey &&
-        !e.altKey &&
-        filter === 'all'
+        !e.altKey
       ) {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -431,7 +430,7 @@ export default function WorkspacePage() {
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
-  }, [allSearchOpen, filter]);
+  }, [allSearchOpen]);
 
   const {
     previewUrls,
@@ -710,6 +709,11 @@ export default function WorkspacePage() {
       else window.setTimeout(() => allSearchInputRef.current?.focus(), 0);
       return next;
     });
+  }, []);
+
+  const onCloseAllSearch = useCallback(() => {
+    setAllSearchOpen(false);
+    setSearchQuery('');
   }, []);
 
   const onOpenDevicesModal = useCallback(() => {
@@ -1045,38 +1049,15 @@ export default function WorkspacePage() {
           counts={counts}
           filter={filter}
           searchOpen={allSearchOpen}
+          searchQuery={searchQuery}
+          searchInputRef={allSearchInputRef}
+          onSearchQueryChange={setSearchQuery}
           onToggleSearch={onToggleAllSearch}
+          onCloseSearch={onCloseAllSearch}
           onSelectFilter={selectFilter}
           onOpenDevicesModal={onOpenDevicesModal}
           mobileAccountMenu={mobileAccountMenu}
         />
-
-        {filter === 'all' && allSearchOpen && (
-          <div className={styles.allSearchBar}>
-            <div className={styles.searchBox}>
-              <Search size={14} aria-hidden="true" />
-              <input
-                ref={allSearchInputRef}
-                type="search"
-                aria-label="Search all encrypted items"
-                className={styles.searchInput}
-                placeholder="Search notes, links, media, and files…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.currentTarget.value)}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className={styles.floatingToastClose}
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery('')}
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
 
         {isOffline && (
           <div className={styles.offlineBanner} role="status" aria-live="polite">

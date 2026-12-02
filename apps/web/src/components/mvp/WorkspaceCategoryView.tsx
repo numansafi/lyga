@@ -402,11 +402,11 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
             {searchQuery || deviceFilter !== 'all'
               ? 'No items match your current filter.'
               : filter === 'text'
-                ? 'No notes saved yet. Send a note from the All tab to keep it here.'
+                ? 'No notes saved yet. Send a note from Feed to keep it here.'
                 : filter === 'media'
                   ? 'No photos or videos yet. Click Upload or drop files anywhere.'
                   : filter === 'link'
-                    ? 'No saved links yet. Paste a URL in All to capture it here.'
+                    ? 'No saved links yet. Paste a URL in Feed to capture it here.'
                     : 'No files yet. Click Upload or drop documents anywhere.'}
           </div>
           {(searchQuery || deviceFilter !== 'all') && (
