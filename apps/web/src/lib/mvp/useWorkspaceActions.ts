@@ -295,7 +295,7 @@ export function useWorkspaceActions({
       document.body.appendChild(a);
       a.click();
       a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
