@@ -25,7 +25,7 @@ import { type WorkspaceRecord } from '@/lib/mvp/constants';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { saveDeviceName } from '@/lib/mvp/device-label';
 import {
-  formatBytes,
+  formatStorageBytes,
   type DecryptedFeedItem,
   type DeviceOption,
   type TabFilter,
@@ -459,7 +459,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
                   {Math.round(usedPct)}%
                 </span>
               )}
-              <strong className={styles.storageUsedInline}>{formatBytes(usedBytes)}</strong>
+              <strong className={styles.storageUsedInline}>{formatStorageBytes(usedBytes)}</strong>
               <span className={styles.storageOfTotal}> / {planConfig.maxStorageLabel}</span>
             </span>
           </div>
@@ -529,7 +529,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
                     <span className={styles.vaultItemCount}>
                       {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'}
                     </span>
-                    <span className={styles.vaultItemSize}>{formatBytes(cat.bytes)}</span>
+                    <span className={styles.vaultItemSize}>{formatStorageBytes(cat.bytes)}</span>
                     <ChevronRight size={12} className={styles.vaultItemChevron} aria-hidden="true" />
                   </span>
                 </button>
@@ -584,7 +584,14 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
           </button>
         </div>
       </div>
-      {showQr && renderQrCard()}
+      <div
+        className={styles.qrCollapse}
+        data-open={showQr ? 'true' : 'false'}
+        aria-hidden={!showQr}
+        inert={!showQr}
+      >
+        <div className={styles.qrCollapseInner}>{renderQrCard()}</div>
+      </div>
       {editingDeviceId && (
         <form
           className={styles.deviceEditRow}
