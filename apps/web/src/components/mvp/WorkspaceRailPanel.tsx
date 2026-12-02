@@ -14,14 +14,12 @@ import {
   FileText,
   Film,
   Image as ImageIcon,
-  Laptop,
   Lock,
   LogOut,
   MessageSquare,
   Pencil,
   QrCode,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   UserX,
 } from 'lucide-react';
@@ -349,6 +347,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
   onSelectFilter,
   devices,
   deviceId,
+  deviceOptionMap,
   myDeviceName,
   setMyDeviceName,
   setDevices,
@@ -816,8 +815,9 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
         <div className={styles.devicesList}>
           {devices.map((dev) => {
             const isCurrent = dev.id === deviceId;
+            const opt = deviceOptionMap.get(dev.id);
+            const dotColor = opt?.dotColor ?? (isCurrent ? '#2dd4bf' : '#7dd3fc');
             const label = isCurrent ? myDeviceName : dev.label;
-            const isMobile = /iphone|android|pixel|galaxy|mobile|phone|ipad|tablet/i.test(label);
             const isConfirming = confirmDisconnectId === dev.id;
 
             return (
@@ -827,11 +827,10 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
               >
                 <div className={styles.connectedDevInfo}>
                   <span
-                    className={`${styles.deviceGlyph} ${isCurrent ? styles.deviceGlyphCurrent : ''}`}
+                    className={styles.deviceDot}
+                    style={{ backgroundColor: dotColor }}
                     aria-hidden="true"
-                  >
-                    {isMobile ? <Smartphone size={14} /> : <Laptop size={14} />}
-                  </span>
+                  />
                   <span className={styles.connectedDevName}>{label}</span>
                   {isCurrent && <span className={styles.connectedDevTag}>you</span>}
                 </div>
