@@ -102,8 +102,16 @@ export function WorkspaceComposer({
     action();
   };
 
+  const showTextComposer = filter === 'all' || filter === 'text' || filter === 'link';
+  const showUploadFab = filter === 'file' || filter === 'media';
+  const isCompactPill = filter === 'text' || filter === 'link';
+
   return (
-    <div className={styles.composerDock}>
+    <div
+      className={`${styles.composerDock} ${
+        !showTextComposer && !uploadStatus ? styles.composerDockEmpty : ''
+      }`}
+    >
       {uploadStatus && (
         <div className={styles.uploadStatusCard} role="status" aria-live="polite">
           <div className={styles.uploadStatusTop}>
@@ -179,8 +187,10 @@ export function WorkspaceComposer({
         }}
       />
 
-      {filter === 'all' || filter === 'text' || filter === 'link' ? (
-        <div className={styles.composerBar}>
+      {showTextComposer ? (
+        <div
+          className={`${styles.composerBar} ${isCompactPill ? styles.composerBarCentered : ''}`}
+        >
           <div className={styles.attachMenuWrap} ref={attachMenuWrapRef}>
             {!isTouchDevice && attachMenuOpen && (
               <div
@@ -330,21 +340,17 @@ export function WorkspaceComposer({
             <span>Send ↵</span>
           </button>
         </div>
-      ) : filter === 'file' || filter === 'media' ? (
-        <div className={styles.uploadDockBar}>
-          <span className={styles.uploadDockText}>
-            Add {filter === 'media' ? 'photos or 4K videos' : 'files'} to encrypt &amp; upload
-          </span>
-          <button
-            type="button"
-            className={styles.uploadDockBtn}
-            disabled={sending}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <UploadCloud size={15} aria-hidden="true" />
-            <span>{filter === 'media' ? 'Upload Media' : 'Upload Files'}</span>
-          </button>
-        </div>
+      ) : showUploadFab ? (
+        <button
+          type="button"
+          className={styles.mobileUploadFab}
+          disabled={sending}
+          aria-label={filter === 'media' ? 'Upload media' : 'Upload files'}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <UploadCloud size={17} aria-hidden="true" />
+          <span>Upload</span>
+        </button>
       ) : null}
     </div>
   );
