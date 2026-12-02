@@ -113,7 +113,7 @@ export default function WorkspacePage() {
   const [copiedImageId, setCopiedImageId] = useState<string | null>(null);
   const [recoveryCopied, setRecoveryCopied] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
-  const [mediaView, setMediaView] = useState<'grid' | 'list'>('grid');
+  const [mediaView, setMediaView] = useState<'grid' | 'list'>('list');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingItem, setEditingItem] = useState<DecryptedFeedItem | null>(null);
   const [editDraft, setEditDraft] = useState('');
@@ -254,6 +254,9 @@ export default function WorkspacePage() {
   useEffect(() => {
     setSelectedIds([]);
     setAttachMenuOpen(false);
+    if (filter !== 'all' && streamRef.current) {
+      streamRef.current.scrollTop = 0;
+    }
   }, [filter]);
 
   const newestItemId = items[0]?.raw.id ?? null;
