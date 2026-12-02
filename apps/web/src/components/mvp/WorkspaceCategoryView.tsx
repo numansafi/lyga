@@ -136,14 +136,54 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
       ];
   const hasActiveFilter = deviceFilter !== 'all' || sortBy !== 'newest';
   const totalDeviceItemCount = deviceOptions.reduce((sum, d) => sum + d.count, 0);
+  const itemNoun = (count: number) => {
+    if (filter === 'text') return count === 1 ? 'note' : 'notes';
+    if (filter === 'link') return count === 1 ? 'link' : 'links';
+    if (filter === 'file') return count === 1 ? 'file' : 'files';
+    if (filter === 'code') return count === 1 ? 'snippet' : 'snippets';
+    return count === 1 ? 'item' : 'items';
+  };
+  const summaryText =
+    deviceFilter !== 'all' && !searchQuery
+      ? `${visibleIds.length} of ${totalDeviceItemCount} ${itemNoun(totalDeviceItemCount)}`
+      : `${visibleIds.length} ${itemNoun(visibleIds.length)}`;
 
   return (
     <div className={styles.categoryView}>
       <div className={styles.categoryToolbar}>
         <div className={styles.commandBarRow}>
-          <span className={styles.categorySummary}>
-            {visibleIds.length} {visibleIds.length === 1 ? 'item' : 'items'}
-          </span>
+          <div className={styles.categorySummaryGroup}>
+            <span className={styles.categorySummary}>{summaryText}</span>
+
+            {activeDevice && (
+              <button
+                type="button"
+                className={styles.activeFilterChip}
+                onClick={() => setDeviceFilter('all')}
+                aria-label={`Clear ${activeDevice.label} filter`}
+              >
+                <span
+                  className={styles.deviceDot}
+                  style={{ backgroundColor: activeDevice.dotColor }}
+                  aria-hidden="true"
+                />
+                <span>{activeDevice.label}</span>
+                <X size={11} className={styles.activeFilterChipClose} aria-hidden="true" />
+              </button>
+            )}
+
+            {sortBy !== 'newest' && (
+              <button
+                type="button"
+                className={styles.activeFilterChip}
+                onClick={() => setSortBy('newest')}
+                aria-label={`Reset sort from ${sortLabel} to Newest`}
+              >
+                <span>{sortLabel}</span>
+                <X size={11} className={styles.activeFilterChipClose} aria-hidden="true" />
+              </button>
+            )}
+          </div>
 
           <div className={styles.commandControls}>
             {filter === 'media' && (
@@ -288,37 +328,6 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
             )}
           </div>
         </div>
-
-        {hasActiveFilter && (
-          <div className={styles.mobileActiveFilterRow}>
-            <button
-              type="button"
-              className={styles.mobileActiveFilterChip}
-              onClick={() => {
-                setDeviceFilter('all');
-                setSortBy('newest');
-              }}
-              aria-label="Clear active filters"
-            >
-              {activeDevice && (
-                <span
-                  className={styles.deviceDot}
-                  style={{ backgroundColor: activeDevice.dotColor }}
-                  aria-hidden="true"
-                />
-              )}
-              <span>
-                {[
-                  activeDevice ? activeDevice.label : null,
-                  sortBy !== 'newest' ? sortLabel : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-              <X size={12} aria-hidden="true" />
-            </button>
-          </div>
-        )}
 
         {selectedIds.length > 0 && (
           <div className={styles.bulkBar}>
