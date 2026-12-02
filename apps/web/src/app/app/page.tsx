@@ -1181,6 +1181,8 @@ export default function WorkspacePage() {
               onBulkDelete={onBulkDeleteItems}
               onEditItem={onEditItemModal}
               onDeleteItem={onDeleteItemById}
+              onTriggerUpload={onTriggerUpload}
+              uploadDisabled={sending || isOffline}
             />
           ) : (
             <WorkspaceStream
