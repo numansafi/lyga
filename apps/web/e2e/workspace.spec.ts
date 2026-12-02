@@ -68,8 +68,8 @@ test.describe('Authenticated Workspace E2EE Flow (/app)', () => {
     await searchInput.fill(uniqueNote);
     await expect(page.getByText(uniqueNote)).toBeVisible();
 
-    // Switch back to All, check mobile viewport overflow
-    await page.getByRole('tab', { name: /All/i }).click();
+    // Switch back to Feed, check mobile viewport overflow
+    await page.getByRole('tab', { name: /Feed/i }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth
