@@ -110,12 +110,9 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
             My Lyga
           </h1>
           <div className={styles.chatSub}>
-            <span className={styles.chatSubEncrypted}>
-              <Lock size={11} aria-hidden="true" />
-              <span>
-                <span className={styles.hideMobile}>End-to-end </span>
-                <span className={styles.chatSubEncryptedWord}>encrypted</span>
-              </span>
+            <span className={styles.chatSubEncrypted} title="End-to-end encrypted">
+              <Lock size={10} aria-hidden="true" />
+              <span>Encrypted</span>
             </span>
           </div>
         </div>
