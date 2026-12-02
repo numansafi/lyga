@@ -351,6 +351,20 @@ export function isOwnFeedItem(
   return !hasDuplicateMyName && item.meta.senderLabel === myDeviceName;
 }
 
+export function parseTabFilter(raw: string | null | undefined): TabFilter {
+  switch (raw) {
+    case 'all':
+    case 'text':
+    case 'link':
+    case 'code':
+    case 'media':
+    case 'file':
+      return raw;
+    default:
+      return 'all';
+  }
+}
+
 export function formatExpiryRemaining(
   expiresAt: string | null,
   nowMs = Date.now()

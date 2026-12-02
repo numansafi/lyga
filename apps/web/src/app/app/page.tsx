@@ -15,6 +15,7 @@ import {
   buildDeviceOptions,
   computeVaultBreakdown,
   countFeedKinds,
+  parseTabFilter,
   type DecryptedFeedItem,
   type TabFilter,
 } from '@/lib/mvp/feed-selectors';
@@ -86,6 +87,28 @@ export default function WorkspacePage() {
   const [hkdfKey, setHkdfKey] = useState<CryptoKey | null>(null);
   const [pairUrl, setPairUrl] = useState('');
   const [filter, setFilter] = useState<TabFilter>('all');
+
+  useEffect(() => {
+    try {
+      const saved = parseTabFilter(window.sessionStorage.getItem('lyga:active-tab'));
+      if (saved !== 'all') setFilter(saved);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const selectFilter = useCallback((next: TabFilter) => {
+    setFilter(next);
+    try {
+      if (next === 'all') {
+        window.sessionStorage.removeItem('lyga:active-tab');
+      } else {
+        window.sessionStorage.setItem('lyga:active-tab', next);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [deviceFilter, setDeviceFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'largest'>('newest');
@@ -1023,7 +1046,7 @@ export default function WorkspacePage() {
           filter={filter}
           searchOpen={allSearchOpen}
           onToggleSearch={onToggleAllSearch}
-          onSelectFilter={setFilter}
+          onSelectFilter={selectFilter}
           onOpenDevicesModal={onOpenDevicesModal}
           mobileAccountMenu={mobileAccountMenu}
         />
@@ -1249,7 +1272,7 @@ export default function WorkspacePage() {
         usedBytes={usedBytes}
         workspaceLimits={workspaceLimits}
         vaultBreakdown={vaultBreakdown}
-        onSelectFilter={setFilter}
+        onSelectFilter={selectFilter}
         devices={devices}
         deviceId={deviceId}
         deviceOptionMap={deviceOptionMap}
