@@ -192,7 +192,7 @@ export function WorkspaceComposer({
           className={`${styles.composerBar} ${isCompactPill ? styles.composerBarCentered : ''}`}
         >
           <div className={styles.attachMenuWrap} ref={attachMenuWrapRef}>
-            {!isTouchDevice && attachMenuOpen && (
+            {attachMenuOpen && (
               <div
                 ref={attachPopoverRef}
                 className={styles.attachPopover}
@@ -219,49 +219,62 @@ export function WorkspaceComposer({
                   items[nextIdx]?.focus();
                 }}
               >
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={styles.attachPopoverItem}
-                  onClick={() => handleAttachAction(() => mediaInputRef.current?.click())}
-                >
-                  <span
-                    className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
-                    aria-hidden="true"
+                {isTouchDevice ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.attachPopoverItem}
+                    onClick={() => handleAttachAction(() => fileInputRef.current?.click())}
                   >
-                    <ImageIcon size={16} />
-                  </span>
-                  <span>Photos &amp; Videos</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={styles.attachPopoverItem}
-                  onClick={() => handleAttachAction(() => docsInputRef.current?.click())}
-                >
-                  <span
-                    className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
-                    aria-hidden="true"
-                  >
-                    <FileText size={16} />
-                  </span>
-                  <span>Browse Files</span>
-                </button>
+                    <span
+                      className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
+                      aria-hidden="true"
+                    >
+                      <UploadCloud size={16} />
+                    </span>
+                    <span>Upload</span>
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={styles.attachPopoverItem}
+                      onClick={() => handleAttachAction(() => mediaInputRef.current?.click())}
+                    >
+                      <span
+                        className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
+                        aria-hidden="true"
+                      >
+                        <ImageIcon size={16} />
+                      </span>
+                      <span>Photos &amp; Videos</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={styles.attachPopoverItem}
+                      onClick={() => handleAttachAction(() => docsInputRef.current?.click())}
+                    >
+                      <span
+                        className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
+                        aria-hidden="true"
+                      >
+                        <FileText size={16} />
+                      </span>
+                      <span>Browse Files</span>
+                    </button>
+                  </>
+                )}
               </div>
             )}
             <button
               ref={attachBtnRef}
               type="button"
-              className={`${styles.attachBtn} ${!isTouchDevice && attachMenuOpen ? styles.attachBtnOpen : ''}`}
-              aria-label={
-                isTouchDevice
-                  ? 'Attach files'
-                  : attachMenuOpen
-                    ? 'Close attachment menu'
-                    : 'Open attachment menu'
-              }
-              aria-expanded={isTouchDevice ? undefined : attachMenuOpen}
-              aria-haspopup={isTouchDevice ? undefined : 'menu'}
+              className={`${styles.attachBtn} ${attachMenuOpen ? styles.attachBtnOpen : ''}`}
+              aria-label={attachMenuOpen ? 'Close attachment menu' : 'Open attachment menu'}
+              aria-expanded={attachMenuOpen}
+              aria-haspopup="menu"
               disabled={sending}
               onKeyDown={(e) => {
                 if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
@@ -269,16 +282,6 @@ export function WorkspaceComposer({
                 }
               }}
               onClick={() => {
-                if (isTouchDevice) {
-                  const keyboardOpen =
-                    document.documentElement.dataset.kb === 'open' ||
-                    document.activeElement === textareaRef.current;
-                  textareaRef.current?.blur();
-                  setAttachMenuOpen(false);
-                  if (keyboardOpen) return;
-                  fileInputRef.current?.click();
-                  return;
-                }
                 textareaRef.current?.blur();
                 setAttachMenuOpen((prev) => !prev);
               }}
