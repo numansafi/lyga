@@ -458,6 +458,16 @@
   color: #ffffff;
 }
 
+.bubbleMenuItem[data-active="true"] {
+  background: rgba(17, 94, 89, 0.55);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.bubbleMenuItem[data-active="true"] .deviceMenuMeta {
+  color: #5eead4;
+}
+
 .bubbleMenuItem[data-danger="true"] {
   color: #f87171;
 }
@@ -2175,6 +2185,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.deviceMenuMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(204, 251, 241, 0.58);
 }
 
 .searchBox {

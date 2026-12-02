@@ -254,6 +254,9 @@ export default function WorkspacePage() {
   useEffect(() => {
     setSelectedIds([]);
     setAttachMenuOpen(false);
+    if (filter !== 'all' && streamRef.current) {
+      streamRef.current.scrollTop = 0;
+    }
   }, [filter]);
 
   const newestItemId = items[0]?.raw.id ?? null;
