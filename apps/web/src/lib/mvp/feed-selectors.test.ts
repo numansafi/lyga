@@ -79,19 +79,37 @@ describe('mvp feed-selectors', () => {
     assert.equal(getDateGroupLabel(today), 'Today');
   });
 
-  it('keeps distinct device options and color_slot parity when devices share the same OS label', async () => {
+  it('keeps distinct device options, disambiguates duplicate labels, counts items, and preserves color_slot parity', async () => {
     const { buildDeviceOptions } = await import('./feed-selectors.ts');
     const { DEVICE_PEER_COLORS } = await import('./constants.ts');
+    const sampleItems = [
+      {
+        raw: { id: '1', kind: 'text', created_at: '2026-12-01T10:00:00Z', size_bytes: 10 },
+        meta: { senderDeviceId: 'd1', senderLabel: 'Windows PC · Chrome' },
+      },
+      {
+        raw: { id: '2', kind: 'text', created_at: '2026-12-01T10:01:00Z', size_bytes: 10 },
+        meta: { senderDeviceId: 'd2', senderLabel: 'Windows PC · Chrome' },
+      },
+      {
+        raw: { id: '3', kind: 'text', created_at: '2026-12-01T10:02:00Z', size_bytes: 10 },
+        meta: {},
+      },
+    ] as unknown as Parameters<typeof buildDeviceOptions>[1];
     const opts = buildDeviceOptions(
       [
         { id: 'd1', label: 'Windows PC · Chrome', color_slot: 0 },
         { id: 'd2', label: 'Windows PC · Chrome', color_slot: 2 },
       ],
-      [],
+      sampleItems,
       'd1',
       'Windows PC · Chrome'
     );
     assert.equal(opts.length, 2);
+    assert.equal(opts.find((o) => o.id === 'd1')?.label, 'Windows PC · Chrome');
+    assert.equal(opts.find((o) => o.id === 'd2')?.label, 'Windows PC · Chrome (2)');
+    assert.equal(opts.find((o) => o.id === 'd1')?.count, 2);
+    assert.equal(opts.find((o) => o.id === 'd2')?.count, 1);
     assert.equal(opts.find((o) => o.id === 'd1')?.dotColor, '#2dd4bf');
     assert.equal(opts.find((o) => o.id === 'd2')?.dotColor, DEVICE_PEER_COLORS[2]);
   });

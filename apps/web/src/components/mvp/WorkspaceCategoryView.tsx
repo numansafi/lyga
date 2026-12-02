@@ -197,7 +197,12 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
               <Menu.Dropdown className={styles.bubbleMenuDropdown}>
                 <Menu.Item
                   className={styles.bubbleMenuItem}
-                  rightSection={deviceFilter === 'all' ? <Check size={13} /> : null}
+                  data-active={deviceFilter === 'all' ? 'true' : undefined}
+                  rightSection={
+                    <span className={styles.deviceMenuMeta}>
+                      {deviceOptions.reduce((sum, d) => sum + d.count, 0)}
+                    </span>
+                  }
                   onClick={() => setDeviceFilter('all')}
                 >
                   All devices
@@ -206,6 +211,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
                   <Menu.Item
                     key={dev.id}
                     className={styles.bubbleMenuItem}
+                    data-active={deviceFilter === dev.id ? 'true' : undefined}
                     leftSection={
                       <span
                         className={styles.deviceDot}
@@ -213,7 +219,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
                         aria-hidden="true"
                       />
                     }
-                    rightSection={deviceFilter === dev.id ? <Check size={13} /> : null}
+                    rightSection={<span className={styles.deviceMenuMeta}>{dev.count}</span>}
                     onClick={() => setDeviceFilter(dev.id)}
                   >
                     {dev.label}

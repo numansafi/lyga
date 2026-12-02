@@ -21,6 +21,7 @@ export interface DeviceOption {
   id: string;
   label: string;
   dotColor: string;
+  count: number;
 }
 
 export interface LinkPreviewInfo {
@@ -185,9 +186,20 @@ export function buildDeviceOptions(
   deviceId: string | null,
   myDeviceName: string
 ): DeviceOption[] {
+  const countsByDevice = new Map<string, number>();
+  for (const it of items) {
+    const sid = it.meta.senderDeviceId ?? deviceId ?? '';
+    if (sid) countsByDevice.set(sid, (countsByDevice.get(sid) ?? 0) + 1);
+  }
+
   const opts: DeviceOption[] = [];
   if (deviceId) {
-    opts.push({ id: deviceId, label: myDeviceName, dotColor: '#2dd4bf' });
+    opts.push({
+      id: deviceId,
+      label: myDeviceName,
+      dotColor: '#2dd4bf',
+      count: countsByDevice.get(deviceId) ?? 0,
+    });
   }
   const seen = new Set<string>(deviceId ? [deviceId] : []);
 
@@ -199,6 +211,7 @@ export function buildDeviceOptions(
         id: dev.id,
         label: dev.label,
         dotColor: DEVICE_PEER_COLORS[slot],
+        count: countsByDevice.get(dev.id) ?? 0,
       });
     }
   }
@@ -212,11 +225,18 @@ export function buildDeviceOptions(
         id: sid,
         label: it.meta.senderLabel || 'Paired device',
         dotColor: DEVICE_PEER_COLORS[slot],
+        count: countsByDevice.get(sid) ?? 0,
       });
     }
   }
 
-  return opts;
+  const labelCounts = new Map<string, number>();
+  return opts.map((opt) => {
+    const key = opt.label.trim().toLowerCase();
+    const seenCount = (labelCounts.get(key) ?? 0) + 1;
+    labelCounts.set(key, seenCount);
+    return seenCount === 1 ? opt : { ...opt, label: `${opt.label} (${seenCount})` };
+  });
 }
 
 export function buildCategoryGroups(params: {
