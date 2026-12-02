@@ -696,7 +696,7 @@
 }
 
 .fileIconWrap {
-  width: 30px;
+  width: 34px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -704,10 +704,21 @@
 
 .fileIconWrap :global(.darkFileBadge),
 .fileIconWrap > div {
-  width: 30px;
-  height: 32px;
+  width: 34px;
+  height: 36px;
   border-radius: 8px;
-  padding: 2px;
+  padding: 0;
+}
+
+.fileIconWrap svg {
+  width: 14px;
+  height: 14px;
+}
+
+.fileIconWrap .darkFileExt {
+  height: 12px;
+  font-size: 7.5px;
+  letter-spacing: 0.04em;
 }
 
 .saveBtnIn {
@@ -1291,39 +1302,96 @@
 }
 
 .darkFileBadge {
+  --badge-fg: #99f6e4;
+  --badge-tint: rgba(94, 234, 212, 0.14);
   width: 38px;
-  height: 44px;
-  border-radius: 10px;
-  background: #08201d;
-  border: 1.5px solid rgba(94, 234, 212, 0.36);
-  color: #99f6e4;
+  height: 42px;
+  border-radius: 9px;
+  background: #0b1413;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--badge-fg);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  padding: 7px 4px 5px;
   flex-shrink: 0;
 }
 
+.darkFileIconTop {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--badge-fg);
+}
+
 .darkFileBadge[data-tone='pdf'] {
-  border-color: rgba(248, 113, 113, 0.45);
-  color: #fca5a5;
+  --badge-fg: #fca5a5;
+  --badge-tint: rgba(248, 113, 113, 0.14);
+}
+
+.darkFileBadge[data-tone='video'] {
+  --badge-fg: #93c5fd;
+  --badge-tint: rgba(96, 165, 250, 0.14);
+}
+
+.darkFileBadge[data-tone='audio'] {
+  --badge-fg: #f0abfc;
+  --badge-tint: rgba(232, 121, 249, 0.14);
 }
 
 .darkFileBadge[data-tone='zip'] {
-  border-color: rgba(251, 191, 36, 0.45);
-  color: #fcd34d;
+  --badge-fg: #fcd34d;
+  --badge-tint: rgba(251, 191, 36, 0.14);
 }
 
 .darkFileBadge[data-tone='doc'] {
-  border-color: rgba(125, 211, 252, 0.4);
-  color: #7dd3fc;
+  --badge-fg: #7dd3fc;
+  --badge-tint: rgba(125, 211, 252, 0.14);
+}
+
+.darkFileBadge[data-tone='sheet'] {
+  --badge-fg: #86efac;
+  --badge-tint: rgba(74, 222, 128, 0.14);
+}
+
+.darkFileBadge[data-tone='slides'] {
+  --badge-fg: #fdba74;
+  --badge-tint: rgba(251, 146, 60, 0.14);
+}
+
+.darkFileBadge[data-tone='code'] {
+  --badge-fg: #c4b5fd;
+  --badge-tint: rgba(167, 139, 250, 0.14);
+}
+
+.darkFileBadge[data-tone='design'] {
+  --badge-fg: #f9a8d4;
+  --badge-tint: rgba(244, 114, 182, 0.14);
+}
+
+.darkFileBadge[data-tone='pkg'] {
+  --badge-fg: #cbd5e1;
+  --badge-tint: rgba(148, 163, 184, 0.14);
+}
+
+.darkFileBadge[data-tone='other'] {
+  --badge-fg: #94a3b8;
+  --badge-tint: rgba(148, 163, 184, 0.10);
 }
 
 .darkFileExt {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  width: 100%;
+  height: 14px;
+  background: var(--badge-tint);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--badge-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   line-height: 1;
 }

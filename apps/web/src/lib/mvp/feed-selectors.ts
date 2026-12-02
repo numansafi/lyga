@@ -34,7 +34,7 @@ export interface LinkPreviewInfo {
 }
 
 export const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'avif', 'heic', 'heif']);
-const VIDEO_EXTS = new Set(['mp4', 'mov', 'webm', 'm4v']);
+export const VIDEO_EXTS = new Set(['mp4', 'mov', 'webm', 'm4v']);
 const TEXT_EXTS = new Set([
   'txt',
   'md',
