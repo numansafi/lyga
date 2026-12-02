@@ -6,6 +6,8 @@ import { Modal } from '@mantine/core';
 import {
   Archive,
   Check,
+  ChevronRight,
+  Clock,
   Copy,
   Download,
   Eraser,
@@ -455,76 +457,136 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
     </div>
   );
 
-  const renderStorageCard = () => (
-    <div className={styles.railSection}>
-      <div className={styles.storageRow}>
-        <span>Storage</span>
-        <span>
-          {formatBytes(usedBytes)} / {formatBytes(workspaceLimits.maxStorageBytes)}
-        </span>
-      </div>
-      <div className={styles.vaultBarTrack} aria-hidden="true">
-        {vaultBreakdown.mediaPct > 0 && (
+  const renderStorageCard = () => {
+    const planConfig = workspaceLimits.plan === 'pro' ? PLANS.pro : PLANS.free;
+    const maxBytes = Math.max(1, workspaceLimits.maxStorageBytes);
+    const freeBytes = Math.max(0, maxBytes - usedBytes);
+    const usedPct = Math.min(100, (usedBytes / maxBytes) * 100);
+    const pctLabel =
+      usedBytes === 0
+        ? '0% used'
+        : usedPct < 0.1
+          ? '< 0.1% used'
+          : `${usedPct >= 10 ? Math.round(usedPct) : usedPct.toFixed(1)}% used`;
+    const isNearLimit = usedPct >= 80;
+
+    const segmentWidth = (bytes: number) =>
+      bytes > 0 ? `${Math.max(1.5, Math.min(100, (bytes / maxBytes) * 100))}%` : '0%';
+
+    const categories = [
+      {
+        filter: 'media' as const,
+        label: 'Photos & Videos',
+        toneClass: styles.vaultToneMedia,
+        bytes: vaultBreakdown.mediaBytes,
+        count: vaultBreakdown.mediaCount,
+      },
+      {
+        filter: 'file' as const,
+        label: 'Files & PDFs',
+        toneClass: styles.vaultToneFiles,
+        bytes: vaultBreakdown.fileBytes,
+        count: vaultBreakdown.fileCount,
+      },
+      {
+        filter: 'text' as const,
+        label: 'Notes & Links',
+        toneClass: styles.vaultToneNotes,
+        bytes: vaultBreakdown.noteBytes,
+        count: vaultBreakdown.noteCount,
+      },
+    ];
+
+    return (
+      <div className={styles.railSection}>
+        <div className={styles.storageHeader}>
+          <div className={styles.storageRow}>
+            <span>Storage</span>
+            <span
+              className={styles.storagePctBadge}
+              data-warning={isNearLimit ? 'true' : undefined}
+            >
+              {pctLabel}
+            </span>
+          </div>
+
+          <div className={styles.storageHeroRow}>
+            <div className={styles.storageUsedGroup}>
+              <span className={styles.storageUsedValue}>{formatBytes(usedBytes)}</span>
+              <span className={styles.storageOfTotal}>of {planConfig.maxStorageLabel}</span>
+            </div>
+            <span className={styles.storageFreeValue}>{formatBytes(freeBytes)} free</span>
+          </div>
+
           <div
-            className={`${styles.vaultSeg} ${styles.vaultToneMedia}`}
-            style={{ width: `${vaultBreakdown.mediaPct}%` }}
-          />
-        )}
-        {vaultBreakdown.filePct > 0 && (
-          <div
-            className={`${styles.vaultSeg} ${styles.vaultToneFiles}`}
-            style={{ width: `${vaultBreakdown.filePct}%` }}
-          />
-        )}
-        {vaultBreakdown.notePct > 0 && (
-          <div
-            className={`${styles.vaultSeg} ${styles.vaultToneNotes}`}
-            style={{ width: `${vaultBreakdown.notePct}%` }}
-          />
-        )}
+            className={styles.vaultBarTrack}
+            role="progressbar"
+            aria-label="Storage used"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Number(usedPct.toFixed(1))}
+          >
+            {vaultBreakdown.mediaBytes > 0 && (
+              <div
+                className={`${styles.vaultSeg} ${styles.vaultToneMedia}`}
+                style={{ width: segmentWidth(vaultBreakdown.mediaBytes) }}
+              />
+            )}
+            {vaultBreakdown.fileBytes > 0 && (
+              <div
+                className={`${styles.vaultSeg} ${styles.vaultToneFiles}`}
+                style={{ width: segmentWidth(vaultBreakdown.fileBytes) }}
+              />
+            )}
+            {vaultBreakdown.noteBytes > 0 && (
+              <div
+                className={`${styles.vaultSeg} ${styles.vaultToneNotes}`}
+                style={{ width: segmentWidth(vaultBreakdown.noteBytes) }}
+              />
+            )}
+          </div>
+        </div>
+
+        <div className={styles.vaultList}>
+          {categories.map((cat) => (
+            <button
+              key={cat.filter}
+              type="button"
+              className={styles.vaultItemBtn}
+              data-empty={cat.count === 0 ? 'true' : undefined}
+              onClick={() => onSelectFilter(cat.filter)}
+            >
+              <span className={styles.vaultItemLeft}>
+                <span className={`${styles.vaultSwatch} ${cat.toneClass}`} />
+                <span>{cat.label}</span>
+              </span>
+              <span className={styles.vaultItemValue}>
+                <span className={styles.vaultItemCount}>
+                  {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'}
+                </span>
+                <span className={styles.vaultItemSize}>{formatBytes(cat.bytes)}</span>
+                <ChevronRight size={12} className={styles.vaultItemChevron} aria-hidden="true" />
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className={styles.vaultDivider} />
+
+        <div className={styles.vaultMetaRow}>
+          <span className={styles.vaultMetaLabel}>
+            <Clock size={12} aria-hidden="true" />
+            <span>
+              {workspaceLimits.expiryDays === null
+                ? "Uploads don't expire"
+                : `Auto-delete: ${workspaceLimits.expiryDays} days`}
+            </span>
+          </span>
+          <span>Up to {planConfig.maxFileLabel} per file</span>
+        </div>
       </div>
-      <div className={styles.vaultList}>
-        <button type="button" className={styles.vaultItemBtn} onClick={() => onSelectFilter('media')}>
-          <span className={styles.vaultItemLeft}>
-            <span className={`${styles.vaultSwatch} ${styles.vaultToneMedia}`} />
-            <span>Photos &amp; Videos</span>
-          </span>
-          <span className={styles.vaultItemValue}>
-            {formatBytes(vaultBreakdown.mediaBytes)} ({vaultBreakdown.mediaCount})
-          </span>
-        </button>
-        <button type="button" className={styles.vaultItemBtn} onClick={() => onSelectFilter('file')}>
-          <span className={styles.vaultItemLeft}>
-            <span className={`${styles.vaultSwatch} ${styles.vaultToneFiles}`} />
-            <span>Files &amp; PDFs</span>
-          </span>
-          <span className={styles.vaultItemValue}>
-            {formatBytes(vaultBreakdown.fileBytes)} ({vaultBreakdown.fileCount})
-          </span>
-        </button>
-        <button type="button" className={styles.vaultItemBtn} onClick={() => onSelectFilter('text')}>
-          <span className={styles.vaultItemLeft}>
-            <span className={`${styles.vaultSwatch} ${styles.vaultToneNotes}`} />
-            <span>Notes &amp; Links</span>
-          </span>
-          <span className={styles.vaultItemValue}>
-            {formatBytes(vaultBreakdown.noteBytes)} ({vaultBreakdown.noteCount})
-          </span>
-        </button>
-      </div>
-      <div className={styles.vaultDivider} />
-      <div className={styles.vaultMetaRow}>
-        <span>
-          {workspaceLimits.expiryDays === null
-            ? 'Files: Never expire'
-            : `Auto-delete: After ${workspaceLimits.expiryDays} days`}
-        </span>
-        <span>
-          Max {workspaceLimits.plan === 'pro' ? PLANS.pro.maxFileLabel : PLANS.free.maxFileLabel} / file
-        </span>
-      </div>
-    </div>
-  );
+    );
+  };
 
   const renderDeviceCard = () => (
     <div className={styles.railSection}>

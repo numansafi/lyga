@@ -2171,23 +2171,79 @@
   background: rgba(45, 212, 191, 0.22);
 }
 
+.storageHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .storageRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-size: 12.5px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   color: #f0fdfa;
 }
 
+.storagePctBadge {
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(240, 253, 250, 0.07);
+  color: var(--app-text-muted);
+}
+
+.storagePctBadge[data-warning='true'] {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+
+.storageHeroRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.storageUsedGroup {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.storageUsedValue {
+  font-size: 20px;
+  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: #f0fdfa;
+}
+
+.storageOfTotal {
+  font-size: 12px;
+  color: var(--app-text-muted);
+}
+
+.storageFreeValue {
+  font-size: 12px;
+  color: var(--app-text-muted);
+  white-space: nowrap;
+}
+
 .vaultBarTrack {
-  height: 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  height: 14px;
+  border-radius: 5px;
+  background: rgba(240, 253, 250, 0.05);
+  border: 1px solid rgba(240, 253, 250, 0.1);
   overflow: hidden;
   display: flex;
-  gap: 2px;
 }
 
 @keyframes vaultBarGrow {
@@ -2201,7 +2257,8 @@
 
 .vaultSeg {
   height: 100%;
-  border-radius: 999px;
+  flex-shrink: 0;
+  min-width: 4px;
   transform-origin: left;
   animation: vaultBarGrow 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   transition: width 220ms ease;
@@ -2210,14 +2267,16 @@
 .vaultList {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
+  margin: 0 -6px;
 }
 
 .vaultItemBtn {
   appearance: none;
   border: 0;
   background: transparent;
-  padding: 2px 0;
+  padding: 5px 8px;
+  border-radius: 8px;
   width: 100%;
   display: flex;
   align-items: center;
@@ -2226,10 +2285,25 @@
   font-size: 12px;
   cursor: pointer;
   text-align: left;
+  transition: background-color 140ms ease, opacity 140ms ease, transform 120ms ease;
 }
 
-.vaultItemBtn:hover .vaultItemLeft {
-  color: #f0fdfa;
+.vaultItemBtn[data-empty='true'] {
+  opacity: 0.45;
+}
+
+@media (hover: hover) {
+  .vaultItemBtn:hover {
+    opacity: 1;
+    background: rgba(240, 253, 250, 0.05);
+  }
+  .vaultItemBtn:hover .vaultItemLeft {
+    color: #f0fdfa;
+  }
+  .vaultItemBtn:hover .vaultItemChevron {
+    opacity: 1;
+    transform: translateX(1px);
+  }
 }
 
 .vaultItemLeft {
@@ -2241,16 +2315,37 @@
 }
 
 .vaultSwatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
   flex-shrink: 0;
 }
 
 .vaultItemValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: #ecfdf5;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+.vaultItemCount {
+  color: var(--app-text-muted);
+  font-weight: 400;
+}
+
+.vaultItemSize {
+  min-width: 52px;
+  text-align: right;
+  color: #f0fdfa;
+  font-weight: 550;
+}
+
+.vaultItemChevron {
+  opacity: 0;
+  color: var(--app-text-muted);
+  transition: opacity 140ms ease, transform 140ms ease;
 }
 
 .vaultDivider {
@@ -2262,13 +2357,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 11.5px;
   color: var(--app-text-muted);
+}
+
+.vaultMetaLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .vaultMetaRow span:last-child {
   color: #ecfdf5;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .categoryView {
