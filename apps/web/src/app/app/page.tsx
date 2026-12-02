@@ -1047,8 +1047,6 @@ export default function WorkspacePage() {
         )}
 
         <WorkspaceHeader
-          deviceCount={deviceCount}
-          maxDevices={workspace?.max_devices ?? 2}
           totalItems={items.length}
           counts={counts}
           filter={filter}

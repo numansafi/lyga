@@ -43,14 +43,21 @@
 .chatIdentity {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+}
+
+.chatIdentityText {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 
 .chatAvatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
   background: rgba(45, 212, 191, 0.14);
   border: 1px solid rgba(45, 212, 191, 0.3);
   display: grid;
@@ -63,6 +70,7 @@
   font-weight: 700;
   color: #ffffff;
   line-height: 1.25;
+  white-space: nowrap;
 }
 
 .chatSub {
@@ -3676,7 +3684,11 @@
   }
 
   .chatIdentity {
-    gap: 10px;
+    gap: 8px;
+  }
+
+  .chatIdentityText {
+    gap: 8px;
   }
 
   .hideMobile {
@@ -3688,8 +3700,9 @@
   }
 
   .chatAvatar {
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
   }
 
   .chatSub {
