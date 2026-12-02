@@ -1,7 +1,7 @@
 'use client';
 
-import { Fragment, memo, useEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { Lock, Search, Smartphone } from 'lucide-react';
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { ArrowLeft, Lock, Search, Smartphone } from 'lucide-react';
 import type { FeedItemKind } from '@/lib/mvp/constants';
 import type { TabFilter } from '@/lib/mvp/feed-selectors';
 import styles from '@/app/app/Workspace.module.css';
@@ -40,6 +40,22 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
   mobileAccountMenu,
 }: WorkspaceHeaderProps) {
   const searchWrapRef = useRef<HTMLDivElement>(null);
+  const headerRightRef = useRef<HTMLDivElement>(null);
+  const [morphSize, setMorphSize] = useState<{ width: number; height: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (searchOpen) return;
+    const el = headerRightRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const width = Math.ceil(rect.width);
+    const height = Math.ceil(rect.height);
+    if (width > 0 && height > 0) {
+      setMorphSize((prev) =>
+        prev && prev.width === width && prev.height === height ? prev : { width, height }
+      );
+    }
+  }, [searchOpen, totalItems, counts, filter]);
 
   useEffect(() => {
     if (!searchOpen) return;
@@ -50,8 +66,34 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
       onCloseSearch();
     };
     document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
+    const searchPlaceholder =
+    filter === 'text'
+      ? 'Search notes…'
+      : filter === 'media'
+        ? 'Search media…'
+        : filter === 'link'
+          ? 'Search links…'
+          : filter === 'code'
+            ? 'Search code…'
+            : filter === 'file'
+              ? 'Search files…'
+              : 'Search Feed, Notes, Media, Links, Files…';
+
+  return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [searchOpen, searchQuery, onCloseSearch]);
+
+  const searchPlaceholder =
+    filter === 'text'
+      ? 'Search notes…'
+      : filter === 'media'
+        ? 'Search media…'
+        : filter === 'link'
+          ? 'Search links…'
+          : filter === 'code'
+            ? 'Search code…'
+            : filter === 'file'
+              ? 'Search files…'
+              : 'Search Feed, Notes, Media, Links, Files…';
 
   return (
     <header className={styles.chatHeader}>
@@ -89,14 +131,30 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
 
       <div className={styles.headerRight}>
         {searchOpen ? (
-          <div ref={searchWrapRef} className={styles.headerSearchMorph}>
-            <Search size={14} className={styles.headerSearchMorphIcon} aria-hidden="true" />
+          <div
+            ref={searchWrapRef}
+            className={styles.headerSearchMorph}
+            style={
+              morphSize
+                ? { width: `${morphSize.width}px`, height: `${morphSize.height}px` }
+                : undefined
+            }
+          >
+            <button
+              type="button"
+              onClick={onCloseSearch}
+              aria-label="Back to tabs"
+              title="Back to tabs"
+              className={styles.headerSearchBackBtn}
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+            </button>
             <input
               ref={searchInputRef}
               type="search"
               aria-label="Search all encrypted items"
               className={styles.headerSearchInput}
-              placeholder="Search Feed, Notes, Media, Links, Files…"
+              placeholder={searchPlaceholder}
               value={searchQuery}
               onChange={(e) => onSearchQueryChange(e.currentTarget.value)}
             />
@@ -114,60 +172,57 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
             )}
           </div>
         ) : (
-          <div
-            className={styles.filterStrip}
-            role="tablist"
-            aria-label="Filter messages"
-            onKeyDown={(e) => {
-              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-              const tabs = Array.from(
-                e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-              );
-              const idx = tabs.indexOf(e.target as HTMLButtonElement);
-              if (idx < 0 || tabs.length === 0) return;
-              e.preventDefault();
-              const nextIdx =
-                e.key === 'Home'
-                  ? 0
-                  : e.key === 'End'
-                    ? tabs.length - 1
-                    : e.key === 'ArrowRight'
-                      ? (idx + 1) % tabs.length
-                      : (idx - 1 + tabs.length) % tabs.length;
-              tabs[nextIdx]?.focus();
-              tabs[nextIdx]?.click();
-            }}
-          >
-            {(
-              [
-                ['all', 'Feed', totalItems],
-                ['text', 'Notes', counts.text + counts.code],
-                ['media', 'Media', counts.media],
-                ['link', 'Links', counts.link],
-                ['file', 'Files', counts.file],
-              ] as const
-            ).map(([key, label, count], idx) => (
-              <Fragment key={key}>
-                {idx === 1 && <span className={styles.filterDivider} aria-hidden="true" />}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === key}
-                  className={`${styles.filterBtn} ${filter === key ? styles.filterBtnActive : ''}`}
-                  onClick={() => onSelectFilter(key)}
-                >
-                  <span>{label}</span>
-                  {key !== 'all' && count > 0 && (
-                    <span className={styles.filterCount}>{count}</span>
-                  )}
-                </button>
-              </Fragment>
-            ))}
-          </div>
-        )}
-
-        <div className={styles.headerActions}>
-          {!searchOpen && (
+          <div ref={headerRightRef} className={styles.headerNavRow}>
+            <div
+              className={styles.filterStrip}
+              role="tablist"
+              aria-label="Filter messages"
+              onKeyDown={(e) => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+                const tabs = Array.from(
+                  e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                );
+                const idx = tabs.indexOf(e.target as HTMLButtonElement);
+                if (idx < 0 || tabs.length === 0) return;
+                e.preventDefault();
+                const nextIdx =
+                  e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                      ? tabs.length - 1
+                      : e.key === 'ArrowRight'
+                        ? (idx + 1) % tabs.length
+                        : (idx - 1 + tabs.length) % tabs.length;
+                tabs[nextIdx]?.focus();
+                tabs[nextIdx]?.click();
+              }}
+            >
+              {(
+                [
+                  ['all', 'Feed', totalItems],
+                  ['text', 'Notes', counts.text + counts.code],
+                  ['media', 'Media', counts.media],
+                  ['link', 'Links', counts.link],
+                  ['file', 'Files', counts.file],
+                ] as const
+              ).map(([key, label, count], idx) => (
+                <Fragment key={key}>
+                  {idx === 1 && <span className={styles.filterDivider} aria-hidden="true" />}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={filter === key}
+                    className={`${styles.filterBtn} ${filter === key ? styles.filterBtnActive : ''}`}
+                    onClick={() => onSelectFilter(key)}
+                  >
+                    <span>{label}</span>
+                    {key !== 'all' && count > 0 && (
+                      <span className={styles.filterCount}>{count}</span>
+                    )}
+                  </button>
+                </Fragment>
+              ))}
+            </div>
             <button
               type="button"
               className={styles.headerSearchBtn}
@@ -178,7 +233,10 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
             >
               <Search size={14} aria-hidden="true" />
             </button>
-          )}
+          </div>
+        )}
+
+        <div className={styles.headerActions}>
           <button
             type="button"
             className={styles.mobilePairBtn}
