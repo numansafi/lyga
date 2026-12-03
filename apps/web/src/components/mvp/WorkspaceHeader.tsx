@@ -78,6 +78,11 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
               ? 'Search files…'
               : 'Search Feed, Notes, Media, Links, Files…';
 
+  const handleGoToFeed = () => {
+    if (searchOpen) onCloseSearch();
+    if (filter !== 'all') onSelectFilter('all');
+  };
+
   return (
     <header className={styles.chatHeader}>
       <div className={styles.chatIdentity}>
@@ -99,7 +104,14 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
         </svg>
         <div className={styles.chatIdentityText}>
           <h1 className={styles.chatTitle}>
-            My Lyga
+            <button
+              type="button"
+              className={styles.chatTitleBtn}
+              onClick={handleGoToFeed}
+              title="Back to Feed"
+            >
+              My Lyga
+            </button>
           </h1>
           <div className={styles.chatSub}>
             <span className={styles.chatSubEncrypted} title="End-to-end encrypted">
