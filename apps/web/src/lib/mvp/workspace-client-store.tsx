@@ -110,11 +110,13 @@ export interface WorkspaceRailSlice {
     mediaCount: number;
     fileBytes: number;
     fileCount: number;
+    linkBytes: number;
+    linkCount: number;
     noteBytes: number;
     noteCount: number;
   };
   onSelectFilter: (filter: TabFilter) => void;
-  onClearCategory?: (category: 'media' | 'file' | 'text') => void;
+  onClearCategory?: (category: 'media' | 'file' | 'link' | 'text') => void;
   devices: Array<{ id: string; label: string }>;
   deviceId: string | null;
   deviceOptionMap: Map<string, DeviceOption>;
