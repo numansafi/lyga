@@ -41,10 +41,37 @@
 }
 
 .chatIdentity {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
+}
+
+.chatTitleBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.chatTitleBtn::after {
+  content: '';
+  position: absolute;
+  inset: -4px -6px;
+  border-radius: 10px;
+}
+
+.chatTitleBtn:focus-visible {
+  outline: 2px solid rgba(45, 212, 191, 0.7);
+  outline-offset: 4px;
 }
 
 .chatIdentityText {
