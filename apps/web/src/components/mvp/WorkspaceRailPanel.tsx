@@ -711,6 +711,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
               </div>
             );
           })}
+          <p className={styles.devicesHelperNote}>Each browser counts as its own device.</p>
         </div>
       )}
     </div>
