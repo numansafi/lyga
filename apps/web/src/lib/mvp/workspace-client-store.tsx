@@ -114,6 +114,7 @@ export interface WorkspaceRailSlice {
     noteCount: number;
   };
   onSelectFilter: (filter: TabFilter) => void;
+  onClearCategory?: (category: 'media' | 'file' | 'text') => void;
   devices: Array<{ id: string; label: string }>;
   deviceId: string | null;
   deviceOptionMap: Map<string, DeviceOption>;

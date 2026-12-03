@@ -450,13 +450,14 @@ export function useWorkspaceActions({
     }
   };
 
-  const handleBulkDelete = async () => {
-    if (selectedIds.length === 0) return;
-    const targets = Array.from(new Set(selectedIds));
-    setSelectedIds([]);
+  const deleteItemsByIds = async (rawIds: string[]) => {
+    if (rawIds.length === 0) return;
+    const targets = Array.from(new Set(rawIds));
+    const targetSet = new Set(targets);
+    setSelectedIds((curr) => curr.filter((id) => !targetSet.has(id)));
     markLocalMutation?.();
-    const targetItems = items.filter((it) => targets.includes(it.raw.id));
-    setItems((curr) => curr.filter((it) => !targets.includes(it.raw.id)));
+    const targetItems = items.filter((it) => targetSet.has(it.raw.id));
+    setItems((curr) => curr.filter((it) => !targetSet.has(it.raw.id)));
     const removedBytes = targetItems.reduce((sum, it) => sum + Number(it.raw.size_bytes || 0), 0);
     if (removedBytes > 0) {
       setUsedBytes((curr) => Math.max(0, curr - removedBytes));
@@ -504,6 +505,21 @@ export function useWorkspaceActions({
     } finally {
       for (const id of targets) inFlightDeleteIdsRef?.current.delete(id);
     }
+  };
+
+  const handleBulkDelete = async () => {
+    await deleteItemsByIds(selectedIds);
+  };
+
+  const handleClearCategory = async (category: 'media' | 'file' | 'text') => {
+    const matchingIds = items
+      .filter((it) => {
+        if (category === 'media') return it.raw.kind === 'media';
+        if (category === 'file') return it.raw.kind === 'file';
+        return it.raw.kind !== 'media' && it.raw.kind !== 'file';
+      })
+      .map((it) => it.raw.id);
+    await deleteItemsByIds(matchingIds);
   };
 
   const handleBulkDownload = async () => {
@@ -645,6 +661,7 @@ export function useWorkspaceActions({
     handleSaveEdit,
     toggleSelect,
     handleBulkDelete,
+    handleClearCategory,
     handleBulkDownload,
     handleDelete,
     handleUndoDelete,

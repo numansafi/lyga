@@ -149,6 +149,27 @@ describe('mvp feed-selectors', () => {
     assert.equal(opts.find((o) => o.id === 'd2')?.dotColor, DEVICE_PEER_COLORS[2]);
   });
 
+  it('orders the current device first while preserving relative peer order', async () => {
+    const { orderDevicesCurrentFirst } = await import('./feed-selectors.ts');
+    const devices = [
+      { id: 'surface', label: 'Surface · Edge' },
+      { id: 'peer-2', label: 'Work Laptop' },
+      { id: 'iphone', label: 'iPhone · Safari' },
+    ];
+    assert.deepEqual(
+      orderDevicesCurrentFirst(devices, 'iphone').map((d) => d.id),
+      ['iphone', 'surface', 'peer-2']
+    );
+    assert.deepEqual(
+      orderDevicesCurrentFirst(devices, 'surface').map((d) => d.id),
+      ['surface', 'peer-2', 'iphone']
+    );
+    assert.deepEqual(
+      orderDevicesCurrentFirst(devices, null).map((d) => d.id),
+      ['surface', 'peer-2', 'iphone']
+    );
+  });
+
   it('formats remaining expiry time and flags urgent items under 24h', async () => {
     const { formatExpiryRemaining } = await import('./feed-selectors.ts');
     const now = Date.parse('2026-11-28T12:00:00.000Z');

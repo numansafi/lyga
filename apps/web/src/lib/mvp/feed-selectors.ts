@@ -226,6 +226,20 @@ export function countFeedKinds(items: readonly FeedKindInput[]): Record<FeedItem
   return map;
 }
 
+export function orderDevicesCurrentFirst<T extends { id: string }>(
+  devices: readonly T[],
+  currentDeviceId: string | null
+): T[] {
+  if (!currentDeviceId || devices.length <= 1) {
+    return [...devices];
+  }
+  const idx = devices.findIndex((dev) => dev.id === currentDeviceId);
+  if (idx <= 0) {
+    return [...devices];
+  }
+  return [devices[idx], ...devices.slice(0, idx), ...devices.slice(idx + 1)];
+}
+
 export function buildDeviceOptions(
   devices: Array<{ id: string; label: string; color_slot?: number | null }>,
   items: DecryptedFeedItem[],

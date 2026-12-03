@@ -1003,6 +1003,7 @@
   position: relative;
   width: 100%;
   overflow: visible;
+  isolation: isolate;
 }
 
 .swipeForeground {
@@ -1012,7 +1013,6 @@
   width: 100%;
   touch-action: pan-y;
   transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
-  will-change: transform;
 }
 
 .msgOut .swipeForeground {
@@ -1025,6 +1025,7 @@
 
 .swipeTray {
   display: none;
+  visibility: hidden;
   position: absolute;
   top: 0;
   bottom: 0;
@@ -1037,8 +1038,9 @@
   transform: scale(0.85);
   pointer-events: none;
   transition:
-    opacity 180ms cubic-bezier(0.32, 0.72, 0, 1),
-    transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+    opacity 120ms ease-out,
+    transform 120ms ease-out,
+    visibility 0s linear 120ms;
 }
 
 .msgIn .swipeTray {
@@ -1048,9 +1050,14 @@
 }
 
 .swipeTrayVisible {
+  visibility: visible;
   opacity: 1;
   transform: scale(1);
   pointer-events: auto;
+  transition:
+    opacity 180ms cubic-bezier(0.32, 0.72, 0, 1),
+    transform 180ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s;
 }
 
 .swipeTrayBtn {
@@ -1116,6 +1123,11 @@
 @media (hover: none), (max-width: 920px) {
   .swipeViewport {
     overflow: hidden;
+  }
+
+  .swipeForeground {
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
   }
 
   .bubbleHoverActions {
@@ -2696,7 +2708,7 @@
 }
 
 .vaultBarTrack {
-  height: 3px;
+  height: 6px;
   border-radius: 99px;
   background: rgba(240, 253, 250, 0.08);
   overflow: hidden;
@@ -2754,14 +2766,62 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 9px 10px;
+  padding: 6px;
   border-radius: 8px;
   background: #121a18;
   border: 1px solid rgba(240, 253, 250, 0.06);
 }
 
+.storageWarningStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  background: rgba(245, 158, 11, 0.09);
+  border: 1px solid rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.storageWarningStrip[data-full='true'] {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.24);
+  color: #f87171;
+}
+
+.storageWarningLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  min-width: 0;
+}
+
+.storageReviewBtn {
+  appearance: none;
+  border: 0;
+  background: rgba(240, 253, 250, 0.08);
+  color: #f0fdfa;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease;
+}
+
+@media (hover: hover) {
+  .storageReviewBtn:hover {
+    background: rgba(240, 253, 250, 0.14);
+  }
+}
+
 .storageBreakdownFoot {
-  padding-top: 6px;
+  padding: 6px 6px 2px;
   border-top: 1px solid rgba(240, 253, 250, 0.06);
   font-size: 11px;
   color: var(--app-text-muted);
@@ -2788,28 +2848,90 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 0 -6px;
+}
+
+.vaultRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
 .vaultItemBtn {
   appearance: none;
   border: 0;
   background: transparent;
-  padding: 5px 8px;
-  border-radius: 8px;
-  width: 100%;
+  padding: 6px;
+  border-radius: 7px;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
   text-align: left;
-  transition: background-color 140ms ease, opacity 140ms ease, transform 120ms ease;
+  transition: background-color 140ms ease, transform 120ms ease;
 }
 
-.vaultItemBtn[data-empty='true'] {
-  opacity: 0.45;
+.vaultClearBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--app-text-muted);
+  padding: 6px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.vaultClearBtn[data-confirm='true'] {
+  padding: 4px 7px;
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+}
+
+@media (hover: hover) {
+  .vaultClearBtn {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .vaultRow:hover .vaultClearBtn,
+  .vaultRow:focus-within .vaultClearBtn,
+  .vaultClearBtn:focus-visible,
+  .vaultClearBtn[data-confirm='true'] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .vaultClearBtn:hover {
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+  }
+  .vaultClearBtn[data-confirm='true']:hover {
+    background: rgba(239, 68, 68, 0.3);
+    color: #fecaca;
+  }
+}
+
+.vaultItemBtn[data-empty='true'] .vaultItemLeft {
+  color: var(--app-text-muted);
+}
+
+.vaultItemBtn[data-empty='true'] .vaultItemIcon {
+  opacity: 0.6;
+}
+
+.vaultItemBtn[data-empty='true'] .vaultItemValue {
+  opacity: 0.5;
 }
 
 .vaultItemBtn:active {
@@ -2818,15 +2940,14 @@
 
 @media (hover: hover) {
   .vaultItemBtn:hover {
-    opacity: 1;
-    background: #111918;
+    background: rgba(240, 253, 250, 0.05);
   }
   .vaultItemBtn:hover .vaultItemLeft {
     color: #f0fdfa;
   }
-  .vaultItemBtn:hover .vaultItemChevron {
+  .vaultItemBtn:hover .vaultItemIcon,
+  .vaultItemBtn:hover .vaultItemValue {
     opacity: 1;
-    transform: translateX(1px);
   }
 }
 
@@ -2834,15 +2955,35 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   color: var(--app-text-soft);
+  font-weight: 500;
   transition: color 120ms ease;
 }
 
-.vaultSwatch {
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
+.vaultItemIcon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
+  transition: opacity 140ms ease;
+}
+
+.vaultIconMedia {
+  background: rgba(45, 212, 191, 0.12);
+  color: #2dd4bf;
+}
+
+.vaultIconFiles {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
+
+.vaultIconNotes {
+  background: rgba(167, 139, 250, 0.12);
+  color: #a78bfa;
 }
 
 .vaultItemValue {
@@ -2852,24 +2993,21 @@
   color: #ecfdf5;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  transition: opacity 140ms ease;
 }
 
 .vaultItemCount {
   color: var(--app-text-muted);
+  font-size: 11px;
   font-weight: 400;
 }
 
 .vaultItemSize {
-  min-width: 52px;
+  min-width: 48px;
   text-align: right;
   color: #f0fdfa;
   font-weight: 550;
-}
-
-.vaultItemChevron {
-  opacity: 0;
-  color: var(--app-text-muted);
-  transition: opacity 140ms ease, transform 140ms ease;
 }
 
 .categoryView {
@@ -3965,6 +4103,8 @@
 .qrCopyLinkBtn,
 .removeDevBtn,
 .vaultItemBtn,
+.vaultClearBtn,
+.storageReviewBtn,
 .recoveryUnlockBtn,
 .recoverySecondaryBtn,
 .headerSearchClearBtn {

@@ -612,6 +612,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleSaveEdit,
     toggleSelect,
     handleBulkDelete,
+    handleClearCategory,
     handleBulkDownload,
     handleDelete,
     handleUndoDelete,
@@ -701,6 +702,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleDownload,
     handleBulkDownload,
     handleBulkDelete,
+    handleClearCategory,
     handleDelete,
     handleRemoveDevice,
   });
@@ -712,6 +714,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleDownload,
     handleBulkDownload,
     handleBulkDelete,
+    handleClearCategory,
     handleDelete,
     handleRemoveDevice,
   };
@@ -741,6 +744,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const onBulkDeleteItems = useCallback(() => {
     void latestActionsRef.current.handleBulkDelete();
+  }, []);
+
+  const onClearCategoryCb = useCallback((category: 'media' | 'file' | 'text') => {
+    void latestActionsRef.current.handleClearCategory(category);
   }, []);
 
   const onEditItemModal = useCallback((item: DecryptedFeedItem) => {
@@ -1124,6 +1131,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       workspaceLimits,
       vaultBreakdown,
       onSelectFilter: selectFilter,
+      onClearCategory: onClearCategoryCb,
       devices,
       deviceId,
       deviceOptionMap,
@@ -1147,6 +1155,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       workspaceLimits,
       vaultBreakdown,
       selectFilter,
+      onClearCategoryCb,
       devices,
       deviceId,
       deviceOptionMap,
