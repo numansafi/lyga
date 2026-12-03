@@ -2839,25 +2839,6 @@
   color: rgba(148, 163, 184, 0.72);
 }
 
-.devicesHelpBtn {
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1;
-  color: rgba(148, 163, 184, 0.52);
-  cursor: help;
-  transition: color 140ms ease;
-}
-
-.devicesHelpBtn:hover,
-.devicesHelpBtn:focus-visible {
-  color: var(--app-text);
-  outline: none;
-}
-
 .deviceEditRow {
   display: flex;
   align-items: center;

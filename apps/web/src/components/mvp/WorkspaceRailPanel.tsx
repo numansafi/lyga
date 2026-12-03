@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import dynamic from 'next/dynamic';
-import { Modal, Tooltip } from '@mantine/core';
+import { Modal } from '@mantine/core';
 import {
   Archive,
   Check,
@@ -559,19 +559,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
             <span className={styles.devicesHeaderCount}>
               {devices.length} / {maxDevices}
             </span>
-            <Tooltip
-              label="Each browser counts as its own device."
-              withArrow
-              events={{ hover: true, focus: true, touch: true }}
-            >
-              <button
-                type="button"
-                className={styles.devicesHelpBtn}
-                aria-label="Each browser counts as its own device"
-              >
-                ?
-              </button>
-            </Tooltip>
           </div>
         ) : (
           <button
