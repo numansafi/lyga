@@ -195,4 +195,38 @@ describe('mvp feed-selectors', () => {
     assert.equal(parseTabFilter(''), 'all');
     assert.equal(parseTabFilter('bogus'), 'all');
   });
+
+  it('computes countFeedKinds and computeVaultBreakdown identically for raw and decrypted items', async () => {
+    const { countFeedKinds, computeVaultBreakdown } = await import('./feed-selectors.ts');
+    const rawItems = [
+      {
+        id: '1',
+        workspace_id: 'ws',
+        kind: 'media' as const,
+        encrypted_meta: 'm',
+        encrypted_body: null,
+        blob_key: 'b1',
+        size_bytes: 2048,
+        chunk_count: 1,
+        expires_at: null,
+        created_at: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: '2',
+        workspace_id: 'ws',
+        kind: 'text' as const,
+        encrypted_meta: 'm',
+        encrypted_body: 'b',
+        blob_key: null,
+        size_bytes: 256,
+        chunk_count: 0,
+        expires_at: null,
+        created_at: '2026-01-01T00:00:01.000Z',
+      },
+    ];
+    const decryptedItems = rawItems.map((raw) => ({ raw, meta: {}, bodyText: null }));
+
+    assert.deepEqual(countFeedKinds(rawItems), countFeedKinds(decryptedItems));
+    assert.deepEqual(computeVaultBreakdown(rawItems), computeVaultBreakdown(decryptedItems));
+  });
 });

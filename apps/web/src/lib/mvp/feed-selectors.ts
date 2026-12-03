@@ -175,7 +175,12 @@ export function getLinkPreviewInfo(rawUrl: string): LinkPreviewInfo | null {
   }
 }
 
-export function countFeedKinds(items: DecryptedFeedItem[]): Record<FeedItemKind, number> {
+type FeedKindInput = Pick<FeedItemRecord, 'kind'> | { raw: Pick<FeedItemRecord, 'kind'> };
+type VaultBreakdownInput =
+  | Pick<FeedItemRecord, 'kind' | 'size_bytes'>
+  | { raw: Pick<FeedItemRecord, 'kind' | 'size_bytes'> };
+
+export function countFeedKinds(items: readonly FeedKindInput[]): Record<FeedItemKind, number> {
   const map: Record<FeedItemKind, number> = {
     media: 0,
     link: 0,
@@ -184,7 +189,8 @@ export function countFeedKinds(items: DecryptedFeedItem[]): Record<FeedItemKind,
     text: 0,
   };
   for (const it of items) {
-    map[it.raw.kind] += 1;
+    const raw = 'raw' in it ? it.raw : it;
+    map[raw.kind] += 1;
   }
   return map;
 }
@@ -311,7 +317,7 @@ export function buildCategoryGroups(params: {
   return groups;
 }
 
-export function computeVaultBreakdown(items: DecryptedFeedItem[]) {
+export function computeVaultBreakdown(items: readonly VaultBreakdownInput[]) {
   let mediaBytes = 0;
   let mediaCount = 0;
   let fileBytes = 0;
@@ -319,11 +325,12 @@ export function computeVaultBreakdown(items: DecryptedFeedItem[]) {
   let noteBytes = 0;
   let noteCount = 0;
   for (const item of items) {
-    const size = Number(item.raw.size_bytes || 0);
-    if (item.raw.kind === 'media') {
+    const raw = 'raw' in item ? item.raw : item;
+    const size = Number(raw.size_bytes || 0);
+    if (raw.kind === 'media') {
       mediaBytes += size;
       mediaCount += 1;
-    } else if (item.raw.kind === 'file') {
+    } else if (raw.kind === 'file') {
       fileBytes += size;
       fileCount += 1;
     } else {
