@@ -27,8 +27,8 @@ function QrLoadingFallback() {
   return (
     <div className={styles.qrPlaceholder} role="status" aria-label="Loading QR code">
       <svg
-        width={184}
-        height={184}
+        width={204}
+        height={204}
         viewBox="-1.5 -1.5 28 28"
         className={styles.qrSkeleton}
         aria-hidden="true"
@@ -221,7 +221,7 @@ export function QrUnlockPanel({
         <div className={styles.qrFrame}>
           {qrUrl && !qrExpired && !qrError ? (
             <>
-              <LygaQrCode value={qrUrl} size={184} />
+              <LygaQrCode value={qrUrl} size={204} />
               {qrPaired && (
                 <div className={styles.qrScanSuccess} role="status">
                   <span>✓ Device paired</span>
