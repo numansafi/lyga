@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import {
+  deriveFileKey,
+  encryptFileFrameV2,
+  generateWorkspaceKey,
+  importWorkspaceHkdfKey,
+  importWorkspaceKey,
+} from './crypto.ts';
+import type { DecryptedFeedItem } from './feed-selectors.ts';
+import { downloadV2Streamed, uploadFileMultipart } from './multipart-client.ts';
+
+const origFetch = globalThis.fetch;
+const origXhr = (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest;
+const origWindow = (globalThis as { window?: unknown }).window;
+const origSetTimeout = globalThis.setTimeout;
+
+function installFastTimers() {
+  globalThis.setTimeout = ((cb: (...args: unknown[]) => void, _ms?: number, ...args: unknown[]) => {
+    return origSetTimeout(cb, 0, ...args);
+  }) as typeof setTimeout;
+}
+
+afterEach(() => {
+  globalThis.fetch = origFetch;
+  if (origXhr === undefined) {
+    delete (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest;
+  } else {
+    (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = origXhr;
+  }
+  if (origWindow === undefined) {
+    delete (globalThis as { window?: unknown }).window;
+  } else {
+    (globalThis as { window?: unknown }).window = origWindow;
+  }
+  globalThis.setTimeout = origSetTimeout;
+});
+
+function makeV2Item(blobKey: string, totalChunks: number): DecryptedFeedItem {
+  return {
+    raw: {
+      id: 'item_v2_test',
+      workspace_id: 'ws_test',
+      kind: 'file',
+      encrypted_meta: 'meta',
+      encrypted_body: null,
+      blob_key: blobKey,
+      size_bytes: 100,
+      chunk_count: totalChunks,
+      expires_at: null,
+      created_at: new Date().toISOString(),
+    },
+    meta: {
+      title: 'archive.bin',
+      fileName: 'archive.bin',
+      mimeType: 'application/octet-stream',
+      sizeBytes: 100,
+      formatVersion: 2,
+      totalChunks,
+    },
+    bodyText: null,
+  };
+}
+
+describe('multipart-client upload & download resilience', () => {
+  it('re-fetches signed part URL on failure and completes uploadFileMultipart', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const cryptoKey = await importWorkspaceKey(wmk);
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const file = new File([new Uint8Array([1, 2, 3, 4, 5, 6])], 'video.mp4', {
+      type: 'video/mp4',
+    });
+
+    const putUrls: string[] = [];
+    let partsFetchCount = 0;
+    let firstPut = true;
+
+    class MockXMLHttpRequest {
+      status = 0;
+      upload: { onprogress?: (ev: { lengthComputable: boolean; loaded: number }) => void } = {};
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onabort: (() => void) | null = null;
+      private targetUrl = '';
+
+      open(_method: string, url: string) {
+        this.targetUrl = url;
+      }
+
+      setRequestHeader() {}
+      abort() {}
+
+      send(body: Blob) {
+        putUrls.push(this.targetUrl);
+        this.upload.onprogress?.({ lengthComputable: true, loaded: body.size });
+        if (firstPut) {
+          firstPut = false;
+          this.status = 403;
+        } else {
+          this.status = 200;
+        }
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+
+    (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = MockXMLHttpRequest;
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/api/mvp/upload-multipart/init')) {
+        return new Response(
+          JSON.stringify({
+            blobKey: 'ws_test_abc12345',
+            uploadId: 'up_1',
+            urls: [{ partNumber: 1, url: 'https://r2.test/part1?sig=stale' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.endsWith('/api/mvp/upload-multipart/parts')) {
+        partsFetchCount += 1;
+        const body = JSON.parse(String(init?.body ?? '{}')) as { partNumbers?: number[] };
+        assert.deepEqual(body.partNumbers, [1]);
+        return new Response(
+          JSON.stringify({
+            urls: [{ partNumber: 1, url: 'https://r2.test/part1?sig=fresh' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.endsWith('/api/mvp/upload-multipart/complete')) {
+        return new Response(
+          JSON.stringify({
+            item: {
+              id: 'item_uploaded',
+              workspace_id: 'ws_test',
+              kind: 'media',
+              encrypted_meta: 'v2:abc',
+              encrypted_body: null,
+              blob_key: 'ws_test_abc12345',
+              size_bytes: 38,
+              chunk_count: 1,
+              expires_at: null,
+              created_at: new Date().toISOString(),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    const progressValues: number[] = [];
+    const res = await uploadFileMultipart(
+      'ws_test',
+      file,
+      cryptoKey,
+      hkdfKey,
+      { title: 'video.mp4', fileName: 'video.mp4', mimeType: 'video/mp4', sizeBytes: file.size },
+      'media',
+      { onProgress: (pct) => progressValues.push(pct) }
+    );
+
+    assert.equal(res.ok, true);
+    if (res.ok) {
+      assert.equal(res.item.id, 'item_uploaded');
+    }
+    assert.equal(partsFetchCount, 1);
+    assert.deepEqual(putUrls, [
+      'https://r2.test/part1?sig=stale',
+      'https://r2.test/part1?sig=fresh',
+    ]);
+    assert.equal(progressValues[progressValues.length - 1], 100);
+  });
+
+  it('downloadV2Streamed reassembles chunks, refreshes expired URLs on 403, and retries transient errors', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const blobKey = 'ws_test_dl123456';
+    const fileKey = await deriveFileKey(hkdfKey, blobKey);
+
+    const chunk0Plain = new TextEncoder().encode('hello-part-zero-');
+    const chunk1Plain = new TextEncoder().encode('world-part-one!');
+    const frame0 = await encryptFileFrameV2(fileKey, chunk0Plain, 0, 2);
+    const frame1 = await encryptFileFrameV2(fileKey, chunk1Plain, 1, 2);
+
+    let urlIssuance = 0;
+    let chunk1Attempt = 0;
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/mvp/download-url')) {
+        urlIssuance += 1;
+        return new Response(
+          JSON.stringify({ downloadUrl: `https://r2.test/blob?token=t${urlIssuance}` }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.startsWith('https://r2.test/blob?token=t1')) {
+        // First request hits 403 -> must refresh to t2
+        return new Response(null, { status: 403 });
+      }
+      if (url.startsWith('https://r2.test/blob?token=t2')) {
+        // Chunk 1 succeeds on attempt 2 after transient 500
+        if (chunk1Attempt === 0) {
+          chunk1Attempt += 1;
+          return new Response(Uint8Array.from(frame0), { status: 206 });
+        }
+        if (chunk1Attempt === 1) {
+          chunk1Attempt += 1;
+          return new Response(null, { status: 500 });
+        }
+        return new Response(Uint8Array.from(frame1), { status: 206 });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as typeof fetch;
+
+    const progress: number[] = [];
+    const result = await downloadV2Streamed(hkdfKey, makeV2Item(blobKey, 2), {
+      onProgress: (pct) => progress.push(pct),
+    });
+
+    assert.equal(result.streamedToDisk, false);
+    if (!result.streamedToDisk) {
+      assert.equal(await result.blob.text(), 'hello-part-zero-world-part-one!');
+    }
+    assert.equal(urlIssuance, 2);
+    assert.deepEqual(progress, [50, 100]);
+  });
+
+  it('downloadV2Streamed aborts writable handle when all chunk retries fail', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+
+    let aborted = false;
+    let closed = false;
+    (globalThis as { window?: unknown }).window = {
+      showSaveFilePicker: async () => ({
+        createWritable: async () => ({
+          write: async () => {},
+          close: async () => {
+            closed = true;
+          },
+          abort: async () => {
+            aborted = true;
+          },
+        }),
+      }),
+    };
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/mvp/download-url')) {
+        return new Response(JSON.stringify({ downloadUrl: 'https://r2.test/fail' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(null, { status: 500 });
+    }) as typeof fetch;
+
+    await assert.rejects(() =>
+      downloadV2Streamed(hkdfKey, makeV2Item('ws_test_abort123', 1), { saveToDisk: true })
+    );
+    assert.equal(aborted, true);
+    assert.equal(closed, false);
+  });
+});

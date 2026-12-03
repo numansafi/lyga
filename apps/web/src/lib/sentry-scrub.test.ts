@@ -65,3 +65,38 @@ test('scrubSentryEvent redacts request URLs, headers, messages, exceptions, and 
     'https://lyga.app/pair?code=XYZ#wmk=[REDACTED_KEY]'
   );
 });
+
+test('scrubSentryEvent scrubs transaction names, spans, and capitalized headers', () => {
+  const tx = scrubSentryEvent({
+    transaction: 'https://lyga.app/pair?code=XYZ#wmk=txSecret',
+    request: {
+      headers: {
+        Cookie: 'lyga_ws=abc',
+        Authorization: 'Bearer xyz',
+        'Set-Cookie': 'lyga_auth=def',
+        'User-Agent': 'Chrome',
+      },
+    },
+    spans: [
+      {
+        description: 'GET https://lyga.app/pair?code=XYZ#wmk=spanSecret',
+        data: {
+          url: 'https://lyga.app/drop#key=spanDataSecret',
+          method: 'GET',
+        },
+      },
+    ],
+  });
+
+  assert.equal(tx.transaction, 'https://lyga.app/pair?code=XYZ#wmk=[REDACTED_KEY]');
+  assert.equal(tx.request?.headers?.Cookie, undefined);
+  assert.equal(tx.request?.headers?.Authorization, undefined);
+  assert.equal(tx.request?.headers?.['Set-Cookie'], undefined);
+  assert.equal(tx.request?.headers?.['User-Agent'], 'Chrome');
+  assert.equal(
+    tx.spans?.[0]?.description,
+    'GET https://lyga.app/pair?code=XYZ#wmk=[REDACTED_KEY]'
+  );
+  assert.equal(tx.spans?.[0]?.data?.url, 'https://lyga.app/drop#key=[REDACTED_KEY]');
+  assert.equal(tx.spans?.[0]?.data?.method, 'GET');
+});

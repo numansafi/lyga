@@ -428,7 +428,14 @@
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+
+.billingBtn:active {
+  transform: scale(0.97);
 }
 
 .billingBtn:focus-visible {
@@ -471,12 +478,27 @@
   padding: 7px 14px;
   border-radius: 999px;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
 }
 
-.compareTab:hover {
-  color: var(--text-primary);
-  border-color: #d1d5db;
+@media (hover: hover) and (pointer: fine) {
+  .compareTab:hover {
+    color: var(--text-primary);
+    border-color: #d1d5db;
+  }
+
+  .compareTabActive:hover {
+    color: #ffffff;
+    border-color: var(--accent-primary);
+  }
+}
+
+.compareTab:active {
+  transform: scale(0.97);
 }
 
 .compareTab:focus-visible {
@@ -488,11 +510,6 @@
   background-color: var(--accent-primary);
   border-color: var(--accent-primary);
   color: #ffffff;
-}
-
-.compareTabActive:hover {
-  color: #ffffff;
-  border-color: var(--accent-primary);
 }
 
 .comparePairCard {
@@ -759,11 +776,68 @@
 }
 
 .pressBtn {
-  transition: transform 120ms ease-out;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 22px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out);
+}
+
+.pressBtn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 .pressBtn:active {
   transform: scale(0.97);
+}
+
+.planBtnFull {
+  width: 100%;
+}
+
+.planBtnDefault {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  border: 1px solid #ced4da;
+}
+
+.planBtnPrimary {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  border: 1px solid transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .planBtnDefault:hover {
+    background-color: #f8f9fa;
+  }
+
+  .planBtnPrimary:hover {
+    background-color: var(--accent-primary-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressBtn,
+  .faqChevron {
+    transition: none;
+  }
+
+  .pressBtn:active {
+    transform: none;
+  }
 }
 
 .ctaNote {
@@ -950,14 +1024,23 @@
 .closingCtaBtn {
   align-self: flex-start;
   min-height: 44px;
-  background-color: #5eead4 !important;
-  color: #042220 !important;
-  font-weight: 700 !important;
-  border-radius: 999px !important;
+  padding: 0 22px;
+  border: 0;
+  background-color: #5eead4;
+  color: #042220;
+  font-weight: 700;
+  border-radius: 999px;
 }
 
-.closingCtaBtn:hover {
-  background-color: #7cf2df !important;
+.closingCtaBtn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .closingCtaBtn:hover {
+    background-color: #7cf2df;
+  }
 }
 
 .siteFooter {
@@ -977,8 +1060,16 @@
   color: var(--accent-primary);
   font-weight: 600;
   text-decoration: none;
+  border-radius: 4px;
 }
 
-.siteFooterLink:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .siteFooterLink:hover {
+    text-decoration: underline;
+  }
+}
+
+.siteFooterLink:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }

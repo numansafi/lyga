@@ -71,11 +71,17 @@ export async function POST(req: Request) {
       const sub = event.data.object as Stripe.Subscription;
       const customerId =
         typeof sub.customer === 'string' ? sub.customer : sub.customer?.id ?? null;
-      const workspaceId =
-        sub.metadata?.workspaceId ??
-        (customerId ? (await findWorkspaceByStripeCustomerId(customerId))?.id : undefined);
+      const matchedWs = customerId ? await findWorkspaceByStripeCustomerId(customerId) : null;
+      const workspaceId = sub.metadata?.workspaceId ?? matchedWs?.id;
 
       if (workspaceId) {
+        if (
+          event.type === 'customer.subscription.deleted' &&
+          matchedWs?.stripe_subscription_id &&
+          matchedWs.stripe_subscription_id !== sub.id
+        ) {
+          break;
+        }
         const active = event.type !== 'customer.subscription.deleted' && isProStatus(sub.status);
         await setWorkspacePlan(workspaceId, {
           plan: active ? 'pro' : 'free',
@@ -94,11 +100,19 @@ export async function POST(req: Request) {
         typeof invoice.customer === 'string'
           ? invoice.customer
           : invoice.customer?.id ?? null;
-      if (customerId) {
+      const invoiceSubRaw = (invoice as unknown as { subscription?: string | { id?: string } | null })
+        .subscription;
+      const invoiceSubId =
+        typeof invoiceSubRaw === 'string' ? invoiceSubRaw : invoiceSubRaw?.id ?? null;
+      if (customerId && invoiceSubId) {
         const ws = await findWorkspaceByStripeCustomerId(customerId);
-        if (ws) {
+        if (
+          ws &&
+          (!ws.stripe_subscription_id || ws.stripe_subscription_id === invoiceSubId)
+        ) {
           await setWorkspacePlan(ws.id, {
             plan: 'pro',
+            stripeSubscriptionId: invoiceSubId,
             subscriptionStatus: 'active',
           });
         }

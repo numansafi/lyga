@@ -17,4 +17,9 @@ test('qr-crypto round-trips workspace key and rejects wrong key or tampered payl
 
   await assert.rejects(() => decryptWmkFromQr(encrypted, key2));
   await assert.rejects(() => decryptWmkFromQr('short', key1));
+
+  const bound = await encryptWmkForQr(sampleWmk, key1, 'challenge-123');
+  assert.equal(await decryptWmkFromQr(bound, key1, 'challenge-123'), sampleWmk);
+  await assert.rejects(() => decryptWmkFromQr(bound, key1, 'challenge-other'));
+  await assert.rejects(() => decryptWmkFromQr(bound, key1));
 });

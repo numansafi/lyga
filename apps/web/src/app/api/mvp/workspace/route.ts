@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { after, NextResponse } from 'next/server';
+import { PLANS } from '@/lib/pricingplan';
 import {
   CLIENT_ID_COOKIE_NAME,
   resolveClientInstanceIds,
@@ -27,7 +29,33 @@ export async function GET(req: Request) {
     const snapshot = await loadSessionWorkspaceSnapshot(cookieStore, after);
 
     if (snapshot.status === 'ready') {
-      return NextResponse.json(snapshot.payload);
+      const { payload } = snapshot;
+      const hash = createHash('sha256');
+      hash.update(
+        [
+          payload.workspace.id,
+          payload.workspace.pair_code,
+          payload.workspace.plan ?? 'free',
+          payload.workspace.hasWrappedKey ? '1' : '0',
+          payload.workspace.storage_limit_bytes,
+          payload.workspace.max_devices,
+          payload.usedBytes,
+          payload.devices.map((d) => `${d.id}:${d.label}:${d.color_slot ?? ''}`).join(','),
+        ].join('|')
+      );
+      for (const it of payload.items) {
+        hash.update(`|${it.id}:${it.kind}:${it.encrypted_meta}:${it.encrypted_body ?? ''}`);
+      }
+      const etag = `W/"${hash.digest('hex').slice(0, 16)}"`;
+      if (req.headers.get('if-none-match') === etag) {
+        return new NextResponse(null, {
+          status: 304,
+          headers: { ETag: etag, 'Cache-Control': 'private, no-cache' },
+        });
+      }
+      return NextResponse.json(payload, {
+        headers: { ETag: etag, 'Cache-Control': 'private, no-cache' },
+      });
     }
 
     if (snapshot.status === 'disconnected') {
@@ -71,7 +99,7 @@ export async function GET(req: Request) {
     if (!result.ok) {
       return NextResponse.json(
         {
-          error: 'Free plan is limited to 2 paired devices. Choose a device to replace.',
+          error: `Free plan is limited to ${PLANS.free.maxDevices} paired devices. Choose a device to replace.`,
           code: 'DEVICE_LIMIT',
           maxDevices: result.workspace.max_devices,
           devices: result.devices.map((d) => ({
@@ -83,14 +111,17 @@ export async function GET(req: Request) {
         { status: 403 }
       );
     }
-    const res = NextResponse.json({
-      workspace: sanitizeWorkspace(result.workspace),
-      devices: sanitizeDevices(result.devices),
-      items: result.items,
-      usedBytes: result.usedBytes,
-      userEmail: auth.email,
-      deviceId: result.deviceId,
-    });
+    const res = NextResponse.json(
+      {
+        workspace: sanitizeWorkspace(result.workspace),
+        devices: sanitizeDevices(result.devices),
+        items: result.items,
+        usedBytes: result.usedBytes,
+        userEmail: auth.email,
+        deviceId: result.deviceId,
+      },
+      { headers: { 'Cache-Control': 'private, no-cache' } }
+    );
 
     const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
     setSessionCookie(

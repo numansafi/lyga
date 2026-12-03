@@ -98,6 +98,10 @@
 
 .heroCta {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   margin-top: 4px;
   min-height: 44px;
   padding: 11px 24px;
@@ -111,14 +115,16 @@
   cursor: pointer;
   box-shadow: 0 10px 24px rgba(4, 34, 32, 0.28);
   transition:
-    transform 120ms ease-out,
-    background-color 150ms ease,
-    box-shadow 150ms ease;
+    transform 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
 }
 
-.heroCta:hover {
-  background-color: #7cf2df;
-  box-shadow: 0 12px 28px rgba(4, 34, 32, 0.34);
+@media (hover: hover) and (pointer: fine) {
+  .heroCta:hover {
+    background-color: #7cf2df;
+    box-shadow: 0 12px 28px rgba(4, 34, 32, 0.34);
+  }
 }
 
 .heroCta:active {
@@ -144,6 +150,14 @@
   .cornerPhone,
   .cornerPc {
     animation: none;
+  }
+
+  .heroCta {
+    transition: none;
+  }
+
+  .heroCta:active {
+    transform: none;
   }
 
   .orbitFile {
@@ -344,10 +358,6 @@
     line-height: 1.45;
     border-width: 1.5px;
     border-radius: 12px;
-  }
-
-  .receipt {
-    font-size: 11px;
   }
 
   .heroCta {

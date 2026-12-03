@@ -1,7 +1,7 @@
 'use client';
 
-import { memo, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
-import { Drawer, Loader, Menu } from '@mantine/core';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Loader, Menu } from '@mantine/core';
 import {
   ArrowDownToLine,
   Check,
@@ -32,77 +32,48 @@ import {
   splitFileNameParts,
   type DecryptedFeedItem,
   type DeviceOption,
-  type TabFilter,
 } from '@/lib/mvp/feed-selectors';
+import { useWorkspaceCategory } from '@/lib/mvp/workspace-client-store';
 import styles from '@/app/app/Workspace.module.css';
 
-interface WorkspaceCategoryViewProps {
-  filter: TabFilter;
-  searchQuery: string;
-  setSearchQuery: (v: string) => void;
-  deviceFilter: string;
-  setDeviceFilter: (v: string) => void;
-  sortBy: 'newest' | 'oldest' | 'largest';
-  setSortBy: (v: 'newest' | 'oldest' | 'largest') => void;
-  mediaView: 'grid' | 'list';
-  setMediaView: (v: 'grid' | 'list') => void;
-  categoryGroups: Array<{ label: string; items: DecryptedFeedItem[] }>;
-  selectedIds: string[];
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
-  toggleSelect: (id: string) => void;
-  deviceOptions: DeviceOption[];
-  deviceOptionMap: Map<string, DeviceOption>;
-  deviceId: string | null;
-  myDeviceName: string;
-  previewUrls: Record<string, string>;
-  pinnedIds: string[];
-  togglePin: (id: string) => void;
-  downloadingId: string | null;
-  copiedId: string | null;
-  onCopyText: (id: string, value: string) => void;
-  onPreview: (item: DecryptedFeedItem) => void;
-  onDownload: (item: DecryptedFeedItem) => void;
-  onBulkDownload: () => void;
-  onBulkDelete: () => void;
-  onEditItem: (item: DecryptedFeedItem) => void;
-  onDeleteItem: (id: string) => void;
-  onTriggerUpload: () => void;
-  uploadDisabled?: boolean;
-}
-
-export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
-  filter,
-  searchQuery,
-  setSearchQuery,
-  deviceFilter,
-  setDeviceFilter,
-  sortBy,
-  setSortBy,
-  mediaView,
-  setMediaView,
-  categoryGroups,
-  selectedIds,
-  setSelectedIds,
-  toggleSelect,
-  deviceOptions,
-  deviceOptionMap,
-  deviceId,
-  myDeviceName,
-  previewUrls,
-  pinnedIds,
-  togglePin,
-  downloadingId,
-  copiedId,
-  onCopyText,
-  onPreview,
-  onDownload,
-  onBulkDownload,
-  onBulkDelete,
-  onEditItem,
-  onDeleteItem,
-  onTriggerUpload,
-  uploadDisabled = false,
-}: WorkspaceCategoryViewProps) {
+export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
+  const {
+    filter,
+    searchQuery,
+    setSearchQuery,
+    deviceFilter,
+    setDeviceFilter,
+    sortBy,
+    setSortBy,
+    mediaView,
+    setMediaView,
+    categoryGroups,
+    selectedIds,
+    setSelectedIds,
+    toggleSelect,
+    deviceOptions,
+    deviceOptionMap,
+    deviceId,
+    myDeviceName,
+    previewUrls,
+    onRequestThumbnail,
+    pinnedIds,
+    togglePin,
+    downloadingId,
+    copiedId,
+    onCopyText,
+    onPreview,
+    onDownload,
+    onBulkDownload,
+    onBulkDelete,
+    onEditItem,
+    onDeleteItem,
+    onTriggerUpload,
+    uploadDisabled = false,
+    externalLinkPreviews,
+  } = useWorkspaceCategory();
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
 
   useEffect(() => {
@@ -115,12 +86,56 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
     return () => window.clearTimeout(timer);
   }, [confirmBulkDelete]);
 
+  const categoryViewRef = useRef<HTMLDivElement | null>(null);
+  const categoryItemById = useMemo(() => {
+    const map = new Map<string, DecryptedFeedItem>();
+    for (const group of categoryGroups) {
+      for (const item of group.items) {
+        map.set(item.raw.id, item);
+      }
+    }
+    return map;
+  }, [categoryGroups]);
+
   const visibleIds = useMemo(
-    () => Array.from(new Set(categoryGroups.flatMap((g) => g.items.map((it) => it.raw.id)))),
-    [categoryGroups]
+    () => Array.from(categoryItemById.keys()),
+    [categoryItemById]
   );
-  const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
-  const someSelected = !allSelected && visibleIds.some((id) => selectedIds.includes(id));
+  const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedSet.has(id));
+  const someSelected = !allSelected && visibleIds.some((id) => selectedSet.has(id));
+
+  useEffect(() => {
+    if (filter !== 'media' && filter !== 'file') return;
+    const container = categoryViewRef.current;
+    if (!container) return;
+    const targets = container.querySelectorAll<HTMLElement>('[data-thumb-item-id]');
+    if (targets.length === 0) return;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      targets.forEach((el) => {
+        const id = el.dataset.thumbItemId;
+        const item = id ? categoryItemById.get(id) : undefined;
+        if (item) onRequestThumbnail(item);
+      });
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const el = entry.target as HTMLElement;
+          const id = el.dataset.thumbItemId;
+          const item = id ? categoryItemById.get(id) : undefined;
+          if (item) onRequestThumbnail(item);
+          observer.unobserve(el);
+        }
+      },
+      { rootMargin: '200px 0px' }
+    );
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [categoryItemById, filter, mediaView, onRequestThumbnail, previewUrls]);
   const activeDevice = deviceFilter === 'all' ? null : deviceOptionMap.get(deviceFilter) ?? null;
   const hasLargestSort = filter === 'file' || filter === 'media';
   const sortLabel = sortBy === 'newest' ? 'Newest' : sortBy === 'oldest' ? 'Oldest' : 'Largest';
@@ -149,7 +164,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
       : `${visibleIds.length} ${itemNoun(visibleIds.length)}`;
 
   return (
-    <div className={styles.categoryView}>
+    <div ref={categoryViewRef} className={styles.categoryView}>
       <div className={styles.categoryToolbar}>
         <div className={styles.commandBarRow}>
           <div className={styles.categorySummaryGroup}>
@@ -380,11 +395,11 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
             {searchQuery || deviceFilter !== 'all'
               ? 'No items match your current filter.'
               : filter === 'text'
-                ? 'No notes saved yet. Send a note from Feed to keep it here.'
+                ? 'No saved notes yet. Send text from Feed to view it here.'
                 : filter === 'media'
                   ? 'No photos or videos yet. Click Upload or drop files anywhere.'
                   : filter === 'link'
-                    ? 'No saved links yet. Paste a URL in Feed to capture it here.'
+                    ? 'No saved links yet. Send a URL in Feed to view it here.'
                     : 'No files yet. Click Upload or drop documents anywhere.'}
           </div>
           {(searchQuery || deviceFilter !== 'all') && (
@@ -408,12 +423,15 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
               <div className={styles.mediaGrid}>
                 {group.items.map((item) => {
                   const thumbUrl = previewUrls[item.raw.id];
+                  const needsLazyThumb =
+                    !thumbUrl && getPreviewKind(item) === 'image' && Boolean(item.raw.blob_key);
                   const ext = getFileExtension(item.meta.fileName || item.meta.title);
-                  const isSelected = selectedIds.includes(item.raw.id);
-                  const isPinned = pinnedIds.includes(item.raw.id);
+                  const isSelected = selectedSet.has(item.raw.id);
+                  const isPinned = pinnedSet.has(item.raw.id);
                   return (
                     <div
                       key={item.raw.id}
+                      data-thumb-item-id={needsLazyThumb ? item.raw.id : undefined}
                       className={`${styles.mediaTile} ${
                         isSelected ? styles.mediaTileSelected : ''
                       }`}
@@ -513,15 +531,23 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
                         const isDownloading = downloadingId === item.raw.id;
                         const pKind = isFile ? getPreviewKind(item) : null;
                         const thumbUrl = isFile ? previewUrls[item.raw.id] : undefined;
+                        const needsLazyThumb =
+                          isFile &&
+                          pKind === 'image' &&
+                          !thumbUrl &&
+                          Boolean(item.raw.blob_key);
                         const linkInfo =
                           kind === 'link' && item.bodyText ? getLinkPreviewInfo(item.bodyText) : null;
-                        const isSelected = selectedIds.includes(item.raw.id);
-                        const isPinned = pinnedIds.includes(item.raw.id);
-                        const canPreview = Boolean((isFile && pKind) || linkInfo?.youtubeEmbedUrl);
+                        const isSelected = selectedSet.has(item.raw.id);
+                        const isPinned = pinnedSet.has(item.raw.id);
+                        const canPreview = Boolean(
+                          (isFile && pKind) || (externalLinkPreviews && linkInfo?.youtubeEmbedUrl)
+                        );
 
                         return (
                           <div
                             key={item.raw.id}
+                            data-thumb-item-id={needsLazyThumb ? item.raw.id : undefined}
                             className={`${styles.groupRow} ${
                               showSizeCol ? styles.groupTableColsFile : styles.groupTableColsNote
                             } ${isSelected ? styles.groupRowSelected : ''}`}
@@ -572,7 +598,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
                                     <DarkFileBadge ext={ext} />
                                   </div>
                                 )
-                              ) : linkInfo?.youtubeThumbUrl ? (
+                              ) : externalLinkPreviews && linkInfo?.youtubeThumbUrl ? (
                                 <a
                                   href={linkInfo.safeHref}
                                   target="_blank"
@@ -587,7 +613,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView({
                                     className={styles.thumbImg}
                                   />
                                 </a>
-                              ) : linkInfo ? (
+                              ) : externalLinkPreviews && linkInfo ? (
                                 <div className={styles.groupRowIcon} aria-hidden="true">
                                   <img
                                     src={linkInfo.faviconUrl}

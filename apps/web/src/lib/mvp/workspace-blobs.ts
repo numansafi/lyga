@@ -3,7 +3,28 @@
 import { decryptFileChunked } from './crypto';
 import { getFileExtension, type DecryptedFeedItem } from './feed-selectors';
 import { downloadV2Streamed } from './multipart-client';
-import { buildZipArchive, type ZipEntryInput } from './zip';
+import { buildZipBlobAsync, type ZipEntryInput } from './zip';
+
+const ZIP_FETCH_CONCURRENCY = 3;
+
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const idx = cursor;
+      cursor += 1;
+      if (idx >= items.length) break;
+      results[idx] = await worker(items[idx], idx);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
 
 export async function fetchDecryptedPlainBlob(
   cryptoKey: CryptoKey,
@@ -57,18 +78,27 @@ export async function exportItemsToZip(
   const notesLines: string[] = [];
   const enc = new TextEncoder();
 
-  const fileEntries = await Promise.all(
-    items
-      .filter((item) => item.raw.kind === 'media' || item.raw.kind === 'file')
-      .map(async (item): Promise<ZipEntryInput | null> => {
-        const plainBlob = await fetchDecryptedPlainBlob(cryptoKey, item, hkdfKey);
-        if (!plainBlob) return null;
-        const buf = new Uint8Array(await plainBlob.arrayBuffer());
-        return {
-          name: item.meta.fileName || item.meta.title || `${item.raw.id}.bin`,
-          data: buf,
-        };
-      })
+  const fileItems = items.filter((item) => item.raw.kind === 'media' || item.raw.kind === 'file');
+  const estimatedFileBytes = fileItems.reduce((sum, item) => sum + Number(item.raw.size_bytes || 0), 0);
+  if (estimatedFileBytes > 0xffffffff) {
+    return {
+      ok: false,
+      error: 'Export exceeds 4 GB ZIP limit. Download large files individually.',
+    };
+  }
+
+  const fileEntries = await mapWithConcurrency(
+    fileItems,
+    ZIP_FETCH_CONCURRENCY,
+    async (item): Promise<ZipEntryInput | null> => {
+      const plainBlob = await fetchDecryptedPlainBlob(cryptoKey, item, hkdfKey);
+      if (!plainBlob) return null;
+      const buf = new Uint8Array(await plainBlob.arrayBuffer());
+      return {
+        name: item.meta.fileName || item.meta.title || `${item.raw.id}.bin`,
+        data: buf,
+      };
+    }
   );
 
   for (const entry of fileEntries) {
@@ -93,8 +123,15 @@ export async function exportItemsToZip(
     return { ok: false, error: 'No items could be decrypted for export.' };
   }
 
-  const zipBytes = buildZipArchive(entries);
-  const blob = new Blob([zipBytes as BlobPart], { type: 'application/zip' });
+  let blob: Blob;
+  try {
+    blob = await buildZipBlobAsync(entries);
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unable to build ZIP archive.',
+    };
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -102,6 +139,6 @@ export async function exportItemsToZip(
   document.body.appendChild(a);
   a.click();
   a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   return { ok: true };
 }

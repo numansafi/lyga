@@ -1,7 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { detectDeviceName, getOrCreateBrowserInstanceId } from './device-label';
+import {
+  detectDeviceName,
+  getOrCreateBrowserInstanceId,
+  getStoredDeviceId,
+  setStoredDeviceId,
+} from './device-label';
 import { saveWorkspaceKey } from './key-store';
 import { createEphemeralQrKey, decryptWmkFromQr } from './qr-crypto';
 
@@ -13,8 +18,11 @@ export function useQrLoginSession(opts: {
   const { enabled, onApproved, onError } = opts;
   const [qrUrl, setQrUrl] = useState('');
   const [qrExpired, setQrExpired] = useState(false);
-  const [qrChallenge, setQrChallenge] = useState<{ id: string; secret: string } | null>(null);
-  const qrKeyRef = useRef<string | null>(null);
+  const [qrChallenge, setQrChallenge] = useState<{
+    id: string;
+    secret: string;
+    qrKey: string;
+  } | null>(null);
   const sessionSeqRef = useRef(0);
   const onApprovedRef = useRef(onApproved);
   const onErrorRef = useRef(onError);
@@ -35,8 +43,7 @@ export function useQrLoginSession(opts: {
       }
       const data = (await res.json()) as { id: string; secret: string };
       if (seq !== sessionSeqRef.current) return;
-      qrKeyRef.current = qrKey;
-      setQrChallenge({ id: data.id, secret: data.secret });
+      setQrChallenge({ id: data.id, secret: data.secret, qrKey });
       setQrUrl(
         `${window.location.origin}/qr-approve?id=${encodeURIComponent(data.id)}#k=${encodeURIComponent(qrKey)}`
       );
@@ -63,12 +70,7 @@ export function useQrLoginSession(opts: {
       inFlight = true;
       try {
         const label = encodeURIComponent(detectDeviceName());
-        let knownDeviceId = '';
-        try {
-          knownDeviceId = window.localStorage.getItem('lyga_last_device_id')?.trim() ?? '';
-        } catch {
-          // ignore storage restriction
-        }
+        const knownDeviceId = getStoredDeviceId();
         const clientId = getOrCreateBrowserInstanceId();
         const deviceParam = knownDeviceId ? `&deviceId=${encodeURIComponent(knownDeviceId)}` : '';
         const clientParam = clientId ? `&clientId=${encodeURIComponent(clientId)}` : '';
@@ -91,17 +93,15 @@ export function useQrLoginSession(opts: {
           window.clearInterval(timer);
           onErrorRef.current(data.error ?? 'Could not pair device.');
           setQrExpired(true);
-        } else if (data.status === 'approved' && qrKeyRef.current) {
+        } else if (data.status === 'approved') {
           window.clearInterval(timer);
           try {
-            const wmk = await decryptWmkFromQr(data.encryptedWmk, qrKeyRef.current);
+            const wmk = await decryptWmkFromQr(data.encryptedWmk, qrChallenge.qrKey, qrChallenge.id);
+            if (!active) return;
             await saveWorkspaceKey(data.workspaceId, wmk);
+            if (!active) return;
             if (data.deviceId) {
-              try {
-                window.localStorage.setItem('lyga_last_device_id', data.deviceId);
-              } catch {
-                // ignore storage restriction
-              }
+              setStoredDeviceId(data.deviceId);
             }
             onApprovedRef.current();
           } catch {

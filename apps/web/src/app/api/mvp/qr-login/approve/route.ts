@@ -42,6 +42,8 @@ export async function POST(req: Request) {
         );
       }
 
+      let activePairCode = ws.workspace.pair_code;
+
       if (replaceDeviceId) {
         const pending = await isQrLoginChallengePending(id);
         if (!pending) {
@@ -60,9 +62,12 @@ export async function POST(req: Request) {
             not_found: 'Device to replace was not found.',
           });
         }
+        if (removed.pairCode) {
+          activePairCode = removed.pairCode;
+        }
       }
 
-      const ok = await approveQrLoginChallenge(id, ws.workspace.pair_code, encryptedWmk);
+      const ok = await approveQrLoginChallenge(id, activePairCode, encryptedWmk);
       if (!ok) {
         return NextResponse.json(
           { error: 'QR code expired. Refresh the QR code on your computer and try again.' },

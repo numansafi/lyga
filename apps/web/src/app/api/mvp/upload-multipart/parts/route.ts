@@ -1,11 +1,12 @@
-import { after, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
 import {
   assertSafeBlobKey,
   createMultipartPartUrls,
   listUploadedParts,
 } from '@/lib/mvp/blob-store';
-import { getWorkspaceState, verifyUploadSession } from '@/lib/mvp/workspace-store';
+import { computeMultipartPartEncryptedBytes } from '@/lib/mvp/constants';
+import { verifyUploadSession, verifyWorkspaceDevice } from '@/lib/mvp/workspace-store';
 
 export async function POST(req: Request) {
   return withWorkspaceSession(
@@ -16,10 +17,12 @@ export async function POST(req: Request) {
         blobKey?: unknown;
         uploadId?: unknown;
         partNumbers?: unknown;
+        includeUploadedParts?: unknown;
       } | null;
 
       const blobKey = typeof body?.blobKey === 'string' ? body.blobKey : '';
       const uploadId = typeof body?.uploadId === 'string' ? body.uploadId : '';
+      const includeUploadedParts = body?.includeUploadedParts === true;
       const partNumbers = Array.isArray(body?.partNumbers)
         ? body.partNumbers.filter(
             (n): n is number => Number.isInteger(n) && n >= 1 && n <= 10000
@@ -39,29 +42,43 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Invalid blobKey.' }, { status: 400 });
       }
 
-      const [state, owned] = await Promise.all([
-        getWorkspaceState(session.workspaceId, session.deviceId, after),
+      const [hasDevice, owned] = await Promise.all([
+        verifyWorkspaceDevice(session.workspaceId, session.deviceId),
         verifyUploadSession(session.workspaceId, blobKey, uploadId),
       ]);
-      if (!state) {
+      if (!hasDevice) {
         return mapStoreError('unauthorized');
       }
       if (!owned.ok) {
         return NextResponse.json({ error: 'Upload session not found.' }, { status: 404 });
       }
+      if (partNumbers.some((partNumber) => partNumber > owned.totalParts)) {
+        return NextResponse.json(
+          { error: 'Requested partNumber exceeds upload totalParts.' },
+          { status: 400 }
+        );
+      }
+
+      const partSpecs = partNumbers.map((partNumber) => ({
+        partNumber,
+        contentLength: computeMultipartPartEncryptedBytes(owned.sizeBytes, partNumber),
+      }));
 
       const [uploaded, signed] = await Promise.all([
-        listUploadedParts(blobKey, uploadId),
-        partNumbers.length > 0
-          ? createMultipartPartUrls(blobKey, uploadId, partNumbers)
+        includeUploadedParts ? listUploadedParts(blobKey, uploadId) : Promise.resolve([]),
+        partSpecs.length > 0
+          ? createMultipartPartUrls(blobKey, uploadId, partSpecs)
           : Promise.resolve({ urls: [], mode: 'r2' as const }),
       ]);
 
-      return NextResponse.json({
-        urls: signed.urls,
-        uploadedParts: uploaded.map((p) => p.partNumber),
-        mode: signed.mode,
-      });
+      return NextResponse.json(
+        {
+          urls: signed.urls,
+          uploadedParts: uploaded.map((p) => p.partNumber),
+          mode: signed.mode,
+        },
+        { headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
   );
 }

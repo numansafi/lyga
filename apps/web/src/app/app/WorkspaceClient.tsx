@@ -1,15 +1,32 @@
 'use client';
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Lock, Search, Sparkles, UploadCloud, X } from 'lucide-react';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+import { PLANS } from '@/lib/pricingplan';
 import {
   getWorkspaceLimits,
   resolveDeviceColorSlot,
   type WorkspaceRecord,
 } from '@/lib/mvp/constants';
-import { detectDeviceName, getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
+import {
+  detectDeviceName,
+  getExternalLinkPreviewsEnabled,
+  getOrCreateBrowserInstanceId,
+  setExternalLinkPreviewsEnabled,
+  setStoredDeviceId,
+} from '@/lib/mvp/device-label';
 import {
   buildCategoryGroups,
   buildDeviceOptions,
@@ -23,16 +40,19 @@ import { useWorkspaceActions } from '@/lib/mvp/useWorkspaceActions';
 import { useWorkspaceComposerActions } from '@/lib/mvp/useWorkspaceComposerActions';
 import { useWorkspacePreview } from '@/lib/mvp/useWorkspacePreview';
 import {
+  clearSharedDeviceSessionState,
   deleteWorkspaceKey,
   isSharedDeviceMode,
   setSharedDeviceMode,
 } from '@/lib/mvp/key-store';
+import { clearVideoStreams } from '@/lib/mvp/sw-preview-client';
 import {
   useWorkspaceSync,
   type DeviceLimitState,
   type WorkspaceDeviceSummary,
 } from '@/lib/mvp/useWorkspaceSync';
 import type { InitialWorkspacePayload } from '@/lib/mvp/workspace-snapshot';
+import { WorkspaceStoreProvider } from '@/lib/mvp/workspace-client-store';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { WorkspaceCategoryView } from '@/components/mvp/WorkspaceCategoryView';
 import { WorkspaceComposer } from '@/components/mvp/WorkspaceComposer';
@@ -93,8 +113,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       initialPayload?.devices.find((d) => d.id === initialPayload.deviceId)?.label?.trim() ||
       'This device'
   );
-  const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
-  const [nameDraft, setNameDraft] = useState('');
   const [deviceCount, setDeviceCount] = useState(() => initialPayload?.devices.length ?? 1);
   const [usedBytes, setUsedBytes] = useState(() => initialPayload?.usedBytes ?? 0);
   const [items, setItems] = useState<DecryptedFeedItem[]>([]);
@@ -105,14 +123,24 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [hkdfKey, setHkdfKey] = useState<CryptoKey | null>(null);
   const [pairUrl, setPairUrl] = useState('');
   const [filter, setFilter] = useState<TabFilter>('all');
+  const [externalLinkPreviews, setExternalLinkPreviews] = useState(false);
 
   useEffect(() => {
+    setExternalLinkPreviews(getExternalLinkPreviewsEnabled());
     try {
       const saved = parseTabFilter(window.sessionStorage.getItem('lyga:active-tab'));
       if (saved !== 'all') setFilter(saved);
     } catch {
       // ignore storage errors
     }
+  }, []);
+
+  const handleToggleExternalLinkPreviews = useCallback(() => {
+    setExternalLinkPreviews((prev) => {
+      const next = !prev;
+      setExternalLinkPreviewsEnabled(next);
+      return next;
+    });
   }, []);
 
   const selectFilter = useCallback((next: TabFilter) => {
@@ -130,7 +158,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [searchQuery, setSearchQuery] = useState('');
   const [deviceFilter, setDeviceFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'largest'>('newest');
-  const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<{
     fileName: string;
@@ -157,7 +184,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [mediaView, setMediaView] = useState<'grid' | 'list'>('list');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingItem, setEditingItem] = useState<DecryptedFeedItem | null>(null);
-  const [editDraft, setEditDraft] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [selectedBubbleId, setSelectedBubbleId] = useState<string | null>(null);
@@ -170,12 +196,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [clearFeedOpen, setClearFeedOpen] = useState(false);
   const [clearingFeed, setClearingFeed] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [feedbackCategory, setFeedbackCategory] = useState<'bug' | 'idea' | 'other'>('idea');
-  const [feedbackText, setFeedbackText] = useState('');
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
-  const [feedbackSent, setFeedbackSent] = useState(false);
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [allSearchOpen, setAllSearchOpen] = useState(false);
@@ -237,7 +259,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const inFlightDeleteIdsRef = useRef<Set<string>>(new Set());
 
-  const { loadWorkspace, notifyPeers } = useWorkspaceSync({
+  const { loadWorkspace, notifyPeers, markLocalMutation } = useWorkspaceSync({
     router,
     workspaceId,
     initialPayload,
@@ -305,32 +327,44 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   }, [filter]);
 
   const newestItemId = items[0]?.raw.id ?? null;
+  const prevNewestItemIdRef = useRef<string | null>(null);
+  const prevFilterForScrollRef = useRef(filter);
 
   useEffect(() => {
-    if (filter !== 'all') return;
+    return () => {
+      if (pendingDeleteRef.current) {
+        window.clearTimeout(pendingDeleteRef.current.timer);
+        pendingDeleteRef.current = null;
+      }
+    };
+  }, []);
+
+  useIsomorphicLayoutEffect(() => {
+    const switchedToAll = prevFilterForScrollRef.current !== 'all' && filter === 'all';
+    prevFilterForScrollRef.current = filter;
+    const isNewArrival = newestItemId !== null && newestItemId !== prevNewestItemIdRef.current;
+    prevNewestItemIdRef.current = newestItemId;
+
+    if (filter !== 'all' || (!switchedToAll && !isNewArrival)) return;
     const el = streamRef.current;
     if (!el) return;
     const toBottom = () => {
       el.scrollTop = el.scrollHeight;
     };
+    toBottom();
     // Two frames + a short settle pass: content-visibility rows resolve their real height after paint.
+    let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       toBottom();
-      window.requestAnimationFrame(toBottom);
+      raf2 = window.requestAnimationFrame(toBottom);
     });
     const settle = window.setTimeout(toBottom, 120);
     return () => {
       window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
       window.clearTimeout(settle);
     };
-  }, [items.length, newestItemId, filter]);
-
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(140, el.scrollHeight)}px`;
-  }, [draft]);
+  }, [newestItemId, filter]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -465,14 +499,38 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     previewLoading,
     fetchDecryptedPlainBlob,
     getDecryptedBlobUrl,
+    requestThumbnail,
     handlePreview,
     previewableItems,
     previewIndex,
     stepPreview,
-  } = useWorkspacePreview({ items, cryptoKey, hkdfKey, setErrorMsg });
+  } = useWorkspacePreview({ items, cryptoKey, hkdfKey, externalLinkPreviews, setErrorMsg });
+
+  useEffect(() => {
+    const liveIds = new Set(items.map((it) => it.raw.id));
+    for (const cachedId of decryptedCacheRef.current.keys()) {
+      if (!liveIds.has(cachedId)) {
+        decryptedCacheRef.current.delete(cachedId);
+      }
+    }
+    const staleUrlIds: string[] = [];
+    for (const [id, url] of Object.entries(previewUrlsRef.current)) {
+      if (!liveIds.has(id)) {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+        delete previewUrlsRef.current[id];
+        staleUrlIds.push(id);
+      }
+    }
+    if (staleUrlIds.length > 0) {
+      setPreviewUrls((curr) => {
+        const next = { ...curr };
+        for (const id of staleUrlIds) delete next[id];
+        return next;
+      });
+    }
+  }, [items, previewUrlsRef, setPreviewUrls]);
 
   const {
-    handlePasteFromClipboard,
     handleSendText,
     handleSendFiles,
     cancelUpload,
@@ -482,8 +540,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     hkdfKey,
     deviceId,
     myDeviceName,
-    draft,
-    setDraft,
     sending,
     setSending,
     setUploadStatus,
@@ -491,10 +547,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     setErrorMsg,
     setInfoMsg,
     setItems,
-    textareaRef,
     decryptedCacheRef,
     loadWorkspace,
     notifyPeers,
+    markLocalMutation,
   });
 
   useEffect(() => {
@@ -529,7 +585,9 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     const params = new URLSearchParams(window.location.search);
     const billing = params.get('billing');
     if (billing === 'success') {
-      setInfoMsg('Welcome to Lyga Pro! 5 GB uploads and 100 GB vault are now active.');
+      setInfoMsg(
+        `Welcome to Lyga Pro! ${PLANS.pro.maxFileLabel} uploads and ${PLANS.pro.maxStorageLabel} vault are now active.`
+      );
       void loadWorkspace();
     } else if (billing === 'cancelled') {
       setInfoMsg('Checkout cancelled — no changes were made to your plan.');
@@ -578,21 +636,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     setPinnedIds,
     editingItem,
     setEditingItem,
-    editDraft,
-    setEditDraft,
     setSavingEdit,
     exportingZip,
     setExportingZip,
     setAccountMenuOpen,
     setClearingFeed,
     setClearFeedOpen,
-    feedbackCategory,
-    feedbackText,
-    setFeedbackText,
     setFeedbackSubmitting,
-    setFeedbackSent,
-    setFeedbackOpen,
-    deleteConfirmText,
     setDeletingAccount,
     setDownloadingId,
     setCopiedImageId,
@@ -613,6 +663,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     getDecryptedBlobUrl,
     loadWorkspace,
     notifyPeers,
+    markLocalMutation,
   });
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
@@ -694,7 +745,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const onEditItemModal = useCallback((item: DecryptedFeedItem) => {
     setEditingItem(item);
-    setEditDraft(item.bodyText ?? '');
   }, []);
 
   const onDeleteItemById = useCallback((id: string) => {
@@ -747,7 +797,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     setQrModalOpen(false);
   }, []);
 
-  const counts = useMemo(() => countFeedKinds(items), [items]);
+  const summaryItems = useMemo(
+    () => (items.length > 0 || !isDecrypting ? items : (initialPayload?.items ?? [])),
+    [initialPayload?.items, isDecrypting, items]
+  );
+
+  const counts = useMemo(() => countFeedKinds(summaryItems), [summaryItems]);
 
   const peerColorMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -795,22 +850,23 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     [deferredSearchQuery, deviceFilter, deviceId, filter, items, pinnedIds, sortBy]
   );
 
-  const vaultBreakdown = useMemo(() => computeVaultBreakdown(items), [items]);
-  const recentMedia = useMemo(
-    () => items.filter((it) => it.raw.kind === 'media').slice(0, 6),
-    [items]
-  );
-  const recentFiles = useMemo(
-    () => items.filter((it) => it.raw.kind === 'file').slice(0, 4),
-    [items]
-  );
+  const workspaceLimits = useMemo(() => getWorkspaceLimits(workspace), [workspace]);
 
+  const vaultBreakdown = useMemo(
+    () => computeVaultBreakdown(summaryItems, workspaceLimits.maxStorageBytes),
+    [summaryItems, workspaceLimits.maxStorageBytes]
+  );
   const handleSignOut = useCallback(async () => {
+    if (pendingDeleteRef.current) {
+      window.clearTimeout(pendingDeleteRef.current.timer);
+      pendingDeleteRef.current = null;
+    }
+    await clearVideoStreams().catch(() => undefined);
     if (isSharedDeviceMode()) {
       if (workspace?.id) {
         await deleteWorkspaceKey(workspace.id).catch(() => undefined);
       }
-      setSharedDeviceMode(false);
+      await clearSharedDeviceSessionState().catch(() => undefined);
     }
     await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
     await fetch('/api/auth/session', { method: 'DELETE' });
@@ -834,31 +890,29 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           recoveryTimerRef.current = window.setTimeout(() => setRecoveryCopied(false), 1600);
         });
       },
-      itemsCount: items.length,
+      itemsCount: summaryItems.length,
       exportingZip,
       onExportZip: () => void latestActionsRef.current.handleExportZip(),
-      onOpenFeedback: () => {
-        setFeedbackSent(false);
-        setFeedbackOpen(true);
-      },
+      onOpenFeedback: () => setFeedbackOpen(true),
       onManageBilling: () => void latestActionsRef.current.handleManageBilling(),
       onOpenUpgradeModal: () => setUpgradeModalOpen(true),
       onSignOut: () => {
         void handleSignOut();
       },
       onOpenClearFeed: () => setClearFeedOpen(true),
-      onOpenDeleteAccount: () => {
-        setDeleteConfirmText('');
-        setDeleteAccountOpen(true);
-      },
+      onOpenDeleteAccount: () => setDeleteAccountOpen(true),
+      externalLinkPreviews,
+      onToggleExternalLinkPreviews: handleToggleExternalLinkPreviews,
     }),
     [
       accountMenuOpen,
       copyToClipboard,
       deferredInstallPrompt,
       exportingZip,
+      externalLinkPreviews,
       handleSignOut,
-      items.length,
+      handleToggleExternalLinkPreviews,
+      summaryItems.length,
       pairUrl,
       recoveryCopied,
       userEmail,
@@ -875,8 +929,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     () => <WorkspaceAccountMenu {...commonMenuProps} menuRef={accountMenuMobileRef} />,
     [commonMenuProps]
   );
-
-  const workspaceLimits = useMemo(() => getWorkspaceLimits(workspace), [workspace]);
 
   const handleReplaceDeviceAtLimit = async (targetDeviceId: string) => {
     setReplacingDeviceId(targetDeviceId);
@@ -898,11 +950,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       }
       const data = (await res.json()) as { deviceId?: string };
       if (data.deviceId) {
-        try {
-          window.localStorage.setItem('lyga_last_device_id', data.deviceId);
-        } catch {
-          // ignore storage restriction
-        }
+        setStoredDeviceId(data.deviceId);
       }
       setDeviceLimitState(null);
       await loadWorkspace();
@@ -912,6 +960,207 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       setReplacingDeviceId(null);
     }
   };
+
+  const categorySlice = useMemo(
+    () => ({
+      filter,
+      searchQuery,
+      setSearchQuery,
+      deviceFilter,
+      setDeviceFilter,
+      sortBy,
+      setSortBy,
+      mediaView,
+      setMediaView,
+      categoryGroups,
+      selectedIds,
+      setSelectedIds,
+      toggleSelect,
+      deviceOptions,
+      deviceOptionMap,
+      deviceId,
+      myDeviceName,
+      previewUrls,
+      onRequestThumbnail: requestThumbnail,
+      pinnedIds,
+      togglePin,
+      downloadingId,
+      copiedId,
+      onCopyText: onCopyItemText,
+      onPreview: onPreviewItem,
+      onDownload: onDownloadItem,
+      onBulkDownload: onBulkDownloadItems,
+      onBulkDelete: onBulkDeleteItems,
+      onEditItem: onEditItemModal,
+      onDeleteItem: onDeleteItemById,
+      onTriggerUpload,
+      uploadDisabled: sending || isOffline,
+      externalLinkPreviews,
+    }),
+    [
+      filter,
+      searchQuery,
+      deviceFilter,
+      sortBy,
+      mediaView,
+      categoryGroups,
+      selectedIds,
+      toggleSelect,
+      deviceOptions,
+      deviceOptionMap,
+      deviceId,
+      myDeviceName,
+      previewUrls,
+      requestThumbnail,
+      pinnedIds,
+      togglePin,
+      downloadingId,
+      copiedId,
+      onCopyItemText,
+      onPreviewItem,
+      onDownloadItem,
+      onBulkDownloadItems,
+      onBulkDeleteItems,
+      onEditItemModal,
+      onDeleteItemById,
+      onTriggerUpload,
+      sending,
+      isOffline,
+      externalLinkPreviews,
+    ]
+  );
+
+  const streamSlice = useMemo(
+    () => ({
+      chronologicalItems,
+      deviceId,
+      activeDevices: devices,
+      myDeviceName,
+      deviceOptionMap,
+      peerColorMap,
+      pinnedIds,
+      togglePin,
+      copiedId,
+      onCopyText: onCopyItemText,
+      selectedBubbleId,
+      setSelectedBubbleId,
+      downloadingId,
+      onPreview: onPreviewItem,
+      onDownload: onDownloadItem,
+      onEditItem: onEditItemModal,
+      onDeleteItem: onDeleteItemById,
+      onTriggerUpload,
+      onTriggerPair,
+      showQr,
+      isDecrypting,
+      externalLinkPreviews,
+      bottomRef,
+    }),
+    [
+      chronologicalItems,
+      deviceId,
+      devices,
+      myDeviceName,
+      deviceOptionMap,
+      peerColorMap,
+      pinnedIds,
+      togglePin,
+      copiedId,
+      onCopyItemText,
+      selectedBubbleId,
+      downloadingId,
+      onPreviewItem,
+      onDownloadItem,
+      onEditItemModal,
+      onDeleteItemById,
+      onTriggerUpload,
+      onTriggerPair,
+      showQr,
+      isDecrypting,
+      externalLinkPreviews,
+    ]
+  );
+
+  const onComposerSendFiles = useCallback(
+    (files: FileList | null) => {
+      void handleSendFiles(files);
+    },
+    [handleSendFiles]
+  );
+
+  const composerSlice = useMemo(
+    () => ({
+      filter,
+      sending: sending || isOffline,
+      uploadStatus,
+      attachMenuOpen,
+      setAttachMenuOpen,
+      attachMenuWrapRef,
+      textareaRef,
+      fileInputRef,
+      mediaInputRef,
+      cameraInputRef,
+      docsInputRef,
+      onSendText: handleSendText,
+      onSendFiles: onComposerSendFiles,
+      onCancelUpload: cancelUpload,
+    }),
+    [
+      filter,
+      sending,
+      isOffline,
+      uploadStatus,
+      attachMenuOpen,
+      handleSendText,
+      onComposerSendFiles,
+      cancelUpload,
+    ]
+  );
+
+  const railSlice = useMemo(
+    () => ({
+      desktopMenuProps,
+      usedBytes,
+      workspaceLimits,
+      vaultBreakdown,
+      onSelectFilter: selectFilter,
+      devices,
+      deviceId,
+      deviceOptionMap,
+      myDeviceName,
+      setMyDeviceName,
+      setDevices,
+      confirmDisconnectId,
+      setConfirmDisconnectId,
+      onRemoveDevice: onRemoveDeviceCb,
+      showQr,
+      setShowQr,
+      pairUrl,
+      pairCopied,
+      onCopyPairUrl,
+      qrModalOpen,
+      onCloseQrModal,
+    }),
+    [
+      desktopMenuProps,
+      usedBytes,
+      workspaceLimits,
+      vaultBreakdown,
+      selectFilter,
+      devices,
+      deviceId,
+      deviceOptionMap,
+      myDeviceName,
+      confirmDisconnectId,
+      onRemoveDeviceCb,
+      showQr,
+      pairUrl,
+      pairCopied,
+      onCopyPairUrl,
+      qrModalOpen,
+      onCloseQrModal,
+    ]
+  );
 
   if (deviceLimitState) {
     return (
@@ -925,8 +1174,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
             {deviceLimitState.devices.length} of {deviceLimitState.maxDevices} devices paired
           </h1>
           <p className={styles.emptyCopy}>
-            Your Free plan includes {deviceLimitState.maxDevices} paired devices. Choose a device to
-            replace so this browser can connect.
+            Your Free plan includes {deviceLimitState.maxDevices} paired devices (separate browsers
+            count too). Choose one to replace so this one can connect.
           </p>
           {errorMsg && (
             <p className={styles.inlineFieldError} role="alert">
@@ -1038,7 +1287,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   }
 
   return (
-    <div className={styles.appShell}>
+    <WorkspaceStoreProvider
+      category={categorySlice}
+      stream={streamSlice}
+      composer={composerSlice}
+      rail={railSlice}
+    >
+      <div className={styles.appShell}>
       <main
         className={styles.chatPane}
         aria-label="Personal encrypted chat"
@@ -1069,7 +1324,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         )}
 
         <WorkspaceHeader
-          totalItems={items.length}
+          totalItems={summaryItems.length}
           counts={counts}
           filter={filter}
           searchOpen={allSearchOpen}
@@ -1128,9 +1383,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
                 className={styles.floatingToastClose}
                 aria-label="Dismiss notification"
                 onClick={() => {
-                  setErrorMsg(null);
-                  setInfoMsg(null);
-                  setUndoDelete(null);
+                  if (errorMsg) {
+                    setErrorMsg(null);
+                  } else if (undoDelete) {
+                    setUndoDelete(null);
+                  } else {
+                    setInfoMsg(null);
+                  }
                 }}
               >
                 <X size={14} />
@@ -1152,6 +1411,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
                 setNeedsPasswordSync(true);
               } else if (source === 'reset') {
                 setNeedsPasswordSync(false);
+                decryptedCacheRef.current.clear();
                 setItems([]);
               }
               await loadWorkspace();
@@ -1178,194 +1438,87 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
             }
           }}
         >
-          {filter !== 'all' ? (
-            <WorkspaceCategoryView
-              filter={filter}
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              deviceFilter={deviceFilter}
-              setDeviceFilter={setDeviceFilter}
-              sortBy={sortBy}
-              setSortBy={setSortBy}
-              mediaView={mediaView}
-              setMediaView={setMediaView}
-              categoryGroups={categoryGroups}
-              selectedIds={selectedIds}
-              setSelectedIds={setSelectedIds}
-              toggleSelect={toggleSelect}
-              deviceOptions={deviceOptions}
-              deviceOptionMap={deviceOptionMap}
-              deviceId={deviceId}
-              myDeviceName={myDeviceName}
-              previewUrls={previewUrls}
-              pinnedIds={pinnedIds}
-              togglePin={togglePin}
-              downloadingId={downloadingId}
-              copiedId={copiedId}
-              onCopyText={onCopyItemText}
-              onPreview={onPreviewItem}
-              onDownload={onDownloadItem}
-              onBulkDownload={onBulkDownloadItems}
-              onBulkDelete={onBulkDeleteItems}
-              onEditItem={onEditItemModal}
-              onDeleteItem={onDeleteItemById}
-              onTriggerUpload={onTriggerUpload}
-              uploadDisabled={sending || isOffline}
-            />
-          ) : (
-            <WorkspaceStream
-              chronologicalItems={chronologicalItems}
-              deviceId={deviceId}
-              activeDevices={devices}
-              myDeviceName={myDeviceName}
-              deviceOptionMap={deviceOptionMap}
-              peerColorMap={peerColorMap}
-              pinnedIds={pinnedIds}
-              togglePin={togglePin}
-              copiedId={copiedId}
-              onCopyText={onCopyItemText}
-              selectedBubbleId={selectedBubbleId}
-              setSelectedBubbleId={setSelectedBubbleId}
-              downloadingId={downloadingId}
-              previewUrls={previewUrls}
-              onPreview={onPreviewItem}
-              onDownload={onDownloadItem}
-              onEditItem={onEditItemModal}
-              onDeleteItem={onDeleteItemById}
-              onTriggerUpload={onTriggerUpload}
-              onTriggerPair={onTriggerPair}
-              showQr={showQr}
-              isDecrypting={isDecrypting}
-              bottomRef={bottomRef}
-            />
-          )}
-    </div>
+          {filter !== 'all' ? <WorkspaceCategoryView /> : <WorkspaceStream />}
+        </div>
 
         {(filter === 'all' ||
           filter === 'text' ||
           filter === 'link' ||
           filter === 'file' ||
           filter === 'media' ||
-          uploadStatus !== null) && (
-          <WorkspaceComposer
-            filter={filter}
-            sending={sending || isOffline}
-            draft={draft}
-            setDraft={setDraft}
-            uploadStatus={uploadStatus}
-            attachMenuOpen={attachMenuOpen}
-            setAttachMenuOpen={setAttachMenuOpen}
-            attachMenuWrapRef={attachMenuWrapRef}
-            textareaRef={textareaRef}
-            fileInputRef={fileInputRef}
-            mediaInputRef={mediaInputRef}
-            cameraInputRef={cameraInputRef}
-            docsInputRef={docsInputRef}
-            onSendText={() => void handleSendText()}
-            onSendFiles={(files) => void handleSendFiles(files)}
-            onPasteFromClipboard={() => void handlePasteFromClipboard()}
-            onCancelUpload={cancelUpload}
-          />
-        )}
+          uploadStatus !== null) && <WorkspaceComposer />}
       </main>
 
-      <WorkspaceRailPanel
-        desktopMenuProps={desktopMenuProps}
-        recentMedia={recentMedia}
-        recentFiles={recentFiles}
-        previewUrls={previewUrls}
-        downloadingId={downloadingId}
-        onPreview={onPreviewItem}
-        onDownload={onDownloadItem}
-        usedBytes={usedBytes}
-        workspaceLimits={workspaceLimits}
-        vaultBreakdown={vaultBreakdown}
-        onSelectFilter={selectFilter}
-        devices={devices}
-        deviceId={deviceId}
-        deviceOptionMap={deviceOptionMap}
-        myDeviceName={myDeviceName}
-        setMyDeviceName={setMyDeviceName}
-        setDevices={setDevices}
-        editingDeviceId={editingDeviceId}
-        setEditingDeviceId={setEditingDeviceId}
-        nameDraft={nameDraft}
-        setNameDraft={setNameDraft}
-        confirmDisconnectId={confirmDisconnectId}
-        setConfirmDisconnectId={setConfirmDisconnectId}
-        onRemoveDevice={onRemoveDeviceCb}
-        showQr={showQr}
-        setShowQr={setShowQr}
-        pairUrl={pairUrl}
-        pairCopied={pairCopied}
-        onCopyPairUrl={onCopyPairUrl}
-        qrModalOpen={qrModalOpen}
-        onCloseQrModal={onCloseQrModal}
-      />
+      <WorkspaceRailPanel />
 
-      <FeedbackModal
-        opened={feedbackOpen}
-        category={feedbackCategory}
-        text={feedbackText}
-        sent={feedbackSent}
-        submitting={feedbackSubmitting}
-        onClose={() => setFeedbackOpen(false)}
-        onCategoryChange={setFeedbackCategory}
-        onTextChange={setFeedbackText}
-        onSubmit={() => void handleSubmitFeedback()}
-      />
+      {feedbackOpen && (
+        <FeedbackModal
+          opened={feedbackOpen}
+          submitting={feedbackSubmitting}
+          onClose={() => setFeedbackOpen(false)}
+          onSubmit={(cat, msg) => handleSubmitFeedback(cat, msg)}
+        />
+      )}
 
-      <ClearFeedModal
-        opened={clearFeedOpen}
-        itemCount={items.length}
-        clearing={clearingFeed}
-        onClose={() => setClearFeedOpen(false)}
-        onConfirm={() => void handleClearFeed()}
-      />
+      {clearFeedOpen && (
+        <ClearFeedModal
+          opened={clearFeedOpen}
+          itemCount={items.length}
+          clearing={clearingFeed}
+          onClose={() => setClearFeedOpen(false)}
+          onConfirm={() => void handleClearFeed()}
+        />
+      )}
 
-      <DeleteAccountModal
-        opened={deleteAccountOpen}
-        confirmText={deleteConfirmText}
-        deleting={deletingAccount}
-        onClose={() => setDeleteAccountOpen(false)}
-        onConfirmTextChange={setDeleteConfirmText}
-        onConfirm={() => void handleDeleteAccount()}
-      />
+      {deleteAccountOpen && (
+        <DeleteAccountModal
+          opened={deleteAccountOpen}
+          deleting={deletingAccount}
+          onClose={() => setDeleteAccountOpen(false)}
+          onConfirm={() => void handleDeleteAccount()}
+        />
+      )}
 
-      <ProUpgradeModal
-        opened={upgradeModalOpen}
-        onClose={() => setUpgradeModalOpen(false)}
-        onContinue={(interval) => void handleStartCheckout(interval)}
-      />
+      {upgradeModalOpen && (
+        <ProUpgradeModal
+          opened={upgradeModalOpen}
+          onClose={() => setUpgradeModalOpen(false)}
+          onContinue={(interval) => void handleStartCheckout(interval)}
+        />
+      )}
 
-      <WorkspacePreviewModal
-        previewItem={previewItem}
-        previewText={previewText}
-        previewLoading={previewLoading}
-        previewUrls={previewUrls}
-        previewableCount={previewableItems.length}
-        previewIndex={previewIndex}
-        copiedImageId={copiedImageId}
-        downloadingId={downloadingId}
-        onClose={() => {
-          setPreviewItem(null);
-          setPreviewText(null);
-        }}
-        onStep={stepPreview}
-        onCopyImage={(item) => void handleCopyImage(item)}
-        onDownload={(item) => void handleDownload(item)}
-      />
-      <EditItemModal
-        opened={Boolean(editingItem)}
-        draft={editDraft}
-        saving={savingEdit}
-        onClose={() => {
-          setEditingItem(null);
-          setEditDraft('');
-        }}
-        onDraftChange={setEditDraft}
-        onSave={() => void handleSaveEdit()}
-      />
-    </div>
+      {previewItem && (
+        <WorkspacePreviewModal
+          previewItem={previewItem}
+          previewText={previewText}
+          previewLoading={previewLoading}
+          previewUrls={previewUrls}
+          previewableCount={previewableItems.length}
+          previewIndex={previewIndex}
+          copiedImageId={copiedImageId}
+          downloadingId={downloadingId}
+          externalLinkPreviews={externalLinkPreviews}
+          onClose={() => {
+            setPreviewItem(null);
+            setPreviewText(null);
+          }}
+          onStep={stepPreview}
+          onCopyImage={(item) => void handleCopyImage(item)}
+          onDownload={(item) => void handleDownload(item)}
+          onRetryStream={(item) => void handlePreview(item)}
+        />
+      )}
+
+      {editingItem && (
+        <EditItemModal
+          opened={Boolean(editingItem)}
+          initialText={editingItem.bodyText ?? ''}
+          saving={savingEdit}
+          onClose={() => setEditingItem(null)}
+          onSave={(draft) => void handleSaveEdit(draft)}
+        />
+      )}
+      </div>
+    </WorkspaceStoreProvider>
   );
 }

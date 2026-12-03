@@ -3,12 +3,27 @@ import { PLANS } from '../pricingplan.ts';
 export const FREE_MAX_FILE_BYTES = PLANS.free.maxFileBytes;
 export const FREE_MAX_STORAGE_BYTES = PLANS.free.maxStorageBytes;
 export const FREE_MAX_DEVICES = PLANS.free.maxDevices;
-export const FREE_EXPIRY_DAYS = PLANS.free.expiryDays;
 export const CHUNK_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB chunks (format v1)
 export const MULTIPART_PART_PLAIN_BYTES = 16 * 1024 * 1024; // 16 MiB per frame/part (format v2)
 export const MULTIPART_FRAME_OVERHEAD_BYTES = 4 + 12 + 16; // 4B len + 12B IV + 16B GCM tag
 export const MULTIPART_PART_WIRE_BYTES = MULTIPART_PART_PLAIN_BYTES + MULTIPART_FRAME_OVERHEAD_BYTES;
 export const MULTIPART_THRESHOLD_BYTES = MULTIPART_PART_PLAIN_BYTES;
+
+/** Exact wire byte length produced by `encryptFileChunked` for a given plaintext size. */
+export function computeSinglePartEncryptedBytes(plainBytes: number): number {
+  const chunks = Math.max(1, Math.ceil(plainBytes / CHUNK_SIZE_BYTES));
+  return plainBytes + chunks * MULTIPART_FRAME_OVERHEAD_BYTES;
+}
+
+/** Exact wire byte length produced by `encryptFileFrameV2` for a 1-based multipart part. */
+export function computeMultipartPartEncryptedBytes(
+  totalPlainBytes: number,
+  partNumber: number
+): number {
+  const start = (partNumber - 1) * MULTIPART_PART_PLAIN_BYTES;
+  const end = Math.min(totalPlainBytes, start + MULTIPART_PART_PLAIN_BYTES);
+  return Math.max(0, end - start) + MULTIPART_FRAME_OVERHEAD_BYTES;
+}
 
 export type FeedItemKind = 'text' | 'link' | 'code' | 'media' | 'file';
 export type PlanName = 'free' | 'pro';

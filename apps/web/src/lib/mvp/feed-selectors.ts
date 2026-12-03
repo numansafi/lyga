@@ -112,8 +112,8 @@ export function formatBubbleFileName(fileName: string, maxChars = 64): string {
   return `${stem.slice(0, keepStem).trimEnd()}…${ext}`;
 }
 
-export const MAX_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024;
-export const MAX_MEDIA_PREVIEW_BYTES = 100 * 1024 * 1024;
+const MAX_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024;
+const MAX_MEDIA_PREVIEW_BYTES = 100 * 1024 * 1024;
 
 export function getPreviewSizeLimit(kind: PreviewKind): number | null {
   if (!kind) return null;
@@ -130,7 +130,38 @@ export function getPreviewKind(item: DecryptedFeedItem): PreviewKind {
   return null;
 }
 
-export function isSafeHttpUrl(raw?: string | null): string | null {
+const ACTIVE_CONTENT_MIMES = new Set([
+  'text/html',
+  'application/xhtml+xml',
+  'image/svg+xml',
+  'text/xml',
+  'application/xml',
+]);
+const ACTIVE_CONTENT_EXTS = new Set(['html', 'htm', 'xhtml', 'svg', 'xml']);
+
+function normalizeMimeType(rawMime?: string | null): string {
+  return (rawMime ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+}
+
+export function isSafeExternalOpenMime(rawMime?: string | null, fileName?: string | null): boolean {
+  const mime = normalizeMimeType(rawMime);
+  if (mime && ACTIVE_CONTENT_MIMES.has(mime)) return false;
+  if (fileName) {
+    const ext = getFileExtension(fileName);
+    if (ACTIVE_CONTENT_EXTS.has(ext)) return false;
+  }
+  return true;
+}
+
+export function sanitizePreviewBlobMime(pKind: PreviewKind, rawMime?: string | null): string {
+  const mime = normalizeMimeType(rawMime);
+  if (pKind === 'text') return 'text/plain';
+  if (pKind === 'pdf') return 'application/pdf';
+  if (!mime || ACTIVE_CONTENT_MIMES.has(mime)) return 'application/octet-stream';
+  return mime;
+}
+
+function isSafeHttpUrl(raw?: string | null): string | null {
   if (!raw) return null;
   try {
     const parsed = new URL(raw);
@@ -175,7 +206,12 @@ export function getLinkPreviewInfo(rawUrl: string): LinkPreviewInfo | null {
   }
 }
 
-export function countFeedKinds(items: DecryptedFeedItem[]): Record<FeedItemKind, number> {
+type FeedKindInput = Pick<FeedItemRecord, 'kind'> | { raw: Pick<FeedItemRecord, 'kind'> };
+type VaultBreakdownInput =
+  | Pick<FeedItemRecord, 'kind' | 'size_bytes'>
+  | { raw: Pick<FeedItemRecord, 'kind' | 'size_bytes'> };
+
+export function countFeedKinds(items: readonly FeedKindInput[]): Record<FeedItemKind, number> {
   const map: Record<FeedItemKind, number> = {
     media: 0,
     link: 0,
@@ -184,7 +220,8 @@ export function countFeedKinds(items: DecryptedFeedItem[]): Record<FeedItemKind,
     text: 0,
   };
   for (const it of items) {
-    map[it.raw.kind] += 1;
+    const raw = 'raw' in it ? it.raw : it;
+    map[raw.kind] += 1;
   }
   return map;
 }
@@ -311,7 +348,10 @@ export function buildCategoryGroups(params: {
   return groups;
 }
 
-export function computeVaultBreakdown(items: DecryptedFeedItem[]) {
+export function computeVaultBreakdown(
+  items: readonly VaultBreakdownInput[],
+  maxStorageBytes = FREE_MAX_STORAGE_BYTES
+) {
   let mediaBytes = 0;
   let mediaCount = 0;
   let fileBytes = 0;
@@ -319,11 +359,12 @@ export function computeVaultBreakdown(items: DecryptedFeedItem[]) {
   let noteBytes = 0;
   let noteCount = 0;
   for (const item of items) {
-    const size = Number(item.raw.size_bytes || 0);
-    if (item.raw.kind === 'media') {
+    const raw = 'raw' in item ? item.raw : item;
+    const size = Number(raw.size_bytes || 0);
+    if (raw.kind === 'media') {
       mediaBytes += size;
       mediaCount += 1;
-    } else if (item.raw.kind === 'file') {
+    } else if (raw.kind === 'file') {
       fileBytes += size;
       fileCount += 1;
     } else {
@@ -331,8 +372,9 @@ export function computeVaultBreakdown(items: DecryptedFeedItem[]) {
       noteCount += 1;
     }
   }
+  const denom = maxStorageBytes > 0 ? maxStorageBytes : FREE_MAX_STORAGE_BYTES;
   const pct = (b: number) =>
-    b > 0 ? Math.max(2, Math.round((b / FREE_MAX_STORAGE_BYTES) * 1000) / 10) : 0;
+    b > 0 ? Math.max(2, Math.round((b / denom) * 1000) / 10) : 0;
   return {
     mediaBytes,
     mediaCount,

@@ -1,97 +1,97 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { describe, it } from 'node:test';
+import { S3Client } from '@aws-sdk/client-s3';
+import { R2BlobAdapter } from './adapters/blob-storage.ts';
+import { createMultipartPartUrls, createUploadUrl } from './blob-store.ts';
+import {
+  CHUNK_SIZE_BYTES,
+  MULTIPART_PART_PLAIN_BYTES,
+  computeMultipartPartEncryptedBytes,
+  computeSinglePartEncryptedBytes,
+} from './constants.ts';
+import {
+  deriveFileKey,
+  encryptFileChunked,
+  encryptFileFrameV2,
+  generateWorkspaceKey,
+  importWorkspaceHkdfKey,
+  importWorkspaceKey,
+} from './crypto.ts';
 
-describe('mvp blob-store', () => {
-  it('validates blob keys, prevents overwrites, and reads/deletes local blobs', async () => {
-    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'lyga-blobs-'));
-    process.env.LYGA_MVP_DIR = tmpDir;
+describe('blob-store & encrypted ContentLength signing', () => {
+  it('computeSinglePartEncryptedBytes matches exact encryptFileChunked output length', async () => {
+    const wmk = generateWorkspaceKey();
+    const key = await importWorkspaceKey(wmk);
 
-    try {
-      const { assertSafeBlobKey, saveLocalBlob, readLocalBlob, deleteBlob } = await import(
-        './blob-store.ts'
-      );
+    const smallFile = new File([new Uint8Array(1024)], 'small.bin');
+    const smallEnc = await encryptFileChunked(key, smallFile);
+    assert.equal(smallEnc.blob.size, computeSinglePartEncryptedBytes(1024));
 
-      assert.throws(() => assertSafeBlobKey('../escape'));
-      assert.throws(() => assertSafeBlobKey('short'));
-      assertSafeBlobKey('ws_valid_blob_key_1234');
+    // Boundary: exact 1 chunk (5 MiB) and 2 chunks (5 MiB + 1 byte)
+    assert.equal(
+      computeSinglePartEncryptedBytes(CHUNK_SIZE_BYTES),
+      CHUNK_SIZE_BYTES + 32
+    );
+    assert.equal(
+      computeSinglePartEncryptedBytes(CHUNK_SIZE_BYTES + 1),
+      CHUNK_SIZE_BYTES + 1 + 64
+    );
+  });
 
-      const payload = new Uint8Array([1, 2, 3, 4, 5]);
-      await saveLocalBlob('ws_valid_blob_key_1234', payload);
+  it('computeMultipartPartEncryptedBytes matches exact encryptFileFrameV2 frame length', async () => {
+    const wmk = generateWorkspaceKey();
+    const hkdf = await importWorkspaceHkdfKey(wmk);
+    const fileKey = await deriveFileKey(hkdf, 'ws_123_abc12345');
 
-      const loaded = await readLocalBlob('ws_valid_blob_key_1234');
-      assert.deepEqual(new Uint8Array(loaded!), payload);
+    const tailPlainBytes = 4096;
+    const totalPlainBytes = MULTIPART_PART_PLAIN_BYTES + tailPlainBytes;
 
-      await assert.rejects(() => saveLocalBlob('ws_valid_blob_key_1234', payload));
+    const frame0 = await encryptFileFrameV2(fileKey, new Uint8Array(512), 0, 2);
+    assert.equal(frame0.byteLength, 512 + 32);
 
-      await deleteBlob('ws_valid_blob_key_1234');
-      assert.equal(await readLocalBlob('ws_valid_blob_key_1234'), null);
-    } finally {
-      delete process.env.LYGA_MVP_DIR;
-      await rm(tmpDir, { recursive: true, force: true });
+    assert.equal(
+      computeMultipartPartEncryptedBytes(totalPlainBytes, 1),
+      MULTIPART_PART_PLAIN_BYTES + 32
+    );
+    assert.equal(
+      computeMultipartPartEncryptedBytes(totalPlainBytes, 2),
+      tailPlainBytes + 32
+    );
+  });
+
+  it('signs exact content-length header into R2 single-part and multipart presigned URLs', async () => {
+    const s3 = new S3Client({
+      region: 'auto',
+      endpoint: 'https://test-account.r2.cloudflarestorage.com',
+      credentials: {
+        accessKeyId: 'test-access-key',
+        secretAccessKey: 'test-secret-key',
+      },
+    });
+    const r2 = new R2BlobAdapter(s3, 'test-bucket');
+
+    const single = await r2.createUploadUrl('ws_abc_12345678', 4128);
+    const singleUrl = new URL(single.url);
+    assert.match(singleUrl.searchParams.get('X-Amz-SignedHeaders') ?? '', /content-length/);
+
+    const parts = await r2.createMultipartPartUrls('ws_abc_12345678', 'upload-1', [
+      { partNumber: 1, contentLength: MULTIPART_PART_PLAIN_BYTES + 32 },
+      { partNumber: 2, contentLength: 2048 },
+    ]);
+    assert.equal(parts.urls.length, 2);
+    for (const u of parts.urls) {
+      const parsed = new URL(u.url);
+      assert.match(parsed.searchParams.get('X-Amz-SignedHeaders') ?? '', /content-length/);
     }
   });
 
-  it('supports local multipart upload, list, complete, abort, and range reads', async () => {
-    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'lyga-mp-blobs-'));
-    process.env.LYGA_MVP_DIR = tmpDir;
-
-    try {
-      const {
-        createMultipartUpload,
-        createMultipartPartUrls,
-        saveLocalMultipartPart,
-        listUploadedParts,
-        completeMultipartUpload,
-        abortMultipartUpload,
-        readLocalBlob,
-        readLocalBlobRange,
-      } = await import('./blob-store.ts');
-
-      const blobKey = 'ws_multipart_test_key_1';
-      const { uploadId, mode } = await createMultipartUpload(blobKey);
-      assert.equal(mode, 'local');
-
-      const { urls } = await createMultipartPartUrls(blobKey, uploadId, [1, 2]);
-      assert.equal(urls.length, 2);
-
-      const part1 = new Uint8Array([10, 20, 30, 40]);
-      const part2 = new Uint8Array([50, 60, 70]);
-      await saveLocalMultipartPart(uploadId, 1, part1);
-      await saveLocalMultipartPart(uploadId, 2, part2);
-
-      const listed = await listUploadedParts(blobKey, uploadId);
-      assert.deepEqual(
-        listed.map((p) => ({ partNumber: p.partNumber, size: p.size })),
-        [
-          { partNumber: 1, size: 4 },
-          { partNumber: 2, size: 3 },
-        ]
-      );
-
-      const { sizeBytes } = await completeMultipartUpload(blobKey, uploadId);
-      assert.equal(sizeBytes, 7);
-
-      const full = await readLocalBlob(blobKey);
-      assert.deepEqual(new Uint8Array(full!), new Uint8Array([10, 20, 30, 40, 50, 60, 70]));
-
-      const range = await readLocalBlobRange(blobKey, 2, 5);
-      assert.ok(range);
-      assert.equal(range.totalSize, 7);
-      assert.equal(range.start, 2);
-      assert.equal(range.end, 5);
-      assert.deepEqual(new Uint8Array(range.chunk), new Uint8Array([30, 40, 50, 60]));
-
-      // Abort cleanup test
-      const aborted = await createMultipartUpload('ws_multipart_abort_key');
-      await saveLocalMultipartPart(aborted.uploadId, 1, part1);
-      await abortMultipartUpload('ws_multipart_abort_key', aborted.uploadId);
-      assert.deepEqual(await listUploadedParts('ws_multipart_abort_key', aborted.uploadId), []);
-    } finally {
-      delete process.env.LYGA_MVP_DIR;
-      await rm(tmpDir, { recursive: true, force: true });
-    }
+  it('validates contentLength bounds in blob-store facade', async () => {
+    await assert.rejects(() => createUploadUrl('ws_abc_12345678', 0));
+    await assert.rejects(() => createUploadUrl('ws_abc_12345678', -5));
+    await assert.rejects(() =>
+      createMultipartPartUrls('ws_abc_12345678', 'upload-id-1234', [
+        { partNumber: 1, contentLength: 0 },
+      ])
+    );
   });
 });

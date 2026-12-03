@@ -1,14 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Button } from '@mantine/core';
+import { useRouter } from 'next/navigation';
+import { trackEvent } from '@/lib/analytics';
 import styles from './LandingHeader.module.css';
 
-interface LandingHeaderProps {
-  onGetStarted: () => void;
-}
-
-export function LandingHeader({ onGetStarted }: LandingHeaderProps) {
+export function LandingHeader() {
+  const router = useRouter();
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState<'pricing' | 'faq' | null>(null);
 
@@ -87,14 +85,16 @@ export function LandingHeader({ onGetStarted }: LandingHeaderProps) {
           </a>
         </nav>
         <div className={styles.actions}>
-          <Button
-            size="sm"
-            radius="xl"
+          <button
+            type="button"
             className={styles.ctaButton}
-            onClick={onGetStarted}
+            onClick={() => {
+              trackEvent('cta_clicked', { plan: 'hero' });
+              router.push('/login');
+            }}
           >
             Log in
-          </Button>
+          </button>
         </div>
       </header>
     </div>

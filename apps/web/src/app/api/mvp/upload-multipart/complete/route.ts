@@ -1,15 +1,17 @@
-import { after, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
 import {
   assertSafeBlobKey,
   completeMultipartUpload,
   deleteBlob,
+  isWorkspaceOwnedBlobKey,
 } from '@/lib/mvp/blob-store';
+import { MULTIPART_FRAME_OVERHEAD_BYTES } from '@/lib/mvp/constants';
 import {
   addFeedItem,
-  getWorkspaceState,
   releaseUploadQuota,
   verifyUploadSession,
+  verifyWorkspaceDevice,
 } from '@/lib/mvp/workspace-store';
 
 export async function POST(req: Request) {
@@ -49,12 +51,15 @@ export async function POST(req: Request) {
       } catch {
         return NextResponse.json({ error: 'Invalid blobKey.' }, { status: 400 });
       }
+      if (!isWorkspaceOwnedBlobKey(blobKey, session.workspaceId)) {
+        return NextResponse.json({ error: 'Forbidden blob key.' }, { status: 403 });
+      }
 
-      const [state, owned] = await Promise.all([
-        getWorkspaceState(session.workspaceId, session.deviceId, after),
+      const [hasDevice, owned] = await Promise.all([
+        verifyWorkspaceDevice(session.workspaceId, session.deviceId),
         verifyUploadSession(session.workspaceId, blobKey, uploadId),
       ]);
-      if (!state) {
+      if (!hasDevice) {
         return mapStoreError('unauthorized');
       }
       if (!owned.ok) {
@@ -62,8 +67,13 @@ export async function POST(req: Request) {
       }
 
       try {
-        const { sizeBytes } = await completeMultipartUpload(blobKey, uploadId, chunkCount);
+        const { sizeBytes: wireSizeBytes } = await completeMultipartUpload(blobKey, uploadId, chunkCount);
         await releaseUploadQuota(session.workspaceId, blobKey);
+
+        const plainSizeBytes = Math.max(
+          0,
+          wireSizeBytes - chunkCount * MULTIPART_FRAME_OVERHEAD_BYTES
+        );
 
         const result = await addFeedItem({
           workspaceId: session.workspaceId,
@@ -72,7 +82,7 @@ export async function POST(req: Request) {
           encryptedMeta,
           encryptedBody: null,
           blobKey,
-          sizeBytes,
+          sizeBytes: plainSizeBytes,
           chunkCount,
         });
 
@@ -81,7 +91,7 @@ export async function POST(req: Request) {
           return mapStoreError(result.reason);
         }
 
-        return NextResponse.json({ item: result.item, sizeBytes }, { status: 201 });
+        return NextResponse.json({ item: result.item, sizeBytes: plainSizeBytes }, { status: 201 });
       } catch (err) {
         await releaseUploadQuota(session.workspaceId, blobKey).catch(() => undefined);
         throw err;

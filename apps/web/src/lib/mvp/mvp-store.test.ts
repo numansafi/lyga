@@ -49,6 +49,7 @@ describe('mvp session & workspace-store', () => {
       clearWorkspaceFeed,
       deleteWorkspaceAndAccount,
       removeFeedItem,
+      removeFeedItemsBatch,
       removeWorkspaceDevice,
       renameWorkspaceDevice,
       updateFeedItem,
@@ -57,7 +58,7 @@ describe('mvp session & workspace-store', () => {
 
     const { workspace, device } = await createWorkspaceWithDevice('Windows Chrome');
     assert.ok(workspace.id);
-    assert.ok(workspace.pair_code.length >= 6);
+    assert.ok(workspace.pair_code.length >= 32);
 
     const paired2 = await pairDeviceByCode(workspace.pair_code, 'iPhone Safari');
     assert.equal(paired2.ok, true);
@@ -145,7 +146,8 @@ describe('mvp session & workspace-store', () => {
     ]);
     const bulkIds = bulk.map((r) => (r.ok ? r.item.id : '')).filter(Boolean);
     assert.equal(bulkIds.length, 2);
-    await Promise.all(bulkIds.map((id) => removeFeedItem(workspace.id, device.id, id)));
+    const batchDeleted = await removeFeedItemsBatch(workspace.id, device.id, bulkIds);
+    assert.equal(batchDeleted, 2);
     const afterBulkDelete = await getWorkspaceState(workspace.id, device.id);
     assert.equal(afterBulkDelete?.items.length, 0);
 
@@ -159,10 +161,21 @@ describe('mvp session & workspace-store', () => {
       assert.deepEqual(renamed, { ok: true, label: 'My iPhone 16' });
 
       const removed = await removeWorkspaceDevice(workspace.id, device.id, paired2.device.id);
-      assert.deepEqual(removed, { ok: true });
+      assert.equal(removed.ok, true);
+      if (removed.ok) {
+        assert.equal(typeof removed.pairCode, 'string');
+        assert.notEqual(removed.pairCode, workspace.pair_code);
+      }
 
       const afterRemove = await getWorkspaceState(workspace.id, device.id);
       assert.equal(afterRemove?.devices.length, 1);
+      if (removed.ok) {
+        assert.equal(afterRemove?.workspace.pair_code, removed.pairCode);
+      }
+      assert.deepEqual(await pairDeviceByCode(workspace.pair_code, 'Revoked Device'), {
+        ok: false,
+        reason: 'not_found',
+      });
 
       const cannotRemoveLast = await removeWorkspaceDevice(workspace.id, device.id, device.id);
       assert.deepEqual(cannotRemoveLast, { ok: false, reason: 'last_device' });
@@ -182,9 +195,12 @@ describe('mvp session & workspace-store', () => {
   });
 
   it('registers distinct devices per browser login up to max_devices', async () => {
-    const { getOrCreateUserWorkspace } = await import('./workspace-store.ts');
-    const first = await getOrCreateUserWorkspace('user-multi', 'Desktop Chrome');
-    const second = await getOrCreateUserWorkspace('user-multi', 'Desktop Edge');
+    const { resolveOrAttachUserWorkspace } = await import('./workspace-store.ts');
+    const first = await resolveOrAttachUserWorkspace('user-multi', 'Desktop Chrome');
+    const second = await resolveOrAttachUserWorkspace('user-multi', 'Desktop Edge');
+    assert.equal(first.ok, true);
+    assert.equal(second.ok, true);
+    if (!first.ok || !second.ok) return;
     assert.equal(first.workspace.id, second.workspace.id);
     assert.notEqual(first.deviceId, second.deviceId);
     assert.equal(second.devices.length, 2);
@@ -243,7 +259,11 @@ describe('mvp session & workspace-store', () => {
 
     // Cross-workspace ownership check must fail for wsB
     assert.deepEqual(await verifyUploadSession(wsB.workspace.id, 'ws_blob_1_abcdefgh', 'up_1'), { ok: false });
-    assert.deepEqual(await verifyUploadSession(wsA.workspace.id, 'ws_blob_1_abcdefgh', 'up_1'), { ok: true, totalParts: 7 });
+    assert.deepEqual(await verifyUploadSession(wsA.workspace.id, 'ws_blob_1_abcdefgh', 'up_1'), {
+      ok: true,
+      totalParts: 7,
+      sizeBytes: 100 * 1024 * 1024,
+    });
 
     // 2 more concurrent uploads allowed (total 3), 4th rejected
     assert.deepEqual(await reserveUploadQuota(wsA.workspace.id, wsA.device.id, 'ws_blob_2_abcdefgh', 'up_2', 50 * 1024 * 1024, 4), { ok: true });
@@ -359,8 +379,8 @@ describe('mvp session & workspace-store', () => {
     assert.equal(reloadedKey?.fingerprint, 'fp-new');
   });
 
-  it('reuses existingDeviceId in getOrCreateUserWorkspace and formats OS + browser labels', async () => {
-    const { getOrCreateUserWorkspace } = await import('./workspace-store.ts');
+  it('reuses existingDeviceId in resolveOrAttachUserWorkspace and formats OS + browser labels', async () => {
+    const { resolveOrAttachUserWorkspace } = await import('./workspace-store.ts');
     const { detectDeviceNameFromUserAgent } = await import('./device-label.ts');
 
     assert.equal(
@@ -382,14 +402,18 @@ describe('mvp session & workspace-store', () => {
       'iPhone · Safari'
     );
 
-    const first = await getOrCreateUserWorkspace('user-reuse-1', 'Windows PC · Chrome');
+    const first = await resolveOrAttachUserWorkspace('user-reuse-1', 'Windows PC · Chrome');
+    assert.equal(first.ok, true);
+    if (!first.ok) return;
     assert.equal(first.devices.length, 1);
 
-    const second = await getOrCreateUserWorkspace(
+    const second = await resolveOrAttachUserWorkspace(
       'user-reuse-1',
       'Windows PC · Chrome',
       first.deviceId
     );
+    assert.equal(second.ok, true);
+    if (!second.ok) return;
     assert.equal(second.deviceId, first.deviceId);
     assert.equal(second.devices.length, 1);
   });
@@ -484,6 +508,11 @@ describe('mvp session & workspace-store', () => {
     assert.equal(replaced.ok, true);
     if (replaced.ok) {
       assert.equal(replaced.devices.length, 2);
+      assert.notEqual(replaced.workspace.pair_code, first.workspace.pair_code);
+      assert.deepEqual(
+        await pairDeviceByCode(first.workspace.pair_code, 'Old Code Replay'),
+        { ok: false, reason: 'not_found' }
+      );
       const newDev = replaced.devices.find((d) => d.id === replaced.deviceId);
       assert.equal(newDev?.client_instance_id, browserC);
       assert.equal(newDev?.color_slot, oldSlot);
@@ -588,5 +617,89 @@ describe('mvp session & workspace-store', () => {
     if (!paired.ok) return;
     assert.equal(paired.device.id, attached.deviceId);
     assert.equal(paired.device.label, 'iPhone · Safari');
+  });
+
+  it('rejects deleteWorkspaceAndAccount when caller userId mismatches workspace owner', async () => {
+    const {
+      resolveOrAttachUserWorkspace,
+      deleteWorkspaceAndAccount,
+      getWorkspaceState,
+    } = await import('./workspace-store.ts');
+
+    const owned = await resolveOrAttachUserWorkspace(
+      'owner-user-1',
+      'Mac · Safari',
+      undefined,
+      'owner_client_id_123456'
+    );
+    assert.equal(owned.ok, true);
+    if (!owned.ok) return;
+
+    const blocked = await deleteWorkspaceAndAccount(
+      owned.workspace.id,
+      owned.deviceId,
+      'other-user-2'
+    );
+    assert.equal(blocked, false);
+    assert.notEqual(await getWorkspaceState(owned.workspace.id, owned.deviceId), null);
+
+    const allowed = await deleteWorkspaceAndAccount(
+      owned.workspace.id,
+      owned.deviceId,
+      'owner-user-1'
+    );
+    assert.equal(allowed, true);
+    assert.equal(await getWorkspaceState(owned.workspace.id, owned.deviceId), null);
+  });
+
+  it('supports targeted device verification, single-item blob lookup, and quota summary', async () => {
+    const {
+      createWorkspaceWithDevice,
+      addFeedItem,
+      verifyWorkspaceDevice,
+      getItemBlobKeyForDevice,
+      getWorkspaceQuotaSummary,
+    } = await import('./workspace-store.ts');
+
+    const { workspace, device } = await createWorkspaceWithDevice('Mac');
+    const other = await createWorkspaceWithDevice('Other');
+
+    assert.equal(await verifyWorkspaceDevice(workspace.id, device.id), true);
+    assert.equal(await verifyWorkspaceDevice(workspace.id, 'bad-device'), false);
+
+    const added = await addFeedItem({
+      workspaceId: workspace.id,
+      deviceId: device.id,
+      kind: 'file',
+      encryptedMeta: 'meta-cipher',
+      encryptedBody: null,
+      blobKey: `ws_${workspace.id}_blob1`,
+      sizeBytes: 4096,
+      chunkCount: 1,
+    });
+    assert.equal(added.ok, true);
+    if (!added.ok) return;
+
+    const okLookup = await getItemBlobKeyForDevice(workspace.id, device.id, added.item.id);
+    assert.deepEqual(okLookup, { ok: true, blobKey: `ws_${workspace.id}_blob1` });
+
+    assert.deepEqual(
+      await getItemBlobKeyForDevice(workspace.id, 'bad-device', added.item.id),
+      { ok: false, reason: 'unauthorized' }
+    );
+    assert.deepEqual(
+      await getItemBlobKeyForDevice(other.workspace.id, other.device.id, added.item.id),
+      { ok: false, reason: 'not_found' }
+    );
+
+    const quota = await getWorkspaceQuotaSummary(workspace.id, device.id);
+    assert.equal(quota.ok, true);
+    if (!quota.ok) return;
+    assert.equal(quota.usedBytes, 4096);
+    assert.equal(quota.workspace.id, workspace.id);
+    assert.deepEqual(
+      await getWorkspaceQuotaSummary(workspace.id, 'bad-device'),
+      { ok: false, reason: 'unauthorized' }
+    );
   });
 });

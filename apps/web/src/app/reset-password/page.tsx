@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@mantine/core';
@@ -24,6 +24,15 @@ export default function ResetPasswordPage() {
   const [fieldErrors, setFieldErrors] = useState<{ password?: string; confirm?: string }>({});
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
+  const redirectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,11 +80,16 @@ export default function ResetPasswordPage() {
                 data.workspaceId,
                 'password'
               );
-              await fetch('/api/mvp/workspace/key', {
+              const putRes = await fetch('/api/mvp/workspace/key', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(wrapped),
               });
+              if (!putRes.ok) {
+                setReWrapNote(
+                  'Password updated, but your encrypted key could not sync automatically. Open Lyga to re-sync it.'
+                );
+              }
             } else {
               setReWrapNote(
                 'Your encrypted key is still protected by your previous password or a paired device.'
@@ -87,7 +101,7 @@ export default function ResetPasswordPage() {
         // Non-fatal: /app handles unlock fallback.
       }
       setDone(true);
-      window.setTimeout(() => router.replace('/app'), 1400);
+      redirectTimerRef.current = window.setTimeout(() => router.replace('/app'), 1400);
     } catch {
       setErrorMsg('Unable to update password. Please request a new reset link.');
     } finally {

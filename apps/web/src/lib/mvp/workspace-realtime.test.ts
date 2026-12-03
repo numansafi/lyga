@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { subscribeWorkspaceRealtime } from './workspace-realtime.ts';
 
 describe('mvp workspace-realtime', () => {
-  it('falls back to 4000ms polling instead of throwing when Safari blocks WebSocket construction', () => {
+  it('falls back to 4000ms polling instead of throwing when Safari blocks WebSocket construction', async () => {
     const prevWebSocket = globalThis.WebSocket;
     const pollIntervals: number[] = [];
     let refreshCount = 0;
@@ -15,11 +15,11 @@ describe('mvp workspace-realtime', () => {
       }
     } as unknown as typeof WebSocket;
 
-    try {
-      const supabase = createClient('https://example.supabase.co', 'test-anon-key', {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
+    const supabase = createClient('https://example.supabase.co', 'test-anon-key', {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
+    try {
       const handle = subscribeWorkspaceRealtime({
         supabase,
         workspaceId: 'ws-safari-test',
@@ -39,6 +39,7 @@ describe('mvp workspace-realtime', () => {
       assert.doesNotThrow(() => handle.cleanup());
       assert.equal(refreshCount, 0);
     } finally {
+      await supabase.realtime.disconnect().catch(() => undefined);
       globalThis.WebSocket = prevWebSocket;
     }
   });
@@ -88,7 +89,7 @@ describe('mvp workspace-realtime', () => {
 
     statusCb?.('SUBSCRIBED');
     assert.equal(handle.isSubscribed(), true);
-    assert.deepEqual(pollIntervals, [15000]);
+    assert.deepEqual(pollIntervals, [60000]);
 
     broadcastCb?.();
     assert.equal(refreshCount, 1);
@@ -100,7 +101,7 @@ describe('mvp workspace-realtime', () => {
     assert.equal(removedChannel, fakeChannel);
     assert.equal(handle.isSubscribed(), false);
     // Late CLOSED during removeChannel must NOT push 4000ms
-    assert.deepEqual(pollIntervals, [15000]);
+    assert.deepEqual(pollIntervals, [60000]);
 
     // Late broadcast after cleanup must NOT trigger refresh
     broadcastCb?.();

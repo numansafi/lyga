@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import { getSupabaseAdmin } from '../supabase-admin.ts';
-import { publishWorkspaceEvent } from './events.ts';
 
 export interface DeviceApprovalRequest {
   id: string;
@@ -15,6 +14,25 @@ export interface DeviceApprovalRequest {
 }
 
 const APPROVAL_TTL_MS = 5 * 60 * 1000;
+const APPROVAL_SELECT_COLUMNS =
+  'id, workspace_id, requester_device_id, requester_label, public_key_b64, verification_code, status, encrypted_payload, expires_at';
+
+function mapApprovalRow(
+  row: Record<string, unknown>,
+  status: 'pending' | 'approved'
+): DeviceApprovalRequest {
+  return {
+    id: row.id as string,
+    workspaceId: row.workspace_id as string,
+    requesterDeviceId: row.requester_device_id as string,
+    requesterLabel: row.requester_label as string,
+    publicKeyB64: row.public_key_b64 as string,
+    verificationCode: row.verification_code as string,
+    status,
+    encryptedPayload: (row.encrypted_payload as string | null) ?? undefined,
+    expiresAt: new Date(row.expires_at as string).getTime(),
+  };
+}
 
 const globalStore = globalThis as typeof globalThis & {
   __lygaDeviceApprovals?: Map<string, DeviceApprovalRequest>;
@@ -73,15 +91,14 @@ export async function createDeviceApproval(
       status: 'pending',
       expires_at: new Date(expiresAt).toISOString(),
     });
-    if (!error) {
-      publishWorkspaceEvent(input.workspaceId);
-      return entry;
+    if (error) {
+      throw new Error(`Failed to create device approval: ${error.message}`);
     }
+    return entry;
   }
 
   pruneExpired(now);
   getApprovalMap().set(id, entry);
-  publishWorkspaceEvent(input.workspaceId);
   return entry;
 }
 
@@ -93,26 +110,15 @@ export async function listPendingApprovalsForWorkspace(
   if (supabase) {
     const { data, error } = await supabase
       .from('device_approval_requests')
-      .select(
-        'id, workspace_id, requester_device_id, requester_label, public_key_b64, verification_code, status, encrypted_payload, expires_at'
-      )
+      .select(APPROVAL_SELECT_COLUMNS)
       .eq('workspace_id', workspaceId)
       .eq('status', 'pending')
       .gt('expires_at', new Date(now).toISOString());
 
-    if (!error && data) {
-      return data.map((row) => ({
-        id: row.id as string,
-        workspaceId: row.workspace_id as string,
-        requesterDeviceId: row.requester_device_id as string,
-        requesterLabel: row.requester_label as string,
-        publicKeyB64: row.public_key_b64 as string,
-        verificationCode: row.verification_code as string,
-        status: 'pending',
-        encryptedPayload: (row.encrypted_payload as string | null) ?? undefined,
-        expiresAt: new Date(row.expires_at as string).getTime(),
-      }));
+    if (error) {
+      throw new Error(`Failed to list device approvals: ${error.message}`);
     }
+    return (data ?? []).map((row) => mapApprovalRow(row, 'pending'));
   }
 
   pruneExpired(now);
@@ -144,13 +150,10 @@ export async function approveDeviceRequest(
       .select('id')
       .maybeSingle();
 
-    if (!error) {
-      if (data) {
-        publishWorkspaceEvent(workspaceId);
-        return true;
-      }
-      return false;
+    if (error) {
+      throw new Error(`Failed to approve device request: ${error.message}`);
     }
+    return Boolean(data);
   }
 
   pruneExpired(now);
@@ -166,7 +169,6 @@ export async function approveDeviceRequest(
   }
   entry.status = 'approved';
   entry.encryptedPayload = encryptedPayload;
-  publishWorkspaceEvent(workspaceId);
   return true;
 }
 
@@ -187,30 +189,19 @@ export async function claimDeviceApproval(
       .eq('requester_device_id', requesterDeviceId)
       .eq('status', 'approved')
       .gt('expires_at', nowIso)
-      .select(
-        'id, workspace_id, requester_device_id, requester_label, public_key_b64, verification_code, status, encrypted_payload, expires_at'
-      )
+      .select(APPROVAL_SELECT_COLUMNS)
       .maybeSingle();
 
-    if (!claimErr && claimed) {
-      return {
-        id: claimed.id as string,
-        workspaceId: claimed.workspace_id as string,
-        requesterDeviceId: claimed.requester_device_id as string,
-        requesterLabel: claimed.requester_label as string,
-        publicKeyB64: claimed.public_key_b64 as string,
-        verificationCode: claimed.verification_code as string,
-        status: 'approved',
-        encryptedPayload: (claimed.encrypted_payload as string | null) ?? undefined,
-        expiresAt: new Date(claimed.expires_at as string).getTime(),
-      };
+    if (claimErr) {
+      throw new Error(`Failed to claim approved device request: ${claimErr.message}`);
+    }
+    if (claimed) {
+      return mapApprovalRow(claimed, 'approved');
     }
 
     const { data, error } = await supabase
       .from('device_approval_requests')
-      .select(
-        'id, workspace_id, requester_device_id, requester_label, public_key_b64, verification_code, status, encrypted_payload, expires_at'
-      )
+      .select(APPROVAL_SELECT_COLUMNS)
       .eq('id', approvalId)
       .eq('workspace_id', workspaceId)
       .eq('requester_device_id', requesterDeviceId)
@@ -218,20 +209,10 @@ export async function claimDeviceApproval(
       .gt('expires_at', nowIso)
       .maybeSingle();
 
-    if (!error) {
-      if (!data) return null;
-      return {
-        id: data.id as string,
-        workspaceId: data.workspace_id as string,
-        requesterDeviceId: data.requester_device_id as string,
-        requesterLabel: data.requester_label as string,
-        publicKeyB64: data.public_key_b64 as string,
-        verificationCode: data.verification_code as string,
-        status: 'pending',
-        encryptedPayload: (data.encrypted_payload as string | null) ?? undefined,
-        expiresAt: new Date(data.expires_at as string).getTime(),
-      };
+    if (error) {
+      throw new Error(`Failed to inspect pending device approval: ${error.message}`);
     }
+    return data ? mapApprovalRow(data, 'pending') : null;
   }
 
   pruneExpired(now);

@@ -1,57 +1,19 @@
 import type { Metadata, Viewport } from 'next';
-import {
-  ColorSchemeScript,
-  MantineProvider,
-  createTheme,
-  mantineHtmlProps,
-} from '@mantine/core';
+import { Bricolage_Grotesque, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 
-const theme = createTheme({
-  fontFamily: 'var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif',
-  fontFamilyMonospace: 'var(--font-mono), monospace',
-  primaryColor: 'spruce',
-  colors: {
-    spruce: [
-      '#f0fdfa',
-      '#ccfbf1',
-      '#99f6e4',
-      '#5eead4',
-      '#2dd4bf',
-      '#14b8a6',
-      '#115e59',
-      '#0d4743',
-      '#093633',
-      '#042220',
-    ],
-    // Saved alternate presets
-    crimson: [
-      '#fff1f3',
-      '#fde0e4',
-      '#fbc0c9',
-      '#f794a3',
-      '#f0657b',
-      '#dc3553',
-      '#a51c30',
-      '#821625',
-      '#68111e',
-      '#4d0c16',
-    ],
-    // Saved alternate preset: switch primaryColor to 'vermilion' + add data-accent="vermilion" on <html>
-    vermilion: [
-      '#fef2f0',
-      '#fde0db',
-      '#fbc5bc',
-      '#f7a394',
-      '#f27c67',
-      '#eb5f45',
-      '#e14d2a',
-      '#bf3b1c',
-      '#9c2f16',
-      '#782411',
-    ],
-  },
-  defaultRadius: 'md',
+const bricolage = Bricolage_Grotesque({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-mono',
+  display: 'swap',
 });
 
 const SITE_TITLE = 'Lyga — DM yourself the important stuff';
@@ -123,21 +85,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" {...mantineHtmlProps}>
-      <head>
-        <ColorSchemeScript defaultColorScheme="light" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400..800&family=JetBrains+Mono:wght@400;500&display=swap"
-        />
-      </head>
-      <body>
-        <MantineProvider theme={theme} defaultColorScheme="light">
-          {children}
-        </MantineProvider>
-      </body>
+    <html
+      lang="en"
+      data-mantine-color-scheme="light"
+      className={`${bricolage.variable} ${jetbrainsMono.variable}`}
+    >
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

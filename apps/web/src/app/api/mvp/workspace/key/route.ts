@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { PLANS } from '@/lib/pricingplan';
 import {
   CLIENT_ID_COOKIE_NAME,
   resolveClientInstanceIds,
@@ -16,7 +17,9 @@ import {
   resetWorkspaceKeyAndFeed,
   resolveOrAttachUserWorkspace,
   saveWorkspaceWrappedKey,
+  type WorkspaceWrappedKeyRow,
 } from '@/lib/mvp/workspace-store';
+import { parseWrappedKeyRow } from '@/lib/mvp/workspace-domain';
 
 async function resolveWorkspaceContext(
   req: Request,
@@ -30,6 +33,7 @@ async function resolveWorkspaceContext(
       clientInstanceId?: string;
       hasExistingData: boolean;
       isSharedDevice: boolean;
+      wrappedKey?: WorkspaceWrappedKeyRow | null;
     }
   | { ok: false; reason: 'auth_required' | 'device_limit' }
 > {
@@ -47,6 +51,7 @@ async function resolveWorkspaceContext(
         deviceId: session.deviceId,
         hasExistingData: state.items.length > 0 || state.devices.length > 1,
         isSharedDevice,
+        wrappedKey: parseWrappedKeyRow(state.workspace),
       };
     }
   }
@@ -76,6 +81,7 @@ async function resolveWorkspaceContext(
         deviceId: '',
         hasExistingData: true,
         isSharedDevice,
+        wrappedKey: parseWrappedKeyRow(created.workspace),
       };
     }
     return { ok: false, reason: 'device_limit' };
@@ -88,6 +94,7 @@ async function resolveWorkspaceContext(
     clientInstanceId: created.clientInstanceId ?? assignedClientId,
     hasExistingData: created.items.length > 0 || created.devices.length > 1,
     isSharedDevice,
+    wrappedKey: parseWrappedKeyRow(created.workspace),
   };
 }
 
@@ -114,21 +121,25 @@ export async function GET(req: Request) {
         {
           error:
             ctx.reason === 'device_limit'
-              ? 'Free plan is limited to 2 paired devices.'
+              ? `Free plan is limited to ${PLANS.free.maxDevices} paired devices.`
               : 'Authentication required.',
           code: ctx.reason === 'device_limit' ? 'DEVICE_LIMIT' : 'AUTH_REQUIRED',
         },
         { status: ctx.reason === 'device_limit' ? 403 : 401 }
       );
     }
-    const wrappedKey = await getWorkspaceWrappedKey(ctx.workspaceId);
-    const res = NextResponse.json({
-      workspaceId: ctx.workspaceId,
-      deviceId: ctx.deviceId,
-      hasWrappedKey: Boolean(wrappedKey),
-      hasExistingData: ctx.hasExistingData,
-      wrappedKey,
-    });
+    const wrappedKey =
+      ctx.wrappedKey !== undefined ? ctx.wrappedKey : await getWorkspaceWrappedKey(ctx.workspaceId);
+    const res = NextResponse.json(
+      {
+        workspaceId: ctx.workspaceId,
+        deviceId: ctx.deviceId,
+        hasWrappedKey: Boolean(wrappedKey),
+        hasExistingData: ctx.hasExistingData,
+        wrappedKey,
+      },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
     attachNewDeviceCookies(res, ctx);
     return res;
   } catch (err) {
@@ -145,7 +156,7 @@ export async function PUT(req: Request) {
         {
           error:
             ctx.reason === 'device_limit'
-              ? 'Free plan is limited to 2 paired devices.'
+              ? `Free plan is limited to ${PLANS.free.maxDevices} paired devices.`
               : 'Authentication required.',
           code: ctx.reason === 'device_limit' ? 'DEVICE_LIMIT' : 'AUTH_REQUIRED',
         },

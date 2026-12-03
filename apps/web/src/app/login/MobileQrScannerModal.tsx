@@ -71,11 +71,20 @@ export function MobileQrScannerModal({
       if (video && video.readyState >= 2 && video.videoWidth > 0) {
         try {
           if (detector) {
-            const codes = await detector.detect(video);
-            for (const item of codes) {
-              if (item.rawValue && handleRawValue(item.rawValue)) return;
+            try {
+              const codes = await detector.detect(video);
+              for (const item of codes) {
+                if (item.rawValue && handleRawValue(item.rawValue)) return;
+              }
+            } catch {
+              detector = null;
+              if (!jsQrDecode) {
+                const mod = await import('jsqr');
+                jsQrDecode = mod.default;
+              }
             }
-          } else if (jsQrDecode) {
+          }
+          if (!detector && jsQrDecode) {
             const canvas = canvasRef.current;
             if (canvas) {
               const w = Math.min(video.videoWidth, 720);
@@ -156,8 +165,9 @@ export function MobileQrScannerModal({
 
   const handlePhotoFile = async (file: File | undefined) => {
     if (!file) return;
+    let bitmap: ImageBitmap | null = null;
     try {
-      const bitmap = await createImageBitmap(file);
+      bitmap = await createImageBitmap(file);
       const canvas = canvasRef.current ?? document.createElement('canvas');
       const w = Math.min(bitmap.width, 1024);
       const h = Math.round((bitmap.height / bitmap.width) * w);
@@ -167,11 +177,39 @@ export function MobileQrScannerModal({
       if (!ctx) return;
       ctx.drawImage(bitmap, 0, 0, w, h);
       bitmap.close();
+      bitmap = null;
       const imgData = ctx.getImageData(0, 0, w, h);
-      const mod = await import('jsqr');
-      const decoded = mod.default(imgData.data, w, h);
-      if (decoded?.data) {
-        const pairPath = parseAllowedPairQrUrl(decoded.data, window.location.origin);
+      let rawDecoded: string | null = null;
+      if (typeof Worker !== 'undefined') {
+        rawDecoded = await new Promise<string | null>((resolve) => {
+          let worker: Worker | null = null;
+          let settled = false;
+          const finish = (val: string | null) => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timer);
+            worker?.terminate();
+            resolve(val);
+          };
+          const timer = window.setTimeout(() => finish(null), 8000);
+          try {
+            worker = new Worker(new URL('@/lib/mvp/qr-decode.worker.ts', import.meta.url));
+            worker.onmessage = (event: MessageEvent<{ id: number; rawValue: string | null }>) => {
+              if (event.data?.id === 1) finish(event.data.rawValue ?? null);
+            };
+            worker.onerror = () => finish(null);
+            worker.postMessage({ id: 1, data: imgData.data, width: w, height: h });
+          } catch {
+            finish(null);
+          }
+        });
+      }
+      if (!rawDecoded) {
+        const mod = await import('jsqr');
+        rawDecoded = mod.default(imgData.data, w, h)?.data ?? null;
+      }
+      if (rawDecoded) {
+        const pairPath = parseAllowedPairQrUrl(rawDecoded, window.location.origin);
         if (pairPath) {
           onDetected(pairPath);
           return;
@@ -180,6 +218,8 @@ export function MobileQrScannerModal({
       setScanHint('Could not find a valid Lyga pairing QR code in that photo.');
     } catch {
       setScanHint('Could not read that photo. Try again.');
+    } finally {
+      bitmap?.close();
     }
   };
 

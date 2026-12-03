@@ -15,6 +15,10 @@ describe('range-stream', () => {
     assert.equal(parseHttpByteRange(`bytes=${total}-`, total), null);
     assert.equal(parseHttpByteRange('bytes=200-100', total), null);
     assert.equal(parseHttpByteRange('items=0-5', total), null);
+    assert.deepEqual(
+      parseHttpByteRange('bytes=0-500000000', 600 * 1024 * 1024, 2 * 1024 * 1024, 8 * 1024 * 1024),
+      { start: 0, end: 8 * 1024 * 1024 - 1 }
+    );
   });
 
   it('plans chunk slices across chunk boundaries', () => {

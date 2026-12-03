@@ -1,8 +1,8 @@
-import { after, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { withWorkspaceSession } from '@/lib/mvp/api-context';
 import { assertSafeBlobKey, saveLocalMultipartPart } from '@/lib/mvp/blob-store';
 import { MULTIPART_PART_WIRE_BYTES } from '@/lib/mvp/constants';
-import { getWorkspaceState, verifyUploadSession } from '@/lib/mvp/workspace-store';
+import { verifyUploadSession, verifyWorkspaceDevice } from '@/lib/mvp/workspace-store';
 
 const MAX_PART_BYTES = MULTIPART_PART_WIRE_BYTES + 1024;
 
@@ -22,11 +22,11 @@ export async function PUT(
         return NextResponse.json({ error: 'Invalid uploadId or partNumber.' }, { status: 400 });
       }
 
-      const [{ key }, state] = await Promise.all([
+      const [{ key }, hasDevice] = await Promise.all([
         context.params,
-        getWorkspaceState(session.workspaceId, session.deviceId, after),
+        verifyWorkspaceDevice(session.workspaceId, session.deviceId),
       ]);
-      if (!state) {
+      if (!hasDevice) {
         return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
       }
 
