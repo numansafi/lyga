@@ -4,9 +4,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
 } from 'react';
 import { Loader } from '@mantine/core';
 import {
@@ -16,58 +13,50 @@ import {
   Plus,
   UploadCloud,
 } from 'lucide-react';
-import { formatBytes, type TabFilter } from '@/lib/mvp/feed-selectors';
+import { formatBytes } from '@/lib/mvp/feed-selectors';
+import { useWorkspaceComposer } from '@/lib/mvp/workspace-client-store';
 import styles from '@/app/app/Workspace.module.css';
 
-interface UploadStatus {
-  fileName: string;
-  sizeBytes: number;
-  stage: 'Preparing' | 'Encrypting' | 'Uploading' | 'Saving';
-  pct: number;
-}
-
-interface WorkspaceComposerProps {
-  filter: TabFilter;
-  sending: boolean;
-  draft: string;
-  setDraft: (v: string) => void;
-  uploadStatus: UploadStatus | null;
-  attachMenuOpen: boolean;
-  setAttachMenuOpen: Dispatch<SetStateAction<boolean>>;
-  attachMenuWrapRef: RefObject<HTMLDivElement | null>;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
-  fileInputRef: RefObject<HTMLInputElement | null>;
-  mediaInputRef: RefObject<HTMLInputElement | null>;
-  cameraInputRef: RefObject<HTMLInputElement | null>;
-  docsInputRef: RefObject<HTMLInputElement | null>;
-  onSendText: () => void;
-  onSendFiles: (files: FileList | null) => void;
-  onPasteFromClipboard: () => void;
-  onCancelUpload: () => void;
-}
-
-export function WorkspaceComposer({
-  filter,
-  sending,
-  draft,
-  setDraft,
-  uploadStatus,
-  attachMenuOpen,
-  setAttachMenuOpen,
-  attachMenuWrapRef,
-  textareaRef,
-  fileInputRef,
-  mediaInputRef,
-  cameraInputRef,
-  docsInputRef,
-  onSendText,
-  onSendFiles,
-  onCancelUpload,
-}: WorkspaceComposerProps) {
+export function WorkspaceComposer() {
+  const {
+    filter,
+    sending,
+    uploadStatus,
+    attachMenuOpen,
+    setAttachMenuOpen,
+    attachMenuWrapRef,
+    textareaRef,
+    fileInputRef,
+    mediaInputRef,
+    cameraInputRef,
+    docsInputRef,
+    onSendText,
+    onSendFiles,
+    onCancelUpload,
+  } = useWorkspaceComposer();
+  const [draft, setDraft] = useState('');
   const attachBtnRef = useRef<HTMLButtonElement | null>(null);
   const attachPopoverRef = useRef<HTMLDivElement | null>(null);
   const openedByKeyboardRef = useRef(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(140, el.scrollHeight)}px`;
+  }, [draft, textareaRef]);
+
+  const submitDraft = () => {
+    const text = draft.trim();
+    if (!text || sending) return;
+    setDraft('');
+    void onSendText(text).then((sent) => {
+      if (!sent) {
+        setDraft((curr) => (curr ? curr : text));
+      }
+    });
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -138,7 +127,12 @@ export function WorkspaceComposer({
             </div>
           </div>
           <div className={styles.uploadStatusTrack}>
-            <div className={styles.uploadStatusFill} style={{ width: `${uploadStatus.pct}%` }} />
+            <div
+              className={styles.uploadStatusFill}
+              style={{
+                transform: `scaleX(${Math.max(0, Math.min(1, uploadStatus.pct / 100))})`,
+              }}
+            />
           </div>
         </div>
       )}
@@ -345,7 +339,7 @@ export function WorkspaceComposer({
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                onSendText();
+                submitDraft();
               }
             }}
           />
@@ -355,7 +349,7 @@ export function WorkspaceComposer({
             className={styles.sendBtn}
             aria-label="Send message"
             disabled={sending || !draft.trim()}
-            onClick={onSendText}
+            onClick={submitDraft}
           >
             <span>Send ↵</span>
           </button>

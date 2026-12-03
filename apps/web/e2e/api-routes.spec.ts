@@ -20,7 +20,7 @@ test.describe('MVP API Routes (/api/mvp/items, /api/mvp/devices, /api/mvp/feedba
     const wsRes = await request.get('/api/mvp/workspace');
     expect(wsRes.status()).toBe(200);
     const wsData = (await wsRes.json()) as {
-      workspace: { pair_code: string };
+      workspace: { id: string; pair_code: string };
       deviceId: string;
     };
 
@@ -35,12 +35,19 @@ test.describe('MVP API Routes (/api/mvp/items, /api/mvp/devices, /api/mvp/feedba
         })
       ).status()
     ).toBe(400);
+    expect(
+      (
+        await request.post('/api/mvp/items', {
+          data: { kind: 'file', encryptedMeta: 'm', blobKey: 'ws_otherws_1234567890' },
+        })
+      ).status()
+    ).toBe(403);
 
     const tooBigRes = await request.post('/api/mvp/items', {
       data: {
         kind: 'file',
         encryptedMeta: 'm',
-        blobKey: 'ws_1234567890abcdef',
+        blobKey: `ws_${wsData.workspace.id}_1234567890abcdef`,
         sizeBytes: FREE_MAX_FILE_BYTES + 1,
         chunkCount: 1,
       },

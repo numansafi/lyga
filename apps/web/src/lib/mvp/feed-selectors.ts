@@ -112,8 +112,8 @@ export function formatBubbleFileName(fileName: string, maxChars = 64): string {
   return `${stem.slice(0, keepStem).trimEnd()}…${ext}`;
 }
 
-export const MAX_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024;
-export const MAX_MEDIA_PREVIEW_BYTES = 100 * 1024 * 1024;
+const MAX_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024;
+const MAX_MEDIA_PREVIEW_BYTES = 100 * 1024 * 1024;
 
 export function getPreviewSizeLimit(kind: PreviewKind): number | null {
   if (!kind) return null;
@@ -130,7 +130,38 @@ export function getPreviewKind(item: DecryptedFeedItem): PreviewKind {
   return null;
 }
 
-export function isSafeHttpUrl(raw?: string | null): string | null {
+const ACTIVE_CONTENT_MIMES = new Set([
+  'text/html',
+  'application/xhtml+xml',
+  'image/svg+xml',
+  'text/xml',
+  'application/xml',
+]);
+const ACTIVE_CONTENT_EXTS = new Set(['html', 'htm', 'xhtml', 'svg', 'xml']);
+
+function normalizeMimeType(rawMime?: string | null): string {
+  return (rawMime ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+}
+
+export function isSafeExternalOpenMime(rawMime?: string | null, fileName?: string | null): boolean {
+  const mime = normalizeMimeType(rawMime);
+  if (mime && ACTIVE_CONTENT_MIMES.has(mime)) return false;
+  if (fileName) {
+    const ext = getFileExtension(fileName);
+    if (ACTIVE_CONTENT_EXTS.has(ext)) return false;
+  }
+  return true;
+}
+
+export function sanitizePreviewBlobMime(pKind: PreviewKind, rawMime?: string | null): string {
+  const mime = normalizeMimeType(rawMime);
+  if (pKind === 'text') return 'text/plain';
+  if (pKind === 'pdf') return 'application/pdf';
+  if (!mime || ACTIVE_CONTENT_MIMES.has(mime)) return 'application/octet-stream';
+  return mime;
+}
+
+function isSafeHttpUrl(raw?: string | null): string | null {
   if (!raw) return null;
   try {
     const parsed = new URL(raw);
@@ -317,7 +348,10 @@ export function buildCategoryGroups(params: {
   return groups;
 }
 
-export function computeVaultBreakdown(items: readonly VaultBreakdownInput[]) {
+export function computeVaultBreakdown(
+  items: readonly VaultBreakdownInput[],
+  maxStorageBytes = FREE_MAX_STORAGE_BYTES
+) {
   let mediaBytes = 0;
   let mediaCount = 0;
   let fileBytes = 0;
@@ -338,8 +372,9 @@ export function computeVaultBreakdown(items: readonly VaultBreakdownInput[]) {
       noteCount += 1;
     }
   }
+  const denom = maxStorageBytes > 0 ? maxStorageBytes : FREE_MAX_STORAGE_BYTES;
   const pct = (b: number) =>
-    b > 0 ? Math.max(2, Math.round((b / FREE_MAX_STORAGE_BYTES) * 1000) / 10) : 0;
+    b > 0 ? Math.max(2, Math.round((b / denom) * 1000) / 10) : 0;
   return {
     mediaBytes,
     mediaCount,

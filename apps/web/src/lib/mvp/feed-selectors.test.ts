@@ -8,6 +8,8 @@ import {
   getDateGroupLabel,
   getLinkPreviewInfo,
   getPreviewKind,
+  isSafeExternalOpenMime,
+  sanitizePreviewBlobMime,
   type DecryptedFeedItem,
 } from './feed-selectors.ts';
 
@@ -52,6 +54,21 @@ describe('mvp feed-selectors', () => {
     assert.equal(getPreviewKind(makeItem({ title: 'spec.pdf', kind: 'file' })), 'pdf');
   });
 
+  it('sanitizes preview blob MIME types and blocks active content from external open links', () => {
+    assert.equal(sanitizePreviewBlobMime('text', 'text/html; charset=utf-8'), 'text/plain');
+    assert.equal(sanitizePreviewBlobMime('pdf', 'text/html'), 'application/pdf');
+    assert.equal(sanitizePreviewBlobMime('image', 'image/svg+xml'), 'application/octet-stream');
+    assert.equal(sanitizePreviewBlobMime('image', 'image/png'), 'image/png');
+    assert.equal(isSafeExternalOpenMime('text/html', 'index.html'), false);
+    assert.equal(isSafeExternalOpenMime('image/svg+xml', 'icon.svg'), false);
+    assert.equal(isSafeExternalOpenMime('application/xhtml+xml', 'doc.xhtml'), false);
+    assert.equal(isSafeExternalOpenMime('text/xml', 'feed.xml'), false);
+    assert.equal(isSafeExternalOpenMime('', 'payload.html'), false);
+    assert.equal(isSafeExternalOpenMime('', 'vector.svg'), false);
+    assert.equal(isSafeExternalOpenMime('application/pdf', 'spec.pdf'), true);
+    assert.equal(isSafeExternalOpenMime('image/png', 'pic.png'), true);
+  });
+
   it('extracts safe link previews and YouTube embed URLs', () => {
     assert.equal(getLinkPreviewInfo('javascript:alert(1)'), null);
     const yt = getLinkPreviewInfo('https://youtu.be/dQw4w9WgXcQ');
@@ -59,7 +76,7 @@ describe('mvp feed-selectors', () => {
     assert.equal(yt?.youtubeEmbedUrl, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1');
   });
 
-  it('groups category items with pinned first and computes vault breakdown', () => {
+  it('groups category items with pinned first and computes vault breakdown', async () => {
     const today = new Date().toISOString();
     const a = makeItem({ id: 'a', kind: 'file', title: 'alpha.pdf', size_bytes: 1024, created_at: today });
     const b = makeItem({ id: 'b', kind: 'file', title: 'beta.zip', size_bytes: 4096, created_at: today });
@@ -83,6 +100,17 @@ describe('mvp feed-selectors', () => {
     assert.equal(breakdown.fileCount, 2);
     assert.equal(breakdown.fileBytes, 5120);
     assert.equal(breakdown.mediaCount, 1);
+
+    const { PLANS } = await import('../pricingplan.ts');
+    const proBig = makeItem({
+      id: 'pro-1',
+      kind: 'media',
+      title: '4k.mov',
+      size_bytes: 10 * 1024 ** 3,
+      created_at: today,
+    });
+    const proBreakdown = computeVaultBreakdown([proBig], PLANS.pro.maxStorageBytes);
+    assert.equal(proBreakdown.mediaPct, 10);
     assert.equal(getDateGroupLabel(today), 'Today');
   });
 

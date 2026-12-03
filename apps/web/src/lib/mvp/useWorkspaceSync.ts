@@ -11,13 +11,19 @@ import {
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import type { FeedItemRecord, WorkspaceRecord } from '@/lib/mvp/constants';
 import {
+  buildItemFieldAad,
   decryptString,
   generateWorkspaceKey,
   importWorkspaceHkdfKey,
   importWorkspaceKey,
   type DecryptedItemMeta,
 } from '@/lib/mvp/crypto';
-import { detectDeviceName, getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
+import {
+  detectDeviceName,
+  getOrCreateBrowserInstanceId,
+  getStoredDeviceId,
+  setStoredDeviceId,
+} from '@/lib/mvp/device-label';
 import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import { getWorkspaceKey, saveWorkspaceKey } from '@/lib/mvp/key-store';
 import {
@@ -27,6 +33,7 @@ import {
 import type { InitialWorkspacePayload } from '@/lib/mvp/workspace-snapshot';
 import {
   clearWorkspaceSyncError,
+  shouldCommitBackgroundSync,
   shouldSurfaceWorkspaceSyncError,
   WORKSPACE_HTTP_ERROR_MESSAGE,
   WORKSPACE_LOAD_ERROR_MESSAGE,
@@ -98,6 +105,16 @@ export function useWorkspaceSync({
   const workspaceIdRef = useRef(workspaceId);
   workspaceIdRef.current = workspaceId;
   const consecutiveBackgroundFailuresRef = useRef(0);
+  const lastEtagRef = useRef<string | null>(null);
+  const mutationEpochRef = useRef(0);
+  const markLocalMutation = useCallback(() => {
+    mutationEpochRef.current += 1;
+  }, []);
+  const importedKeysRef = useRef<{
+    wmk: string;
+    cryptoKey: CryptoKey;
+    hkdfKey: CryptoKey;
+  } | null>(null);
   const didInitMountRef = useRef(false);
 
   const decryptItems = useCallback(
@@ -109,14 +126,27 @@ export function useWorkspaceSync({
           if (
             cached &&
             cached.raw.encrypted_meta === raw.encrypted_meta &&
-            cached.raw.encrypted_body === raw.encrypted_body
+            cached.raw.encrypted_body === raw.encrypted_body &&
+            cached.raw.kind === raw.kind &&
+            cached.raw.size_bytes === raw.size_bytes &&
+            cached.raw.expires_at === raw.expires_at
           ) {
-            return { ...cached, raw };
+            return cached;
           }
           try {
             const [metaJson, bodyText] = await Promise.all([
-              decryptString(key, raw.encrypted_meta),
-              raw.encrypted_body ? decryptString(key, raw.encrypted_body) : Promise.resolve(null),
+              decryptString(
+                key,
+                raw.encrypted_meta,
+                buildItemFieldAad(raw.workspace_id, 'meta')
+              ),
+              raw.encrypted_body
+                ? decryptString(
+                    key,
+                    raw.encrypted_body,
+                    buildItemFieldAad(raw.workspace_id, 'body')
+                  )
+                : Promise.resolve(null),
             ]);
             const meta = JSON.parse(metaJson) as DecryptedItemMeta;
             const decrypted: DecryptedFeedItem = { raw, meta, bodyText };
@@ -144,11 +174,7 @@ export function useWorkspaceSync({
         setWorkspace(data.workspace);
         setUserEmail(data.userEmail ?? null);
         setDeviceId(data.deviceId);
-        try {
-          window.localStorage.setItem('lyga_last_device_id', data.deviceId);
-        } catch {
-          // ignore storage restriction
-        }
+        setStoredDeviceId(data.deviceId);
         setDevices(data.devices);
         const serverSelf = data.devices.find((d) => d.id === data.deviceId);
         setMyDeviceName(serverSelf?.label?.trim() || detectDeviceName());
@@ -178,10 +204,18 @@ export function useWorkspaceSync({
         }
 
         setMissingKey(false);
-        const [imported, importedHkdf] = await Promise.all([
-          importWorkspaceKey(wmk),
-          importWorkspaceHkdfKey(wmk),
-        ]);
+        let imported: CryptoKey;
+        let importedHkdf: CryptoKey;
+        if (importedKeysRef.current?.wmk === wmk) {
+          imported = importedKeysRef.current.cryptoKey;
+          importedHkdf = importedKeysRef.current.hkdfKey;
+        } else {
+          [imported, importedHkdf] = await Promise.all([
+            importWorkspaceKey(wmk),
+            importWorkspaceHkdfKey(wmk),
+          ]);
+          importedKeysRef.current = { wmk, cryptoKey: imported, hkdfKey: importedHkdf };
+        }
         setCryptoKey(imported);
         setHkdfKey(importedHkdf);
 
@@ -228,12 +262,8 @@ export function useWorkspaceSync({
     const runSingleLoad = (background: boolean) => {
       const task = (async () => {
         try {
-          let knownDeviceId = '';
-          try {
-            knownDeviceId = window.localStorage.getItem('lyga_last_device_id')?.trim() ?? '';
-          } catch {
-            knownDeviceId = '';
-          }
+          const startedEpoch = mutationEpochRef.current;
+          const knownDeviceId = getStoredDeviceId();
           const clientId = getOrCreateBrowserInstanceId();
           const wsParams = new URLSearchParams();
           if (knownDeviceId) wsParams.set('deviceId', knownDeviceId);
@@ -241,7 +271,17 @@ export function useWorkspaceSync({
           wsParams.set('label', detectDeviceName());
           const wsQuery = wsParams.toString();
           const wsUrl = wsQuery ? `/api/mvp/workspace?${wsQuery}` : '/api/mvp/workspace';
-          const res = await fetch(wsUrl, { cache: 'no-store' });
+          const res = await fetch(wsUrl, {
+            cache: 'no-store',
+            ...(background && lastEtagRef.current
+              ? { headers: { 'If-None-Match': lastEtagRef.current } }
+              : {}),
+          });
+
+      if (res.status === 304) {
+        consecutiveBackgroundFailuresRef.current = 0;
+        return;
+      }
 
       if (!res.ok) {
         if (res.status === 403) {
@@ -286,7 +326,20 @@ export function useWorkspaceSync({
         return;
       }
       setDeviceLimitState(null);
+      const nextEtag = res.headers.get('etag');
       const data = (await res.json()) as InitialWorkspacePayload;
+      if (
+        !shouldCommitBackgroundSync({
+          isBackground: background,
+          syncStartedEpoch: startedEpoch,
+          currentMutationEpoch: mutationEpochRef.current,
+        })
+      ) {
+        return;
+      }
+      if (nextEtag) {
+        lastEtagRef.current = nextEtag;
+      }
       await hydrateWorkspaceData(data, { showDecryptSkeleton: !workspaceIdRef.current });
         } catch (err) {
           const hasLoadedWorkspace = Boolean(workspaceIdRef.current);
@@ -369,7 +422,7 @@ export function useWorkspaceSync({
       pollTimer = window.setInterval(refreshIfVisible, pollMs);
     };
 
-    // 12s poll fallback; relaxes to 15s once Supabase Realtime is SUBSCRIBED,
+    // 12s poll fallback; relaxes to 60s once Supabase Realtime is SUBSCRIBED,
     // or tightens to 4s if Realtime fails / WebSocket is unavailable
     setPollInterval(12000);
 
@@ -404,5 +457,5 @@ export function useWorkspaceSync({
     realtimeHandleRef.current?.notify();
   }, []);
 
-  return { loadWorkspace, notifyPeers };
+  return { loadWorkspace, notifyPeers, markLocalMutation };
 }

@@ -36,15 +36,8 @@ export function LygaQrCode({ value, size = 196 }: LygaQrCodeProps) {
       !isCutout(r, c) &&
       Boolean(qr.modules.get(r, c));
 
-    const rects: Array<{
-      key: string;
-      x: number;
-      y: number;
-      w: number;
-      h: number;
-      rx: number;
-      fill: string;
-    }> = [];
+    const primarySegments: string[] = [];
+    const accentSegments: string[] = [];
 
     for (let r = 0; r < n; r += 1) {
       for (let c = 0; c < n; c += 1) {
@@ -55,53 +48,39 @@ export function LygaQrCode({ value, size = 196 }: LygaQrCodeProps) {
         const left = isDataActive(r, c - 1);
         const up = isDataActive(r - 1, c);
         const isolated = !right && !down && !left && !up;
-        const fill =
-          isolated && (r < 5 || r > n - 6 || c < 5 || c > n - 6) ? '#14b8a6' : '#0e4e49';
+        const target =
+          isolated && (r < 5 || r > n - 6 || c < 5 || c > n - 6)
+            ? accentSegments
+            : primarySegments;
 
-        rects.push({
-          key: `m-${r}-${c}`,
-          x: c + 0.08,
-          y: r + 0.08,
-          w: 0.84,
-          h: 0.84,
-          rx: 0.42,
-          fill,
-        });
+        target.push(
+          `M${(c + 0.08).toFixed(2)} ${(r + 0.5).toFixed(2)}a0.42 0.42 0 1 0 0.84 0a0.42 0.42 0 1 0 -0.84 0`
+        );
 
         if (right) {
-          rects.push({
-            key: `h-${r}-${c}`,
-            x: c + 0.5,
-            y: r + 0.08,
-            w: 1,
-            h: 0.84,
-            rx: 0,
-            fill,
-          });
+          target.push(`M${(c + 0.5).toFixed(2)} ${(r + 0.08).toFixed(2)}h1v0.84h-1z`);
         }
 
         if (down) {
-          rects.push({
-            key: `v-${r}-${c}`,
-            x: c + 0.08,
-            y: r + 0.5,
-            w: 0.84,
-            h: 1,
-            rx: 0,
-            fill,
-          });
+          target.push(`M${(c + 0.08).toFixed(2)} ${(r + 0.5).toFixed(2)}h0.84v1h-0.84z`);
         }
       }
     }
 
-    return { n, cutMin, cutMax, rects };
+    return {
+      n,
+      cutMin,
+      cutMax,
+      primaryPath: primarySegments.join(''),
+      accentPath: accentSegments.join(''),
+    };
   }, [value]);
 
   if (!model) {
     return <div style={{ width: size, height: size }} />;
   }
 
-  const { n, cutMin, cutMax, rects } = model;
+  const { n, cutMin, cutMax, primaryPath, accentPath } = model;
   const pad = 1.5;
   const vbMin = -pad;
   const vbSpan = n + pad * 2;
@@ -147,17 +126,8 @@ export function LygaQrCode({ value, size = 196 }: LygaQrCodeProps) {
         </g>
       ))}
 
-      {rects.map((el) => (
-        <rect
-          key={el.key}
-          x={el.x}
-          y={el.y}
-          width={el.w}
-          height={el.h}
-          rx={el.rx}
-          fill={el.fill}
-        />
-      ))}
+      {primaryPath ? <path d={primaryPath} fill="#0e4e49" /> : null}
+      {accentPath ? <path d={accentPath} fill="#14b8a6" /> : null}
 
       <rect
         x={badgeXY}

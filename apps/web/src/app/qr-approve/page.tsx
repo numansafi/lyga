@@ -39,36 +39,42 @@ export default function QrApprovePage() {
     let active = true;
 
     async function load() {
-      const params = new URLSearchParams(window.location.search);
-      const id = params.get('id')?.trim() ?? '';
-      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-      const pk = hashParams.get('k')?.trim() ?? '';
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const id = params.get('id')?.trim() ?? '';
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const pk = hashParams.get('k')?.trim() ?? '';
 
-      if (!id || !pk) {
+        if (!id || !pk) {
+          if (!active) return;
+          setStatus('error');
+          setErrorMsg('Invalid QR code link.');
+          return;
+        }
+
+        setChallengeId(id);
+        setPublicKeyB64(pk);
+
+        const res = await fetch('/api/mvp/workspace', { cache: 'no-store' });
+        if (!res.ok) {
+          if (!active) return;
+          setStatus('error');
+          setErrorMsg('Sign in to Lyga on this phone first, then scan the QR code again.');
+          return;
+        }
+
+        const data = (await res.json()) as WorkspaceResponse;
+        if (!active) return;
+        setWorkspaceId(data.workspace.id);
+        setCurrentDeviceId(data.deviceId ?? '');
+        setMaxDevices(data.workspace.max_devices ?? 2);
+        setDevices(Array.isArray(data.devices) ? data.devices : []);
+        setStatus('ready');
+      } catch {
         if (!active) return;
         setStatus('error');
-        setErrorMsg('Invalid QR code link.');
-        return;
+        setErrorMsg('Unable to verify your device right now. Check your connection and try again.');
       }
-
-      setChallengeId(id);
-      setPublicKeyB64(pk);
-
-      const res = await fetch('/api/mvp/workspace', { cache: 'no-store' });
-      if (!res.ok) {
-        if (!active) return;
-        setStatus('error');
-        setErrorMsg('Sign in to Lyga on this phone first, then scan the QR code again.');
-        return;
-      }
-
-      const data = (await res.json()) as WorkspaceResponse;
-      if (!active) return;
-      setWorkspaceId(data.workspace.id);
-      setCurrentDeviceId(data.deviceId ?? '');
-      setMaxDevices(data.workspace.max_devices ?? 2);
-      setDevices(Array.isArray(data.devices) ? data.devices : []);
-      setStatus('ready');
     }
 
     void load();
@@ -88,7 +94,7 @@ export default function QrApprovePage() {
         return;
       }
 
-      const encryptedWmk = await encryptWmkForQr(wmk, publicKeyB64);
+      const encryptedWmk = await encryptWmkForQr(wmk, publicKeyB64, challengeId);
       const res = await fetch('/api/mvp/qr-login/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

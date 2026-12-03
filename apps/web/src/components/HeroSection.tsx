@@ -1,14 +1,9 @@
-'use client';
-
 import { FileText, Film } from 'lucide-react';
 import { PLANS } from '@/lib/pricingplan';
+import { TrackedCtaButton } from './LandingAnalytics';
 import styles from './HeroSection.module.css';
 
-interface HeroSectionProps {
-  onGetStarted: () => void;
-}
-
-export function HeroSection({ onGetStarted }: HeroSectionProps) {
+export function HeroSection() {
   return (
     <section className={styles.section}>
       <div className={styles.inner}>
@@ -64,12 +59,12 @@ export function HeroSection({ onGetStarted }: HeroSectionProps) {
             Send 4K videos, photos, and any file between your phone and computer.
           </p>
 
-          <button type="button" className={styles.heroCta} onClick={onGetStarted}>
+          <TrackedCtaButton href="/login" plan="hero" className={styles.heroCta}>
             Get started free →
-          </button>
+          </TrackedCtaButton>
 
           <p className={styles.heroNote}>
-            Free up to {PLANS.free.maxFileLabel}/file. Sign up with email and password.
+            Free up to {PLANS.free.maxFileLabel}/file. Upgrade anytime for {PLANS.pro.maxFileLabel} files and {PLANS.pro.maxStorageLabel} persistent vault.
           </p>
         </div>
       </div>

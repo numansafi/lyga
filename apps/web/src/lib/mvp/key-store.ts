@@ -1,3 +1,5 @@
+import { clearDeviceIdentityStorage } from './device-label.ts';
+
 const DB_NAME = 'lyga_e2ee_keys';
 const STORE_NAME = 'workspace_keys';
 const SHARED_MODE_KEY = 'lyga_shared_device';
@@ -141,5 +143,46 @@ export async function deleteWorkspaceKey(workspaceId: string): Promise<void> {
     });
   } catch {
     // ignore if IndexedDB is unavailable
+  }
+}
+
+export async function clearSharedDeviceSessionState(): Promise<void> {
+  const wasShared = isSharedDeviceMode();
+  if (!wasShared) return;
+
+  const sessionWorkspaceIds: string[] = [];
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(SESSION_KEY_PREFIX)) {
+          sessionWorkspaceIds.push(k.slice(SESSION_KEY_PREFIX.length));
+          sessionStorage.removeItem(k);
+        }
+      }
+    } catch {
+      // ignore storage restrictions
+    }
+  }
+
+  for (const wsId of sessionWorkspaceIds) {
+    await deleteWorkspaceKey(wsId);
+  }
+  memoryFallback.clear();
+  setSharedDeviceMode(false);
+
+  clearDeviceIdentityStorage();
+
+  if (typeof localStorage !== 'undefined') {
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('lyga:pinned:')) {
+          localStorage.removeItem(k);
+        }
+      }
+    } catch {
+      // ignore storage restrictions
+    }
   }
 }

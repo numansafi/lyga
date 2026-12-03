@@ -1,15 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@mantine/core';
+import { useRouter } from 'next/navigation';
 import { ChevronDown, Lock } from 'lucide-react';
-import type { PlanTier } from '@/lib/analytics';
+import { trackEvent, type PlanTier } from '@/lib/analytics';
 import { PLANS } from '@/lib/pricingplan';
 import styles from './DmFeedSection.module.css';
-
-interface DmFeedSectionProps {
-  onSelectPlan: (plan: PlanTier) => void;
-}
 
 type CompetitorKey = 'whatsapp' | 'email' | 'apps';
 
@@ -179,13 +175,19 @@ function AnimatedMsg({ side, delayMs = 0, id, children }: AnimatedMsgProps) {
   );
 }
 
-export function DmFeedSection({ onSelectPlan }: DmFeedSectionProps) {
+export function DmFeedSection() {
+  const router = useRouter();
   const compareRef = useRef<HTMLDivElement>(null);
   const [barsVisible, setBarsVisible] = useState(false);
   const [activeCompetitor, setActiveCompetitor] = useState<CompetitorKey>('whatsapp');
   const [openFaq, setOpenFaq] = useState<string | null>(FAQS[0]?.value ?? null);
   const [billing, setBilling] = useState<'monthly' | 'yearly'>('yearly');
   const isYearly = billing === 'yearly';
+
+  const onSelectPlan = (plan: PlanTier) => {
+    trackEvent('cta_clicked', { plan });
+    router.push(`/login?plan=${plan}`);
+  };
 
   const selectedCompetitor =
     COMPETITOR_TABS.find((tab) => tab.key === activeCompetitor) ?? COMPETITOR_TABS[0];
@@ -599,15 +601,13 @@ export function DmFeedSection({ onSelectPlan }: DmFeedSectionProps) {
                     </li>
                   </ul>
                 </div>
-                <Button
-                  variant="default"
-                  size="md"
-                  fullWidth
-                  className={styles.pressBtn}
+                <button
+                  type="button"
+                  className={`${styles.pressBtn} ${styles.planBtnDefault} ${styles.planBtnFull}`}
                   onClick={() => onSelectPlan('free')}
                 >
                   Start Free →
-                </Button>
+                </button>
               </div>
 
               <div className={`${styles.planCard} ${styles.planCardPro}`}>
@@ -664,14 +664,13 @@ export function DmFeedSection({ onSelectPlan }: DmFeedSectionProps) {
                   </ul>
                 </div>
                 <div>
-                  <Button
-                    size="md"
-                    fullWidth
-                    className={styles.pressBtn}
+                  <button
+                    type="button"
+                    className={`${styles.pressBtn} ${styles.planBtnPrimary} ${styles.planBtnFull}`}
                     onClick={() => onSelectPlan('pro')}
                   >
                     Get Pro →
-                  </Button>
+                  </button>
                   <p className={styles.ctaNote}>Cancel anytime. Secure checkout via Stripe.</p>
                 </div>
               </div>
@@ -750,13 +749,13 @@ export function DmFeedSection({ onSelectPlan }: DmFeedSectionProps) {
             <p className={styles.closingCtaCopy}>
               Ready when you are. Start free in seconds.
             </p>
-            <Button
-              size="md"
+            <button
+              type="button"
               className={`${styles.pressBtn} ${styles.closingCtaBtn}`}
               onClick={() => onSelectPlan('free')}
             >
               Start Free →
-            </Button>
+            </button>
           </div>
         </AnimatedMsg>
         </div>

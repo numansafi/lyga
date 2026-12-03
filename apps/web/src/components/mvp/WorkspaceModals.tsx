@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@mantine/core';
 import { Check, Sparkles } from 'lucide-react';
 import { PLANS } from '@/lib/pricingplan';
@@ -16,25 +16,39 @@ const DARK_MODAL_CLASSNAMES = {
 
 export function FeedbackModal({
   opened,
-  category,
-  text,
-  sent,
   submitting,
   onClose,
-  onCategoryChange,
-  onTextChange,
   onSubmit,
 }: {
   opened: boolean;
-  category: 'bug' | 'idea' | 'other';
-  text: string;
-  sent: boolean;
   submitting: boolean;
   onClose: () => void;
-  onCategoryChange: (cat: 'bug' | 'idea' | 'other') => void;
-  onTextChange: (text: string) => void;
-  onSubmit: () => void;
+  onSubmit: (category: 'bug' | 'idea' | 'other', text: string) => Promise<boolean>;
 }) {
+  const [category, setCategory] = useState<'bug' | 'idea' | 'other'>('idea');
+  const [text, setText] = useState('');
+  const [sent, setSent] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  const handleSubmit = () => {
+    if (submitting || !text.trim()) return;
+    void onSubmit(category, text).then((ok) => {
+      if (!ok) return;
+      setSent(true);
+      setText('');
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = window.setTimeout(() => {
+        onClose();
+      }, 1100);
+    });
+  };
+
   return (
     <Modal
       opened={opened}
@@ -65,7 +79,7 @@ export function FeedbackModal({
                 className={`${styles.feedbackPill} ${
                   category === key ? styles.feedbackPillActive : ''
                 }`}
-                onClick={() => onCategoryChange(key)}
+                onClick={() => setCategory(key)}
               >
                 {label}
               </button>
@@ -78,11 +92,11 @@ export function FeedbackModal({
             maxLength={2000}
             placeholder="Tell us what's working, what broke, or what you'd love next…"
             value={text}
-            onChange={(e) => onTextChange(e.currentTarget.value)}
+            onChange={(e) => setText(e.currentTarget.value)}
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !submitting && text.trim()) {
                 e.preventDefault();
-                onSubmit();
+                handleSubmit();
               }
             }}
           />
@@ -94,7 +108,7 @@ export function FeedbackModal({
               type="button"
               className={styles.primaryBtn}
               disabled={submitting || !text.trim()}
-              onClick={onSubmit}
+              onClick={handleSubmit}
             >
               {submitting ? 'Sending…' : 'Send feedback'}
             </button>
@@ -153,19 +167,17 @@ export function ClearFeedModal({
 
 export function DeleteAccountModal({
   opened,
-  confirmText,
   deleting,
   onClose,
-  onConfirmTextChange,
   onConfirm,
 }: {
   opened: boolean;
-  confirmText: string;
   deleting: boolean;
   onClose: () => void;
-  onConfirmTextChange: (val: string) => void;
   onConfirm: () => void;
 }) {
+  const [confirmText, setConfirmText] = useState('');
+
   return (
     <Modal
       opened={opened}
@@ -186,7 +198,7 @@ export function DeleteAccountModal({
           aria-label="Type DELETE to confirm account deletion"
           placeholder="Type DELETE to confirm"
           value={confirmText}
-          onChange={(e) => onConfirmTextChange(e.currentTarget.value)}
+          onChange={(e) => setConfirmText(e.currentTarget.value)}
         />
         <div className={styles.modalActions}>
           <button type="button" className={styles.secondaryBtn} onClick={onClose}>
@@ -208,19 +220,23 @@ export function DeleteAccountModal({
 
 export function EditItemModal({
   opened,
-  draft,
+  initialText,
   saving,
   onClose,
-  onDraftChange,
   onSave,
 }: {
   opened: boolean;
-  draft: string;
+  initialText: string;
   saving: boolean;
   onClose: () => void;
-  onDraftChange: (val: string) => void;
-  onSave: () => void;
+  onSave: (draft: string) => void;
 }) {
+  const [draft, setDraft] = useState(initialText);
+
+  useEffect(() => {
+    setDraft(initialText);
+  }, [initialText]);
+
   return (
     <Modal
       opened={opened}
@@ -236,11 +252,11 @@ export function EditItemModal({
           className={styles.editTextarea}
           aria-label="Edit message text"
           value={draft}
-          onChange={(e) => onDraftChange(e.currentTarget.value)}
+          onChange={(e) => setDraft(e.currentTarget.value)}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !saving && draft.trim()) {
               e.preventDefault();
-              onSave();
+              onSave(draft);
             }
           }}
         />
@@ -254,7 +270,7 @@ export function EditItemModal({
               type="button"
               className={styles.primaryBtn}
               disabled={saving || !draft.trim()}
-              onClick={onSave}
+              onClick={() => onSave(draft)}
             >
               <span>{saving ? 'Saving…' : 'Save changes'}</span>
             </button>
@@ -295,7 +311,7 @@ export function ProUpgradeModal({
             }`}
             onClick={() => setInterval('yearly')}
           >
-            Yearly · £3.75/mo (Save 25%)
+            Yearly · {PLANS.pro.yearlyMonthlyLabel}/mo ({PLANS.pro.yearlySaveLabel})
           </button>
           <button
             type="button"
@@ -305,7 +321,7 @@ export function ProUpgradeModal({
             }`}
             onClick={() => setInterval('monthly')}
           >
-            Monthly · £5/mo
+            Monthly · {PLANS.pro.priceLabel}/mo
           </button>
         </div>
 

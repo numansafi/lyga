@@ -1,12 +1,14 @@
 'use client';
 
-import { useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { PLANS } from '@/lib/pricingplan';
 import {
   MULTIPART_THRESHOLD_BYTES,
   type FeedItemRecord,
   type WorkspaceRecord,
 } from '@/lib/mvp/constants';
 import {
+  buildItemFieldAad,
   classifyFileKind,
   classifyTextKind,
   encryptFileChunked,
@@ -30,8 +32,6 @@ interface UseWorkspaceComposerActionsArgs {
   hkdfKey: CryptoKey | null;
   deviceId: string | null;
   myDeviceName: string;
-  draft: string;
-  setDraft: Dispatch<SetStateAction<string>>;
   sending: boolean;
   setSending: Dispatch<SetStateAction<boolean>>;
   setUploadStatus: Dispatch<SetStateAction<UploadStatusState | null>>;
@@ -39,42 +39,44 @@ interface UseWorkspaceComposerActionsArgs {
   setErrorMsg: Dispatch<SetStateAction<string | null>>;
   setInfoMsg: Dispatch<SetStateAction<string | null>>;
   setItems: Dispatch<SetStateAction<DecryptedFeedItem[]>>;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
   decryptedCacheRef: MutableRefObject<Map<string, DecryptedFeedItem>>;
   loadWorkspace: () => Promise<void>;
   notifyPeers?: () => void;
+  markLocalMutation?: () => void;
 }
 
-export function useWorkspaceComposerActions({
-  workspace,
-  cryptoKey,
-  hkdfKey,
-  deviceId,
-  myDeviceName,
-  draft,
-  setDraft,
-  sending,
-  setSending,
-  setUploadStatus,
-  setAttachMenuOpen,
-  setErrorMsg,
-  setInfoMsg,
-  setItems,
-  textareaRef,
-  decryptedCacheRef,
-  loadWorkspace,
-  notifyPeers,
-}: UseWorkspaceComposerActionsArgs) {
+export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArgs) {
+  const argsRef = useRef(args);
+  argsRef.current = args;
+
   const uploadCancelledRef = useRef(false);
   const uploadXhrRef = useRef<XMLHttpRequest | null>(null);
   const uploadAbortRef = useRef<AbortController | null>(null);
+  const uploadingRef = useRef(false);
+  const sendingTextRef = useRef(false);
 
-  const handleSendFiles = async (fileList: FileList | null) => {
-    if (!cryptoKey || !fileList || fileList.length === 0 || sending) return;
+  const handleSendFiles = useCallback(async (fileList: FileList | null) => {
+    const {
+      workspace,
+      cryptoKey,
+      hkdfKey,
+      deviceId,
+      myDeviceName,
+      sending,
+      setSending,
+      setUploadStatus,
+      setErrorMsg,
+      setInfoMsg,
+      loadWorkspace,
+      notifyPeers,
+      markLocalMutation,
+    } = argsRef.current;
+    if (!cryptoKey || !fileList || fileList.length === 0 || sending || uploadingRef.current) return;
     setErrorMsg(null);
 
     let uploadedAny = false;
     uploadCancelledRef.current = false;
+    uploadingRef.current = true;
     setSending(true);
     try {
       for (const file of Array.from(fileList)) {
@@ -143,7 +145,11 @@ export function useWorkspaceComposerActions({
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ sizeBytes: file.size }),
           }),
-          encryptString(cryptoKey, JSON.stringify(meta)),
+          encryptString(
+            cryptoKey,
+            JSON.stringify(meta),
+            workspace ? buildItemFieldAad(workspace.id, 'meta') : undefined
+          ),
         ]);
 
         if (!prepRes.ok) {
@@ -157,7 +163,7 @@ export function useWorkspaceComposerActions({
             setErrorMsg(
               workspace?.plan === 'pro'
                 ? (err?.error ?? 'Vault storage limit reached.')
-                : `${err?.error ?? 'Free limit reached.'} Upgrade to Pro (£3.75/mo yearly) for 5 GB files & 100 GB vault.`
+                : `${err?.error ?? 'Free limit reached.'} Upgrade to Pro (${PLANS.pro.yearlyMonthlyLabel}/mo yearly) for ${PLANS.pro.maxFileLabel} files & ${PLANS.pro.maxStorageLabel} vault.`
             );
           }
           break;
@@ -255,64 +261,45 @@ export function useWorkspaceComposerActions({
           pct: 100,
         });
       }
-
-      if (uploadedAny) {
-        await loadWorkspace();
-        notifyPeers?.();
+    } catch {
+      if (!uploadCancelledRef.current) {
+        setErrorMsg('Unable to upload file. Check your connection and try again.');
       }
     } finally {
+      if (uploadedAny) {
+        markLocalMutation?.();
+        await loadWorkspace().catch(() => undefined);
+        notifyPeers?.();
+      }
+      uploadingRef.current = false;
+      uploadXhrRef.current = null;
+      uploadAbortRef.current = null;
       setSending(false);
       setUploadStatus(null);
     }
-  };
+  }, []);
 
-  const handlePasteFromClipboard = async () => {
-    setAttachMenuOpen(false);
+  const handleSendText = useCallback(async (rawText: string): Promise<boolean> => {
+    const {
+      workspace,
+      cryptoKey,
+      deviceId,
+      myDeviceName,
+      setSending,
+      setErrorMsg,
+      setItems,
+      decryptedCacheRef,
+      loadWorkspace,
+      notifyPeers,
+      markLocalMutation,
+    } = argsRef.current;
+    const text = rawText.trim();
+    if (!cryptoKey || !text || sendingTextRef.current) return false;
+    sendingTextRef.current = true;
     setErrorMsg(null);
-    if (!navigator.clipboard) {
-      setErrorMsg('Clipboard access is not available in this browser.');
-      return;
+    if (!uploadingRef.current) {
+      setSending(true);
     }
-
-    try {
-      if (typeof navigator.clipboard.read === 'function') {
-        const clipItems = await navigator.clipboard.read();
-        const files: File[] = [];
-        for (const clipItem of clipItems) {
-          const imageType = clipItem.types.find((t) => t.startsWith('image/'));
-          if (imageType) {
-            const blob = await clipItem.getType(imageType);
-            const ext = imageType.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'png';
-            files.push(new File([blob], `pasted-image.${ext}`, { type: imageType }));
-          }
-        }
-        if (files.length > 0) {
-          const dt = new DataTransfer();
-          files.forEach((f) => dt.items.add(f));
-          void handleSendFiles(dt.files);
-          return;
-        }
-      }
-
-      const text = await navigator.clipboard.readText();
-      if (text) {
-        setDraft((prev) => (prev ? `${prev}${prev.endsWith('\n') ? '' : '\n'}${text}` : text));
-        textareaRef.current?.focus();
-        return;
-      }
-
-      setInfoMsg('Nothing in clipboard to paste.');
-    } catch {
-      setErrorMsg('Clipboard permission denied. Tap the text box and paste directly.');
-    }
-  };
-
-  const handleSendText = async () => {
-    if (!cryptoKey || !draft.trim()) return;
-    setErrorMsg(null);
-    const text = draft.trim();
-    setDraft('');
-    setSending(true);
     try {
       const kind = classifyTextKind(text);
       const meta: DecryptedItemMeta = {
@@ -321,8 +308,16 @@ export function useWorkspaceComposerActions({
         senderLabel: myDeviceName,
       };
       const [encryptedMeta, encryptedBody] = await Promise.all([
-        encryptString(cryptoKey, JSON.stringify(meta)),
-        encryptString(cryptoKey, text),
+        encryptString(
+          cryptoKey,
+          JSON.stringify(meta),
+          workspace ? buildItemFieldAad(workspace.id, 'meta') : undefined
+        ),
+        encryptString(
+          cryptoKey,
+          text,
+          workspace ? buildItemFieldAad(workspace.id, 'body') : undefined
+        ),
       ]);
 
       const res = await workspaceFetch('/api/mvp/items', {
@@ -338,14 +333,14 @@ export function useWorkspaceComposerActions({
       });
 
       if (!res.ok) {
-        if (res.status === 401) return;
+        if (res.status === 401) return true;
         const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        setDraft(text);
         setErrorMsg(err?.error ?? 'Unable to send message.');
-        return;
+        return false;
       }
 
       const payload = (await res.json()) as { item?: FeedItemRecord };
+      markLocalMutation?.();
       if (payload.item) {
         const decrypted: DecryptedFeedItem = { raw: payload.item, meta, bodyText: text };
         decryptedCacheRef.current.set(payload.item.id, decrypted);
@@ -356,19 +351,25 @@ export function useWorkspaceComposerActions({
         await loadWorkspace();
       }
       notifyPeers?.();
+      return true;
+    } catch {
+      setErrorMsg('Unable to send message. Check your connection and try again.');
+      return false;
     } finally {
-      setSending(false);
+      sendingTextRef.current = false;
+      if (!uploadingRef.current) {
+        setSending(false);
+      }
     }
-  };
+  }, []);
 
-  const cancelUpload = () => {
+  const cancelUpload = useCallback(() => {
     uploadCancelledRef.current = true;
     uploadXhrRef.current?.abort();
     uploadAbortRef.current?.abort();
-  };
+  }, []);
 
   return {
-    handlePasteFromClipboard,
     handleSendText,
     handleSendFiles,
     cancelUpload,

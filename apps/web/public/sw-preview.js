@@ -4,6 +4,7 @@ const PLAIN_CHUNK_BYTES = 16 * 1024 * 1024;
 const WIRE_OVERHEAD_BYTES = 4 + 12 + 16;
 const WIRE_CHUNK_BYTES = PLAIN_CHUNK_BYTES + WIRE_OVERHEAD_BYTES;
 const OPEN_END_WINDOW_BYTES = 2 * 1024 * 1024;
+const MAX_RANGE_WINDOW_BYTES = 8 * 1024 * 1024;
 const MAX_CACHED_CHUNKS = 2;
 const URL_TTL_MS = 4 * 60 * 1000;
 
@@ -45,16 +46,48 @@ function cacheChunk(key, plain) {
   }
 }
 
+function sanitizeAttachmentName(rawName) {
+  const cleaned = String(rawName || '')
+    .replace(/[\r\n"\\]/g, '_')
+    .replace(/[\x00-\x1f\x7f]/g, '')
+    .trim()
+    .slice(0, 180);
+  return cleaned || 'lyga-download';
+}
+
+function resolveStreamMimeType(rawMime, disposition) {
+  const normalized = typeof rawMime === 'string' ? rawMime.split(';')[0].trim().toLowerCase() : '';
+  if (disposition === 'attachment') {
+    if (
+      !normalized ||
+      normalized === 'text/html' ||
+      normalized === 'application/xhtml+xml' ||
+      normalized === 'image/svg+xml' ||
+      normalized.includes('xml')
+    ) {
+      return 'application/octet-stream';
+    }
+    return /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(normalized)
+      ? normalized
+      : 'application/octet-stream';
+  }
+  return /^video\/[a-z0-9.+-]+$/i.test(normalized) ? normalized : 'video/mp4';
+}
+
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || typeof data !== 'object') return;
 
   if (data.type === 'REGISTER_STREAM' && data.itemId && data.fileKey) {
+    const disposition = data.disposition === 'attachment' ? 'attachment' : 'inline';
+    const safeMime = resolveStreamMimeType(data.mimeType, disposition);
     streams.set(data.itemId, {
       itemId: data.itemId,
       totalPlainBytes: Number(data.totalPlainBytes) || 0,
       totalChunks: Math.max(1, Number(data.totalChunks) || 1),
-      mimeType: data.mimeType || 'application/octet-stream',
+      mimeType: safeMime,
+      disposition,
+      fileName: sanitizeAttachmentName(data.fileName),
       fileKey: data.fileKey,
       downloadUrl: null,
       urlFetchedAt: 0,
@@ -89,7 +122,8 @@ function parseHttpByteRange(rangeHeader, totalBytes) {
   if (!rawStart) {
     const suffixLen = Number(rawEnd);
     if (!Number.isFinite(suffixLen) || suffixLen <= 0) return null;
-    return { start: Math.max(0, totalBytes - suffixLen), end: totalBytes - 1 };
+    const start = Math.max(0, totalBytes - suffixLen);
+    return { start, end: Math.min(totalBytes - 1, start + MAX_RANGE_WINDOW_BYTES - 1) };
   }
 
   const start = Number(rawStart);
@@ -104,7 +138,7 @@ function parseHttpByteRange(rangeHeader, totalBytes) {
 
   const requestedEnd = Number(rawEnd);
   if (!Number.isFinite(requestedEnd) || requestedEnd < start) return null;
-  return { start, end: Math.min(totalBytes - 1, requestedEnd) };
+  return { start, end: Math.min(totalBytes - 1, requestedEnd, start + MAX_RANGE_WINDOW_BYTES - 1) };
 }
 
 async function getDownloadUrl(stream, forceRefresh = false) {
@@ -138,8 +172,8 @@ async function decryptFrameV2(fileKey, frameBytes, chunkIndex, totalChunks) {
   if (frameLen < 28 || 4 + frameLen !== frameBytes.byteLength) {
     throw new Error('Corrupt encrypted frame length.');
   }
-  const iv = frameBytes.slice(4, 16);
-  const cipher = frameBytes.slice(16);
+  const iv = frameBytes.subarray(4, 16);
+  const cipher = frameBytes.subarray(16);
   const aad = new TextEncoder().encode(`v2:${chunkIndex}:${totalChunks}`);
   const plainBuf = await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv, additionalData: aad },
@@ -198,7 +232,7 @@ async function getDecryptedChunk(stream, chunkIndex) {
   return task;
 }
 
-async function handleStreamRequest(request, rawItemId) {
+async function handleStreamRequest(request, rawItemId, isDownloadQuery) {
   let itemId;
   try {
     itemId = decodeURIComponent(rawItemId);
@@ -210,7 +244,59 @@ async function handleStreamRequest(request, rawItemId) {
     return new Response('Stream not found or closed.', { status: 404 });
   }
 
-  const range = parseHttpByteRange(request.headers.get('Range'), stream.totalPlainBytes);
+  const isAttachment = isDownloadQuery || stream.disposition === 'attachment';
+  const attachmentHeader = isAttachment
+    ? { 'Content-Disposition': `attachment; filename="${stream.fileName || 'lyga-download'}"` }
+    : {};
+
+  const rangeHeader = request.headers.get('Range');
+  if (!rangeHeader) {
+    if (stream.totalPlainBytes <= 0) {
+      return new Response(new Uint8Array(0), {
+        status: 200,
+        headers: {
+          'Content-Type': stream.mimeType,
+          'Content-Length': '0',
+          'Accept-Ranges': 'bytes',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-store',
+          ...attachmentHeader,
+        },
+      });
+    }
+    let nextChunkIndex = 0;
+    const bodyStream = new ReadableStream({
+      async pull(controller) {
+        try {
+          if (nextChunkIndex >= stream.totalChunks) {
+            controller.close();
+            return;
+          }
+          const plainChunk = await getDecryptedChunk(stream, nextChunkIndex);
+          nextChunkIndex += 1;
+          controller.enqueue(plainChunk);
+          if (nextChunkIndex >= stream.totalChunks) {
+            controller.close();
+          }
+        } catch (err) {
+          controller.error(err);
+        }
+      },
+    });
+    return new Response(bodyStream, {
+      status: 200,
+      headers: {
+        'Content-Type': stream.mimeType,
+        'Content-Length': String(stream.totalPlainBytes),
+        'Accept-Ranges': 'bytes',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+        ...attachmentHeader,
+      },
+    });
+  }
+
+  const range = parseHttpByteRange(rangeHeader, stream.totalPlainBytes);
   if (!range) {
     return new Response(null, {
       status: 416,
@@ -231,9 +317,20 @@ async function handleStreamRequest(request, rawItemId) {
     const chunkOrigin = chunkIndex * PLAIN_CHUNK_BYTES;
     const sliceStart = Math.max(0, range.start - chunkOrigin);
     const sliceEnd = Math.min(plainChunk.byteLength, range.end - chunkOrigin + 1);
-    const slice = plainChunk.subarray(sliceStart, sliceEnd);
-    out.set(slice, offset);
-    offset += slice.byteLength;
+    if (sliceEnd > sliceStart) {
+      const slice = plainChunk.subarray(sliceStart, sliceEnd);
+      out.set(slice, offset);
+      offset += slice.byteLength;
+    }
+  }
+
+  if (offset === 0) {
+    return new Response(null, {
+      status: 416,
+      headers: {
+        'Content-Range': `bytes */${stream.totalPlainBytes}`,
+      },
+    });
   }
 
   return new Response(out.subarray(0, offset), {
@@ -243,7 +340,9 @@ async function handleStreamRequest(request, rawItemId) {
       'Content-Length': String(offset),
       'Content-Range': `bytes ${range.start}-${range.start + offset - 1}/${stream.totalPlainBytes}`,
       'Accept-Ranges': 'bytes',
+      'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
+      ...attachmentHeader,
     },
   });
 }
@@ -258,8 +357,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   const rawItemId = url.pathname.slice('/sw-preview/'.length);
+  const isDownloadQuery = url.searchParams.get('download') === '1';
   event.respondWith(
-    handleStreamRequest(event.request, rawItemId).catch(
+    handleStreamRequest(event.request, rawItemId, isDownloadQuery).catch(
       () => new Response('Unable to stream decrypted preview.', { status: 500 })
     )
   );

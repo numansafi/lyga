@@ -1,15 +1,23 @@
 import { NextResponse } from 'next/server';
 import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
-import { assertSafeBlobKey } from '@/lib/mvp/blob-store';
-import type { FeedItemKind } from '@/lib/mvp/constants';
+import {
+  assertSafeBlobKey,
+  deleteBlob,
+  getBlobByteLength,
+  isWorkspaceOwnedBlobKey,
+} from '@/lib/mvp/blob-store';
+import { getWorkspaceLimits, type FeedItemKind } from '@/lib/mvp/constants';
 import {
   addFeedItem,
   clearWorkspaceFeed,
+  getWorkspaceQuotaSummary,
   removeFeedItem,
+  removeFeedItemsBatch,
   updateFeedItem,
 } from '@/lib/mvp/workspace-store';
 
 const VALID_KINDS = new Set<FeedItemKind>(['text', 'link', 'code', 'media', 'file']);
+const MAX_FRAMING_OVERHEAD_BYTES = 4 * 1024 * 1024;
 
 export async function POST(req: Request) {
   return withWorkspaceSession('mvp items POST', 'Unable to save item.', async ({ session }) => {
@@ -39,9 +47,12 @@ export async function POST(req: Request) {
       } catch {
         return NextResponse.json({ error: 'Invalid blob key.' }, { status: 400 });
       }
+      if (!isWorkspaceOwnedBlobKey(blobKey, session.workspaceId)) {
+        return NextResponse.json({ error: 'Forbidden blob key.' }, { status: 403 });
+      }
     }
 
-    const sizeBytes =
+    let sizeBytes =
       typeof body.sizeBytes === 'number' && Number.isFinite(body.sizeBytes) && body.sizeBytes >= 0
         ? Math.floor(body.sizeBytes)
         : 0;
@@ -49,6 +60,32 @@ export async function POST(req: Request) {
       typeof body.chunkCount === 'number' && Number.isFinite(body.chunkCount) && body.chunkCount >= 0
         ? Math.floor(body.chunkCount)
         : 0;
+
+    if (blobKey) {
+      const actualBytes = await getBlobByteLength(blobKey);
+      if (actualBytes !== null) {
+        const expectedChunks = Math.max(1, Math.ceil(actualBytes / (5 * 1024 * 1024)));
+        const framingAllowance = Math.min(
+          MAX_FRAMING_OVERHEAD_BYTES,
+          Math.max(4096, (expectedChunks + 1) * 64)
+        );
+        const estimatedPlainBytes = Math.max(0, actualBytes - framingAllowance);
+        sizeBytes = Math.max(sizeBytes, estimatedPlainBytes);
+      } else {
+        const quota = await getWorkspaceQuotaSummary(session.workspaceId, session.deviceId);
+        if (!quota.ok) {
+          return mapStoreError('unauthorized');
+        }
+        const limits = getWorkspaceLimits(quota.workspace);
+        if (sizeBytes > limits.maxFileBytes) {
+          return mapStoreError('file_too_large');
+        }
+        if (quota.usedBytes + sizeBytes > quota.workspace.storage_limit_bytes) {
+          return mapStoreError('storage_full');
+        }
+        return NextResponse.json({ error: 'Uploaded blob not found.' }, { status: 400 });
+      }
+    }
 
     const result = await addFeedItem({
       workspaceId: session.workspaceId,
@@ -62,6 +99,9 @@ export async function POST(req: Request) {
     });
 
     if (!result.ok) {
+      if (blobKey && (result.reason === 'file_too_large' || result.reason === 'storage_full')) {
+        await deleteBlob(blobKey).catch(() => undefined);
+      }
       return mapStoreError(result.reason);
     }
 
@@ -82,7 +122,15 @@ export async function DELETE(req: Request) {
 
     const id = url.searchParams.get('id') ?? '';
     if (!id) {
-      return NextResponse.json({ error: 'Item ID is required.' }, { status: 400 });
+      const body = (await req.json().catch(() => null)) as { ids?: unknown } | null;
+      const ids = Array.isArray(body?.ids)
+        ? body.ids.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 200)
+        : [];
+      if (ids.length === 0) {
+        return NextResponse.json({ error: 'Item ID is required.' }, { status: 400 });
+      }
+      const deletedCount = await removeFeedItemsBatch(session.workspaceId, session.deviceId, ids);
+      return NextResponse.json({ ok: true, deletedCount });
     }
 
     const deleted = await removeFeedItem(session.workspaceId, session.deviceId, id);

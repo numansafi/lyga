@@ -42,7 +42,7 @@ export function subscribeWorkspaceRealtime({
         if (disposed) return;
         if (status === 'SUBSCRIBED') {
           subscribed = true;
-          onPollIntervalChange(15000);
+          onPollIntervalChange(60000);
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           subscribed = false;
           onPollIntervalChange(4000);

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export interface JsonFileStore<T> {
@@ -14,7 +14,7 @@ export interface JsonFileStore<T> {
 /**
  * Resolve the dev data directory consistently from either workspace root or apps/web.
  */
-export function resolveLocalDataDir(envDirVar?: string): string {
+function resolveLocalDataDir(envDirVar?: string): string {
   const override = envDirVar ? process.env[envDirVar] : undefined;
   if (override) return override;
   const cwd = process.cwd();
@@ -59,7 +59,20 @@ export function createJsonFileStore<T>(opts: {
     await mkdir(path.dirname(file), { recursive: true });
     const tmpFile = `${file}.${randomUUID()}.tmp`;
     await writeFile(tmpFile, JSON.stringify(data, null, 2), 'utf8');
-    await rename(tmpFile, file);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        await rename(tmpFile, file);
+        return;
+      } catch (err) {
+        const code = (err as { code?: string }).code;
+        if ((code === 'EPERM' || code === 'EBUSY') && attempt < 3) {
+          await new Promise((r) => setTimeout(r, 15 * (attempt + 1)));
+          continue;
+        }
+        await unlink(tmpFile).catch(() => undefined);
+        throw err;
+      }
+    }
   };
 
   return { withLock, read, write };

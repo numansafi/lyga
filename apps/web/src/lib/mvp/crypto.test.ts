@@ -104,4 +104,35 @@ describe('mvp webcrypto E2EE', () => {
     assert.equal(recovered, wmk);
     await assert.rejects(() => decryptWmkFromApproval(cipher, recipient.privateKey, 'appr_2'));
   });
+
+  it('binds v2: encrypted strings to workspace/field AAD while remaining backward-compatible with v1', async () => {
+    const {
+      buildItemFieldAad,
+      decryptString,
+      encryptString,
+      generateWorkspaceKey,
+      importWorkspaceKey,
+    } = await import('./crypto.ts');
+
+    const wmk = generateWorkspaceKey();
+    const key = await importWorkspaceKey(wmk);
+
+    const aadMeta = buildItemFieldAad('ws_alpha', 'meta');
+    const aadBody = buildItemFieldAad('ws_alpha', 'body');
+    const aadOtherWs = buildItemFieldAad('ws_beta', 'meta');
+
+    const v2Cipher = await encryptString(key, 'secret note', aadBody);
+    assert.ok(v2Cipher.startsWith('v2:'));
+    assert.equal(await decryptString(key, v2Cipher, aadBody), 'secret note');
+
+    // Cross-field, cross-workspace, or missing AAD must fail authentication
+    await assert.rejects(() => decryptString(key, v2Cipher, aadMeta));
+    await assert.rejects(() => decryptString(key, v2Cipher, aadOtherWs));
+    await assert.rejects(() => decryptString(key, v2Cipher));
+
+    // Legacy v1 strings without AAD still decrypt even when caller supplies expected v2 AAD
+    const v1Cipher = await encryptString(key, 'legacy note');
+    assert.ok(!v1Cipher.startsWith('v2:'));
+    assert.equal(await decryptString(key, v1Cipher, aadBody), 'legacy note');
+  });
 });

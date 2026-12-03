@@ -1,26 +1,16 @@
+import { crc32 } from './crc32.ts';
+
 export interface ZipEntryInput {
   name: string;
   data: Uint8Array;
 }
 
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    let c = i;
-    for (let k = 0; k < 8; k++) {
-      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[i] = c >>> 0;
-  }
-  return table;
-})();
+export const MAX_ZIP32_BYTES = 0xffffffff;
 
-function crc32(bytes: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) {
-    crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+export function assertZip32SizeLimit(totalBytes: number): void {
+  if (!Number.isFinite(totalBytes) || totalBytes > MAX_ZIP32_BYTES || totalBytes < 0) {
+    throw new Error('Export exceeds 4 GB ZIP limit. Download large files individually.');
   }
-  return (crc ^ 0xffffffff) >>> 0;
 }
 
 function uniqueEntryName(rawName: string, seen: Set<string>): string {
@@ -41,19 +31,30 @@ function uniqueEntryName(rawName: string, seen: Set<string>): string {
   return candidate;
 }
 
-/** Build an uncompressed (STORE) ZIP archive in memory. */
-export function buildZipArchive(entries: ZipEntryInput[]): Uint8Array {
+function buildZipParts(
+  entries: ZipEntryInput[],
+  crcs: number[]
+): {
+  localParts: Uint8Array[];
+  centralParts: Uint8Array[];
+  eocd: Uint8Array;
+  totalLength: number;
+} {
   const encoder = new TextEncoder();
   const seenNames = new Set<string>();
   const localParts: Uint8Array[] = [];
   const centralParts: Uint8Array[] = [];
   let offset = 0;
 
-  for (const entry of entries) {
+  for (let idx = 0; idx < entries.length; idx++) {
+    const entry = entries[idx];
+    const crc = crcs[idx];
     const safeName = uniqueEntryName(entry.name, seenNames);
     const nameBytes = encoder.encode(safeName);
-    const crc = crc32(entry.data);
     const size = entry.data.length;
+
+    const nextOffset = offset + 30 + nameBytes.length + size;
+    assertZip32SizeLimit(nextOffset);
 
     const localHeader = new Uint8Array(30 + nameBytes.length);
     const lv = new DataView(localHeader.buffer);
@@ -93,7 +94,7 @@ export function buildZipArchive(entries: ZipEntryInput[]): Uint8Array {
 
     localParts.push(localHeader, entry.data);
     centralParts.push(centralHeader);
-    offset += localHeader.length + size;
+    offset = nextOffset;
   }
 
   const centralSize = centralParts.reduce((acc, part) => acc + part.length, 0);
@@ -109,6 +110,13 @@ export function buildZipArchive(entries: ZipEntryInput[]): Uint8Array {
   ev.setUint16(20, 0, true);
 
   const totalLength = offset + centralSize + eocd.length;
+  assertZip32SizeLimit(totalLength);
+
+  return { localParts, centralParts, eocd, totalLength };
+}
+
+function assembleZipArchive(entries: ZipEntryInput[], crcs: number[]): Uint8Array {
+  const { localParts, centralParts, eocd, totalLength } = buildZipParts(entries, crcs);
   const out = new Uint8Array(totalLength);
   let cursor = 0;
   for (const part of localParts) {
@@ -121,4 +129,75 @@ export function buildZipArchive(entries: ZipEntryInput[]): Uint8Array {
   }
   out.set(eocd, cursor);
   return out;
+}
+
+/** Build an uncompressed (STORE) ZIP archive in memory synchronously. */
+export function buildZipArchive(entries: ZipEntryInput[]): Uint8Array {
+  const crcs = entries.map((entry) => crc32(entry.data));
+  return assembleZipArchive(entries, crcs);
+}
+
+async function computeCrcsInWorker(chunks: Uint8Array[]): Promise<number[]> {
+  if (typeof Worker === 'undefined' || chunks.length === 0) {
+    return chunks.map((chunk) => crc32(chunk));
+  }
+  return new Promise((resolve) => {
+    let worker: Worker | null = null;
+    const finishFallback = () => {
+      worker?.terminate();
+      resolve(chunks.map((chunk) => crc32(chunk)));
+    };
+    const timer = setTimeout(finishFallback, 15_000);
+    try {
+      worker = new Worker(new URL('./crc32.worker.ts', import.meta.url));
+      const requestId = 1;
+      worker.onmessage = (
+        event: MessageEvent<{ id: number; crcs?: number[]; error?: string }>
+      ) => {
+        if (event.data?.id !== requestId) return;
+        clearTimeout(timer);
+        worker?.terminate();
+        if (Array.isArray(event.data.crcs) && event.data.crcs.length === chunks.length) {
+          resolve(event.data.crcs);
+        } else {
+          resolve(chunks.map((chunk) => crc32(chunk)));
+        }
+      };
+      worker.onerror = () => {
+        clearTimeout(timer);
+        finishFallback();
+      };
+      worker.postMessage({ id: requestId, chunks });
+    } catch {
+      clearTimeout(timer);
+      finishFallback();
+    }
+  });
+}
+
+/** Build an uncompressed (STORE) ZIP archive offloading CRC-32 to a Web Worker when available. */
+export async function buildZipArchiveAsync(entries: ZipEntryInput[]): Promise<Uint8Array> {
+  let estimatedBytes = 22;
+  for (const entry of entries) {
+    estimatedBytes += 30 + 46 + entry.name.length * 2 + entry.data.length;
+  }
+  assertZip32SizeLimit(estimatedBytes);
+
+  const crcs = await computeCrcsInWorker(entries.map((e) => e.data));
+  return assembleZipArchive(entries, crcs);
+}
+
+/** Build an uncompressed (STORE) ZIP Blob directly from part slices to avoid contiguous copy overhead. */
+export async function buildZipBlobAsync(entries: ZipEntryInput[]): Promise<Blob> {
+  let estimatedBytes = 22;
+  for (const entry of entries) {
+    estimatedBytes += 30 + 46 + entry.name.length * 2 + entry.data.length;
+  }
+  assertZip32SizeLimit(estimatedBytes);
+
+  const crcs = await computeCrcsInWorker(entries.map((e) => e.data));
+  const { localParts, centralParts, eocd } = buildZipParts(entries, crcs);
+  return new Blob([...localParts, ...centralParts, eocd] as BlobPart[], {
+    type: 'application/zip',
+  });
 }

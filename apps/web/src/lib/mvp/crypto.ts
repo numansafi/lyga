@@ -11,7 +11,7 @@ export interface DecryptedItemMeta {
   totalChunks?: number;
 }
 
-function toBase64Url(bytes: Uint8Array): string {
+export function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 1) {
     binary += String.fromCharCode(bytes[i]);
@@ -19,7 +19,7 @@ function toBase64Url(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-function fromBase64Url(str: string): Uint8Array {
+export function fromBase64Url(str: string): Uint8Array {
   const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
   const binary = atob(padded);
   const bytes = new Uint8Array(binary.length);
@@ -30,6 +30,13 @@ function fromBase64Url(str: string): Uint8Array {
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  if (
+    bytes.buffer instanceof ArrayBuffer &&
+    bytes.byteOffset === 0 &&
+    bytes.byteLength === bytes.buffer.byteLength
+  ) {
+    return bytes.buffer;
+  }
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
@@ -76,31 +83,54 @@ export async function deriveFileKey(hkdfKey: CryptoKey, blobKey: string): Promis
   );
 }
 
-export async function encryptString(key: CryptoKey, plaintext: string): Promise<string> {
+export function buildItemFieldAad(workspaceId: string, field: 'meta' | 'body'): string {
+  return `lyga-item-v2:${workspaceId}:${field}`;
+}
+
+export async function encryptString(
+  key: CryptoKey,
+  plaintext: string,
+  aad?: string
+): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encoded = new TextEncoder().encode(plaintext);
+  const additionalData = aad ? toArrayBuffer(new TextEncoder().encode(aad)) : undefined;
   const cipher = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: toArrayBuffer(iv) },
+    additionalData
+      ? { name: 'AES-GCM', iv: toArrayBuffer(iv), additionalData }
+      : { name: 'AES-GCM', iv: toArrayBuffer(iv) },
     key,
     toArrayBuffer(encoded)
   );
   const out = new Uint8Array(iv.byteLength + cipher.byteLength);
   out.set(iv, 0);
   out.set(new Uint8Array(cipher), iv.byteLength);
-  return toBase64Url(out);
+  return aad ? `v2:${toBase64Url(out)}` : toBase64Url(out);
 }
 
-export async function decryptString(key: CryptoKey, payload: string): Promise<string> {
-  const bytes = fromBase64Url(payload);
+export async function decryptString(
+  key: CryptoKey,
+  payload: string,
+  aad?: string
+): Promise<string> {
+  const isV2 = payload.startsWith('v2:');
+  if (isV2 && !aad) {
+    throw new Error('Missing AAD for v2 encrypted payload.');
+  }
+  const bytes = fromBase64Url(isV2 ? payload.slice(3) : payload);
   if (bytes.byteLength < 13) {
     throw new Error('Corrupt encrypted payload.');
   }
-  const iv = bytes.slice(0, 12);
-  const cipher = bytes.slice(12);
+  const iv = bytes.subarray(0, 12) as Uint8Array<ArrayBuffer>;
+  const cipher = bytes.subarray(12) as Uint8Array<ArrayBuffer>;
+  const additionalData =
+    isV2 && aad ? toArrayBuffer(new TextEncoder().encode(aad)) : undefined;
   const plain = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: toArrayBuffer(iv) },
+    additionalData
+      ? { name: 'AES-GCM', iv, additionalData }
+      : { name: 'AES-GCM', iv },
     key,
-    toArrayBuffer(cipher)
+    cipher
   );
   return new TextDecoder().decode(plain);
 }
@@ -158,14 +188,14 @@ export async function decryptFileChunked(
     if (frameLen < 12 || offset + frameLen > bytes.byteLength) {
       throw new Error('Corrupt encrypted file chunk.');
     }
-    const iv = bytes.slice(offset, offset + 12);
-    const cipher = bytes.slice(offset + 12, offset + frameLen);
+    const iv = bytes.subarray(offset, offset + 12) as Uint8Array<ArrayBuffer>;
+    const cipher = bytes.subarray(offset + 12, offset + frameLen) as Uint8Array<ArrayBuffer>;
     offset += frameLen;
 
     const plainBuf = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: toArrayBuffer(iv) },
+      { name: 'AES-GCM', iv },
       key,
-      toArrayBuffer(cipher)
+      cipher
     );
     plainParts.push(new Uint8Array(plainBuf));
   }
@@ -232,16 +262,16 @@ export async function decryptFileFrameV2(
   if (frameLen < 28 || 4 + frameLen !== frameBytes.byteLength) {
     throw new Error('Corrupt encrypted frame length.');
   }
-  const iv = frameBytes.subarray(4, 16);
-  const cipher = frameBytes.subarray(16);
+  const iv = frameBytes.subarray(4, 16) as Uint8Array<ArrayBuffer>;
+  const cipher = frameBytes.subarray(16) as Uint8Array<ArrayBuffer>;
   const plainBuf = await crypto.subtle.decrypt(
     {
       name: 'AES-GCM',
-      iv: toArrayBuffer(iv),
+      iv,
       additionalData: buildFrameAad(chunkIndex, totalChunks),
     },
     fileKey,
-    toArrayBuffer(cipher)
+    cipher
   );
   return new Uint8Array(plainBuf);
 }
@@ -274,7 +304,7 @@ export function classifyFileKind(mimeType: string, fileName: string): 'media' | 
 
 export type WrappedKeyKind = 'password';
 
-export const WMK_PBKDF2_ITERATIONS = 600_000;
+const WMK_PBKDF2_ITERATIONS = 600_000;
 
 export interface WrappedWorkspaceKey {
   wrappedWmk: string;
@@ -286,7 +316,7 @@ export interface WrappedWorkspaceKey {
 }
 
 /** One-way SHA-256 fingerprint proving possession of `wmk` without revealing it. */
-export async function computeWmkFingerprint(wmkBase64Url: string): Promise<string> {
+async function computeWmkFingerprint(wmkBase64Url: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     'SHA-256',
     toArrayBuffer(new TextEncoder().encode(`lyga-wmk-fp:${wmkBase64Url}`))

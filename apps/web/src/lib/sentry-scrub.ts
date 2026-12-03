@@ -9,13 +9,18 @@ export function scrubE2eeUrl(raw: string): string {
 export function scrubSentryEvent<
   T extends {
     message?: string;
+    transaction?: string;
     exception?: { values?: Array<{ value?: string }> };
     request?: { url?: string; headers?: Record<string, string> };
     breadcrumbs?: Array<{ data?: Record<string, unknown>; message?: string }>;
+    spans?: Array<{ description?: string; data?: Record<string, unknown> }>;
   },
 >(event: T): T {
   if (typeof event.message === 'string') {
     event.message = scrubE2eeUrl(event.message);
+  }
+  if (typeof event.transaction === 'string') {
+    event.transaction = scrubE2eeUrl(event.transaction);
   }
   if (Array.isArray(event.exception?.values)) {
     for (const ex of event.exception.values) {
@@ -28,8 +33,12 @@ export function scrubSentryEvent<
     event.request.url = scrubE2eeUrl(event.request.url);
   }
   if (event.request?.headers) {
-    delete event.request.headers.cookie;
-    delete event.request.headers.authorization;
+    for (const headerKey of Object.keys(event.request.headers)) {
+      const lower = headerKey.toLowerCase();
+      if (lower === 'cookie' || lower === 'authorization' || lower === 'set-cookie') {
+        delete event.request.headers[headerKey];
+      }
+    }
   }
   if (Array.isArray(event.breadcrumbs)) {
     for (const crumb of event.breadcrumbs) {
@@ -41,6 +50,20 @@ export function scrubSentryEvent<
           const val = crumb.data[key];
           if (typeof val === 'string') {
             crumb.data[key] = scrubE2eeUrl(val);
+          }
+        }
+      }
+    }
+  }
+  if (Array.isArray(event.spans)) {
+    for (const span of event.spans) {
+      if (typeof span.description === 'string') {
+        span.description = scrubE2eeUrl(span.description);
+      }
+      if (span.data) {
+        for (const [k, v] of Object.entries(span.data)) {
+          if (typeof v === 'string') {
+            span.data[k] = scrubE2eeUrl(v);
           }
         }
       }

@@ -1,10 +1,10 @@
-import { after, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
 import { abortMultipartUpload, assertSafeBlobKey } from '@/lib/mvp/blob-store';
 import {
-  getWorkspaceState,
   releaseUploadQuota,
   verifyUploadSession,
+  verifyWorkspaceDevice,
 } from '@/lib/mvp/workspace-store';
 
 export async function POST(req: Request) {
@@ -33,11 +33,11 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Invalid blobKey.' }, { status: 400 });
       }
 
-      const [state, owned] = await Promise.all([
-        getWorkspaceState(session.workspaceId, session.deviceId, after),
+      const [hasDevice, owned] = await Promise.all([
+        verifyWorkspaceDevice(session.workspaceId, session.deviceId),
         verifyUploadSession(session.workspaceId, blobKey, uploadId),
       ]);
-      if (!state) {
+      if (!hasDevice) {
         return mapStoreError('unauthorized');
       }
       if (!owned.ok) {

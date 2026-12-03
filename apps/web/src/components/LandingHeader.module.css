@@ -47,7 +47,13 @@
   letter-spacing: 0.04em;
   color: var(--text-primary);
   text-decoration: none;
+  border-radius: 10px;
   flex-shrink: 0;
+}
+
+.brand:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
 }
 
 .nav {
@@ -68,15 +74,17 @@
   text-decoration: none;
   border: 1px solid transparent;
   transition:
-    color 150ms ease-out,
-    background-color 150ms ease-out,
-    border-color 150ms ease-out,
-    transform 120ms ease-out;
+    color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
 }
 
-.link:hover {
-  color: var(--accent-primary);
-  background-color: var(--accent-primary-tint);
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    color: var(--accent-primary);
+    background-color: var(--accent-primary-tint);
+  }
 }
 
 .link:active {
@@ -103,23 +111,53 @@
 }
 
 .ctaButton {
-  background-color: var(--accent-primary) !important;
-  color: #ffffff !important;
-  font-weight: 700 !important;
-  border-radius: 9999px !important;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9999px;
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
   transition:
-    transform 120ms ease-out,
-    background-color 150ms ease-out,
-    box-shadow 150ms ease-out;
+    transform 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+
+.ctaButton:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 .ctaButton:active {
   transform: scale(0.97);
 }
 
-.ctaButton:hover {
-  background-color: var(--accent-primary-hover) !important;
-  box-shadow: 0 4px 12px rgba(17, 94, 89, 0.24);
+@media (hover: hover) and (pointer: fine) {
+  .ctaButton:hover {
+    background-color: var(--accent-primary-hover);
+    box-shadow: 0 4px 12px rgba(17, 94, 89, 0.24);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link,
+  .ctaButton {
+    transition: none;
+  }
+
+  .link:active,
+  .ctaButton:active {
+    transform: none;
+  }
 }
 
 @media (max-width: 640px) {

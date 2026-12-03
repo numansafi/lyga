@@ -74,6 +74,7 @@ export async function POST(req: Request) {
       sharedDevice ? SHARED_TTL_MS : undefined
     );
     const res = NextResponse.json({ ok: true, user: { userId, email } });
+    res.cookies.delete(SESSION_COOKIE_NAME);
     res.cookies.set(AUTH_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: 'lax',

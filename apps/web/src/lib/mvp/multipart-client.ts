@@ -4,15 +4,16 @@ import {
   MULTIPART_PART_PLAIN_BYTES,
   MULTIPART_PART_WIRE_BYTES,
   type FeedItemRecord,
-} from './constants';
+} from './constants.ts';
 import {
+  buildItemFieldAad,
   decryptFileFrameV2,
   deriveFileKey,
   encryptFileFrameV2,
   encryptString,
   type DecryptedItemMeta,
-} from './crypto';
-import type { DecryptedFeedItem } from './feed-selectors';
+} from './crypto.ts';
+import type { DecryptedFeedItem } from './feed-selectors.ts';
 
 const IDB_NAME = 'lyga-multipart-resume';
 const IDB_STORE = 'uploads';
@@ -59,7 +60,11 @@ async function getResumeRecord(fingerprint: string): Promise<ResumeRecord | null
       const req = tx.objectStore(IDB_STORE).get(fingerprint);
       req.onsuccess = () => resolve((req.result as ResumeRecord | undefined) ?? null);
       req.onerror = () => resolve(null);
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => db.close();
+      tx.onabort = () => db.close();
     } catch {
+      db.close();
       resolve(null);
     }
   });
@@ -72,9 +77,20 @@ async function putResumeRecord(record: ResumeRecord): Promise<void> {
     try {
       const tx = db.transaction(IDB_STORE, 'readwrite');
       tx.objectStore(IDB_STORE).put(record);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+      tx.onabort = () => {
+        db.close();
+        resolve();
+      };
     } catch {
+      db.close();
       resolve();
     }
   });
@@ -87,9 +103,20 @@ async function deleteResumeRecord(fingerprint: string): Promise<void> {
     try {
       const tx = db.transaction(IDB_STORE, 'readwrite');
       tx.objectStore(IDB_STORE).delete(fingerprint);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+      tx.onabort = () => {
+        db.close();
+        resolve();
+      };
     } catch {
+      db.close();
       resolve();
     }
   });
@@ -145,8 +172,13 @@ function putPartWithXhr(
       signal?.removeEventListener('abort', onAbort);
     };
 
-    const buffer = body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer;
-    xhr.send(new Blob([buffer], { type: 'application/octet-stream' }));
+    const payload: BlobPart =
+      body.buffer instanceof ArrayBuffer &&
+      body.byteOffset === 0 &&
+      body.byteLength === body.buffer.byteLength
+        ? body.buffer
+        : (body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer);
+    xhr.send(new Blob([payload], { type: 'application/octet-stream' }));
   });
 }
 
@@ -174,7 +206,11 @@ export async function uploadFileMultipart(
     formatVersion: 2,
     totalChunks,
   };
-  const encryptedMeta = await encryptString(cryptoKey, JSON.stringify(v2Meta));
+  const encryptedMeta = await encryptString(
+    cryptoKey,
+    JSON.stringify(v2Meta),
+    buildItemFieldAad(workspaceId, 'meta')
+  );
 
   let blobKey = '';
   let uploadId = '';
@@ -195,6 +231,7 @@ export async function uploadFileMultipart(
           blobKey: existing.blobKey,
           uploadId: existing.uploadId,
           partNumbers: nextToSign,
+          includeUploadedParts: true,
         }),
       });
       if (reconcileRes.ok) {
@@ -284,14 +321,27 @@ export async function uploadFileMultipart(
   reportProgress();
 
   // Keep screen awake during active upload on mobile/supported browsers
-  let wakeLock: { release: () => Promise<void> } | null = null;
+  interface WakeLockSentinelLike {
+    release: () => Promise<void>;
+    addEventListener?: (type: string, listener: () => void) => void;
+  }
+  let wakeLock: WakeLockSentinelLike | null = null;
+  let uploadFinished = false;
   const acquireWakeLock = async () => {
     try {
       const nav = navigator as Navigator & {
-        wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+        wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
       };
-      if (nav.wakeLock && !wakeLock) {
-        wakeLock = await nav.wakeLock.request('screen');
+      if (nav.wakeLock && !wakeLock && !uploadFinished) {
+        const sentinel = await nav.wakeLock.request('screen');
+        if (uploadFinished) {
+          await sentinel.release().catch(() => undefined);
+          return;
+        }
+        sentinel.addEventListener?.('release', () => {
+          if (wakeLock === sentinel) wakeLock = null;
+        });
+        wakeLock = sentinel;
       }
     } catch {
       // Wake Lock is optional
@@ -322,25 +372,29 @@ export async function uploadFileMultipart(
       if (!batch.includes(partNumber)) {
         batch.unshift(partNumber);
       }
-      const res = await fetch('/api/mvp/upload-multipart/parts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          blobKey,
-          uploadId,
-          partNumbers: batch.slice(0, 25),
-        }),
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        urls: Array<{ partNumber: number; url: string }>;
-      };
-      for (const u of data.urls) {
-        urlCache.set(u.partNumber, u.url);
+      try {
+        const res = await fetch('/api/mvp/upload-multipart/parts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            blobKey,
+            uploadId,
+            partNumbers: batch.slice(0, 25),
+          }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          urls: Array<{ partNumber: number; url: string }>;
+        };
+        for (const u of data.urls) {
+          urlCache.set(u.partNumber, u.url);
+        }
+      } catch {
+        // Leave cache empty so runWorker's backoff loop retries
       }
     });
     urlFetchLock = task.catch(() => undefined);
-    await task;
+    await urlFetchLock;
     return urlCache.get(partNumber) ?? null;
   };
 
@@ -453,11 +507,13 @@ export async function uploadFileMultipart(
     callbacks.onProgress(100);
     return { ok: true, item: payload.item };
   } finally {
+    uploadFinished = true;
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', onVisibility);
     }
     if (wakeLock) {
-      await (wakeLock as { release: () => Promise<void> }).release().catch(() => undefined);
+      await (wakeLock as WakeLockSentinelLike).release().catch(() => undefined);
+      wakeLock = null;
     }
   }
 }
@@ -474,19 +530,16 @@ export async function downloadV2Streamed(
     throw new Error('Missing blob key.');
   }
 
-  const urlRes = await fetch(`/api/mvp/download-url?id=${encodeURIComponent(item.raw.id)}`);
-  if (!urlRes.ok) {
-    throw new Error('Unable to get download URL.');
-  }
-  const { downloadUrl } = (await urlRes.json()) as { downloadUrl: string };
-
-  const fileKey = await deriveFileKey(hkdfKey, item.raw.blob_key);
-  const totalChunks = item.meta.totalChunks ?? item.raw.chunk_count;
-
   const canPickFile =
     Boolean(options?.saveToDisk) &&
     typeof window !== 'undefined' &&
     'showSaveFilePicker' in window;
+
+  let writable: {
+    write: (data: Uint8Array) => Promise<void>;
+    close: () => Promise<void>;
+    abort: () => Promise<void>;
+  } | null = null;
 
   if (canPickFile) {
     const picker = (
@@ -504,53 +557,100 @@ export async function downloadV2Streamed(
     const handle = await picker({
       suggestedName: item.meta.fileName || 'lyga-download',
     });
-    const writable = await handle.createWritable();
-
+    writable = await handle.createWritable();
+  } else if (options?.saveToDisk && typeof document !== 'undefined') {
     try {
-      for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
-        const start = chunkIndex * MULTIPART_PART_WIRE_BYTES;
-        const end = (chunkIndex + 1) * MULTIPART_PART_WIRE_BYTES - 1;
-        const res = await fetch(downloadUrl, {
-          headers: { Range: `bytes=${start}-${end}` },
-        });
-        if (res.status !== 206 && !(res.status === 200 && totalChunks === 1)) {
-          throw new Error(`Failed to fetch chunk ${chunkIndex + 1}.`);
+      const { registerV2DownloadStream } = await import('./sw-preview-client');
+      const swUrl = await registerV2DownloadStream(item, hkdfKey);
+      if (swUrl) {
+        const a = document.createElement('a');
+        a.href = swUrl;
+        a.download = item.meta.fileName || item.meta.title || 'lyga-download';
+        document.body.appendChild(a);
+        a.click();
+        window.setTimeout(() => a.remove(), 1000);
+        options?.onProgress?.(100);
+        return { streamedToDisk: true };
+      }
+    } catch {
+      // Fall through to in-memory chunk download if SW attachment stream cannot start
+    }
+  }
+
+  try {
+    const resolveDownloadUrl = async () => {
+      const urlRes = await fetch(`/api/mvp/download-url?id=${encodeURIComponent(item.raw.id)}`);
+      if (!urlRes.ok) {
+        throw new Error('Unable to get download URL.');
+      }
+      const payload = (await urlRes.json()) as { downloadUrl: string };
+      return payload.downloadUrl;
+    };
+
+    let downloadUrl = await resolveDownloadUrl();
+    const fileKey = await deriveFileKey(hkdfKey, item.raw.blob_key);
+    const totalChunks = item.meta.totalChunks ?? item.raw.chunk_count;
+
+    const fetchChunkWithRetry = async (chunkIndex: number): Promise<Uint8Array> => {
+      const start = chunkIndex * MULTIPART_PART_WIRE_BYTES;
+      const end = (chunkIndex + 1) * MULTIPART_PART_WIRE_BYTES - 1;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          let res = await fetch(downloadUrl, {
+            headers: { Range: `bytes=${start}-${end}` },
+          });
+          if (res.status === 401 || res.status === 403) {
+            downloadUrl = await resolveDownloadUrl();
+            res = await fetch(downloadUrl, {
+              headers: { Range: `bytes=${start}-${end}` },
+            });
+          }
+          if (res.status !== 206 && !(res.status === 200 && totalChunks === 1)) {
+            throw new Error(`Failed to fetch chunk ${chunkIndex + 1}.`);
+          }
+          const frameBytes = new Uint8Array(await res.arrayBuffer());
+          return await decryptFileFrameV2(fileKey, frameBytes, chunkIndex, totalChunks);
+        } catch (err) {
+          if (attempt === 2) throw err;
+          await sleep(500 * 2 ** attempt);
         }
-        const frameBytes = new Uint8Array(await res.arrayBuffer());
-        const plain = await decryptFileFrameV2(fileKey, frameBytes, chunkIndex, totalChunks);
+      }
+      throw new Error(`Failed to fetch chunk ${chunkIndex + 1}.`);
+    };
+
+    if (writable) {
+      for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+        const plain = await fetchChunkWithRetry(chunkIndex);
         await writable.write(plain);
         options?.onProgress?.(Math.round(((chunkIndex + 1) / totalChunks) * 100));
       }
       await writable.close();
       return { streamedToDisk: true };
-    } catch (err) {
+    }
+
+    const parts: BlobPart[] = [];
+    for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+      const plain = await fetchChunkWithRetry(chunkIndex);
+      parts.push(
+        plain.buffer instanceof ArrayBuffer &&
+          plain.byteOffset === 0 &&
+          plain.byteLength === plain.buffer.byteLength
+          ? plain.buffer
+          : (plain as BlobPart)
+      );
+      options?.onProgress?.(Math.round(((chunkIndex + 1) / totalChunks) * 100));
+    }
+
+    return {
+      streamedToDisk: false,
+      blob: new Blob(parts, {
+        type: item.meta.mimeType || 'application/octet-stream',
+      }),
+    };
+  } catch (err) {
+    if (writable) {
       await writable.abort().catch(() => undefined);
-      throw err;
     }
+    throw err;
   }
-
-  const parts: BlobPart[] = [];
-  for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
-    const start = chunkIndex * MULTIPART_PART_WIRE_BYTES;
-    const end = (chunkIndex + 1) * MULTIPART_PART_WIRE_BYTES - 1;
-    const res = await fetch(downloadUrl, {
-      headers: { Range: `bytes=${start}-${end}` },
-    });
-    if (res.status !== 206 && !(res.status === 200 && totalChunks === 1)) {
-      throw new Error(`Failed to fetch chunk ${chunkIndex + 1}.`);
-    }
-    const frameBytes = new Uint8Array(await res.arrayBuffer());
-    const plain = await decryptFileFrameV2(fileKey, frameBytes, chunkIndex, totalChunks);
-    const copy = new Uint8Array(plain.byteLength);
-    copy.set(plain);
-    parts.push(copy);
-    options?.onProgress?.(Math.round(((chunkIndex + 1) / totalChunks) * 100));
-  }
-
-  return {
-    streamedToDisk: false,
-    blob: new Blob(parts, {
-      type: item.meta.mimeType || 'application/octet-stream',
-    }),
-  };
 }

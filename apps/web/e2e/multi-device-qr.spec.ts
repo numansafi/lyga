@@ -205,7 +205,8 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     await page.request.delete('/api/auth/session');
     await page.evaluate(() => window.localStorage.clear());
 
-    await page.goto(`/pair?code=${encodeURIComponent(wsData.workspace.pair_code)}#wmk=test_wmk_key_for_e2e_1234567890`);
+    const validWmk = Buffer.alloc(32, 7).toString('base64url');
+    await page.goto(`/pair?code=${encodeURIComponent(wsData.workspace.pair_code)}#wmk=${validWmk}`);
     await expect(page).toHaveURL(/\/app$/, { timeout: 10_000 });
 
     const afterWsRes = await page.request.get('/api/mvp/workspace');

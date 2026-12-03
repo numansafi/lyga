@@ -15,6 +15,7 @@ import {
   getLinkPreviewInfo,
   getPreviewKind,
   getPreviewSizeLimit,
+  isSafeExternalOpenMime,
   type DecryptedFeedItem,
 } from '@/lib/mvp/feed-selectors';
 import styles from '@/app/app/Workspace.module.css';
@@ -28,10 +29,12 @@ interface WorkspacePreviewModalProps {
   previewIndex: number;
   copiedImageId: string | null;
   downloadingId: string | null;
+  externalLinkPreviews: boolean;
   onClose: () => void;
   onStep: (delta: -1 | 1) => void;
   onCopyImage: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
+  onRetryStream?: (item: DecryptedFeedItem) => void;
 }
 
 export function WorkspacePreviewModal({
@@ -43,10 +46,12 @@ export function WorkspacePreviewModal({
   previewIndex,
   copiedImageId,
   downloadingId,
+  externalLinkPreviews,
   onClose,
   onStep,
   onCopyImage,
   onDownload,
+  onRetryStream,
 }: WorkspacePreviewModalProps) {
   const isLink = previewItem?.raw.kind === 'link';
   const linkInfo =
@@ -63,7 +68,11 @@ export function WorkspacePreviewModal({
     !isSwStream &&
     maxPreviewBytes !== null &&
     (previewItem?.raw.size_bytes ?? 0) > maxPreviewBytes;
-  const openHref = isLink ? (linkInfo?.safeHref ?? undefined) : isSwStream ? undefined : url;
+  const canOpenBlob =
+    Boolean(url) &&
+    !isSwStream &&
+    isSafeExternalOpenMime(previewItem?.meta.mimeType, previewItem?.meta.fileName || previewItem?.meta.title);
+  const openHref = isLink ? (linkInfo?.safeHref ?? undefined) : canOpenBlob ? url : undefined;
 
   useEffect(() => {
     if (!previewItem || previewableCount <= 1) return;
@@ -100,7 +109,7 @@ export function WorkspacePreviewModal({
     >
       {previewItem && (
         <div className={styles.previewModalBody}>
-          {isLink && linkInfo?.youtubeEmbedUrl ? (
+          {externalLinkPreviews && isLink && linkInfo?.youtubeEmbedUrl ? (
             <iframe
               src={linkInfo.youtubeEmbedUrl}
               title={previewItem.bodyText || 'YouTube preview'}
@@ -115,7 +124,7 @@ export function WorkspacePreviewModal({
                 Use Save to download it.
               </span>
             </div>
-          ) : previewLoading && !url ? (
+          ) : previewLoading ? (
             <div className={styles.previewLoadingBox}>
               <Loader color="#5eead4" size="md" />
               <span>Decrypting preview…</span>
@@ -133,8 +142,23 @@ export function WorkspacePreviewModal({
               className={styles.previewMedia}
             />
           ) : pKind === 'video' ? (
-            <video src={url} controls playsInline className={styles.previewVideo} />
-          ) : pKind === 'pdf' ? (
+            <video
+              key={url}
+              src={url}
+              controls
+              playsInline
+              className={styles.previewVideo}
+              onError={() => {
+                if (isSwStream && previewItem && onRetryStream) {
+                  onRetryStream(previewItem);
+                }
+              }}
+            />
+          ) : pKind === 'pdf' &&
+            isSafeExternalOpenMime(
+              previewItem.meta.mimeType,
+              previewItem.meta.fileName || previewItem.meta.title
+            ) ? (
             <iframe
               src={url}
               title={previewItem.meta.fileName || 'PDF preview'}

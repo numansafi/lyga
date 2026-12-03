@@ -1,17 +1,19 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { PLANS } from '@/lib/pricingplan';
 import {
   checkRateLimit,
   CLIENT_ID_COOKIE_NAME,
   resolveClientInstanceIds,
   setClientIdCookie,
   setSessionCookie,
+  SHARED_DEVICE_COOKIE_NAME,
 } from '@/lib/mvp/api-context';
+import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
 import {
   createQrLoginChallenge,
   pollQrLoginChallenge,
 } from '@/lib/mvp/qr-login-store';
-import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import { pairDeviceByCode } from '@/lib/mvp/workspace-store';
 
 export async function POST(req: Request) {
@@ -31,6 +33,9 @@ export async function POST(req: Request) {
 }
 
 export async function GET(req: Request) {
+  if (!checkRateLimit(req, 'qr-login-poll', 60, 60_000)) {
+    return NextResponse.json({ status: 'error', error: 'Too many requests.' }, { status: 429 });
+  }
   const url = new URL(req.url);
   const id = url.searchParams.get('id')?.trim() ?? '';
   const secret = url.searchParams.get('secret')?.trim() ?? '';
@@ -47,18 +52,15 @@ export async function GET(req: Request) {
     }
 
     const cookieStore = await cookies();
-    const session = decodeSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
-    const queryDeviceId = url.searchParams.get('deviceId')?.trim() || undefined;
     const { candidateIds, assignedClientId } = resolveClientInstanceIds(
       cookieStore.get(CLIENT_ID_COOKIE_NAME)?.value,
       url.searchParams.get('clientId')
     );
-    const existingDeviceId = session?.deviceId ?? queryDeviceId;
 
     const paired = await pairDeviceByCode(
       state.pairCode,
       label,
-      existingDeviceId,
+      undefined,
       candidateIds.length > 0 ? candidateIds : [assignedClientId]
     );
     if (!paired.ok) {
@@ -68,7 +70,7 @@ export async function GET(req: Request) {
           code: paired.reason,
           error:
             paired.reason === 'device_limit'
-              ? 'Free plan is limited to 2 paired devices. Disconnect one in Devices, or sign in with your email.'
+              ? `Free plan is limited to ${PLANS.free.maxDevices} paired devices. Disconnect one in Devices, or sign in with your email.`
               : 'Workspace not found.',
         },
         { status: paired.reason === 'device_limit' ? 403 : 404 }
@@ -82,11 +84,26 @@ export async function GET(req: Request) {
       encryptedWmk: state.encryptedWmk,
     });
 
-    setSessionCookie(res, {
-      workspaceId: paired.workspace.id,
-      deviceId: paired.device.id,
-    });
-    setClientIdCookie(res, paired.device.client_instance_id ?? assignedClientId);
+    const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
+    const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
+
+    setSessionCookie(
+      res,
+      {
+        workspaceId: paired.workspace.id,
+        deviceId: paired.device.id,
+      },
+      isSharedDevice
+    );
+    setClientIdCookie(
+      res,
+      paired.device.client_instance_id ?? assignedClientId,
+      isSharedDevice
+    );
+
+    if (auth && (!paired.workspace.user_id || auth.userId !== paired.workspace.user_id)) {
+      res.cookies.delete(AUTH_COOKIE_NAME);
+    }
 
     return res;
   } catch (err) {

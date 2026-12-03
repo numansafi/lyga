@@ -20,13 +20,10 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => null)) as {
       code?: unknown;
       label?: unknown;
-      deviceId?: unknown;
       clientId?: unknown;
     } | null;
     const code = typeof body?.code === 'string' ? body.code.trim() : '';
     const label = typeof body?.label === 'string' ? body.label.trim() : 'Phone Browser';
-    const existingDeviceId =
-      typeof body?.deviceId === 'string' && body.deviceId.trim() ? body.deviceId.trim() : undefined;
 
     if (!code) {
       return NextResponse.json({ error: 'Pairing code is required.' }, { status: 400 });
@@ -40,7 +37,7 @@ export async function POST(req: Request) {
     const result = await pairDeviceByCode(
       code,
       label,
-      existingDeviceId,
+      undefined,
       candidateIds.length > 0 ? candidateIds : [assignedClientId]
     );
     if (!result.ok) {

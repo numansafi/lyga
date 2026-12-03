@@ -759,14 +759,16 @@ export default function LoginPage() {
             </AuthSubmitButton>
           </form>
         )}
-        <MobileQrScannerModal
-          opened={scannerOpen}
-          onClose={() => setScannerOpen(false)}
-          onDetected={(pairPath) => {
-            setScannerOpen(false);
-            router.replace(pairPath);
-          }}
-        />
+        {scannerOpen && (
+          <MobileQrScannerModal
+            opened={scannerOpen}
+            onClose={() => setScannerOpen(false)}
+            onDetected={(pairPath) => {
+              setScannerOpen(false);
+              router.replace(pairPath);
+            }}
+          />
+        )}
 
         </div>
 

@@ -14,6 +14,9 @@ Sentry.init({
   beforeSend(event) {
     return scrubSentryEvent(event);
   },
+  beforeSendTransaction(event) {
+    return scrubSentryEvent(event);
+  },
   beforeBreadcrumb(breadcrumb) {
     if (typeof breadcrumb.message === 'string') {
       breadcrumb.message = scrubE2eeUrl(breadcrumb.message);

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildZipArchive } from './zip.ts';
+import {
+  assertZip32SizeLimit,
+  buildZipArchive,
+  buildZipArchiveAsync,
+  buildZipBlobAsync,
+  MAX_ZIP32_BYTES,
+} from './zip.ts';
 
 test('buildZipArchive produces valid PKZIP headers and deduplicates names', () => {
   const enc = new TextEncoder();
@@ -19,4 +25,23 @@ test('buildZipArchive produces valid PKZIP headers and deduplicates names', () =
   const text = new TextDecoder().decode(zip);
   assert.match(text, /note\.txt/);
   assert.match(text, /note \(2\)\.txt/);
+});
+
+test('buildZipArchiveAsync matches buildZipArchive and assertZip32SizeLimit enforces 4 GiB cap', async () => {
+  const enc = new TextEncoder();
+  const entries = [
+    { name: 'alpha.txt', data: enc.encode('abc') },
+    { name: 'beta.txt', data: enc.encode('xyz123') },
+  ];
+  const syncBytes = buildZipArchive(entries);
+  const asyncBytes = await buildZipArchiveAsync(entries);
+  assert.deepEqual(asyncBytes, syncBytes);
+
+  const zipBlob = await buildZipBlobAsync(entries);
+  const blobBytes = new Uint8Array(await zipBlob.arrayBuffer());
+  assert.equal(zipBlob.type, 'application/zip');
+  assert.deepEqual(blobBytes, syncBytes);
+
+  assert.doesNotThrow(() => assertZip32SizeLimit(MAX_ZIP32_BYTES));
+  assert.throws(() => assertZip32SizeLimit(MAX_ZIP32_BYTES + 1), /4 GB ZIP limit/);
 });

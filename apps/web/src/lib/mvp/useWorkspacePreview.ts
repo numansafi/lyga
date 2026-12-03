@@ -14,6 +14,7 @@ import {
   getLinkPreviewInfo,
   getPreviewKind,
   getPreviewSizeLimit,
+  sanitizePreviewBlobMime,
   type DecryptedFeedItem,
 } from '@/lib/mvp/feed-selectors';
 import {
@@ -26,10 +27,15 @@ import {
   fetchDecryptedPlainBlob as fetchPlainBlobWithKey,
 } from '@/lib/mvp/workspace-blobs';
 
+const MAX_CACHED_PREVIEW_URLS = 40;
+const MAX_AUTO_THUMB_BYTES = 10 * 1024 * 1024;
+const THUMB_CONCURRENCY = 3;
+
 interface UseWorkspacePreviewArgs {
   items: DecryptedFeedItem[];
   cryptoKey: CryptoKey | null;
   hkdfKey: CryptoKey | null;
+  externalLinkPreviews: boolean;
   setErrorMsg: Dispatch<SetStateAction<string | null>>;
 }
 
@@ -37,6 +43,7 @@ export function useWorkspacePreview({
   items,
   cryptoKey,
   hkdfKey,
+  externalLinkPreviews,
   setErrorMsg,
 }: UseWorkspacePreviewArgs) {
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
@@ -45,7 +52,58 @@ export function useWorkspacePreview({
   const [previewLoading, setPreviewLoading] = useState(false);
 
   const previewUrlsRef = useRef<Record<string, string>>({});
+  const previewLruRef = useRef<string[]>([]);
   const previewInFlightRef = useRef<Map<string, Promise<string | null>>>(new Map());
+  const previewSeqRef = useRef(0);
+  const thumbQueueRef = useRef<DecryptedFeedItem[]>([]);
+  const queuedThumbIdsRef = useRef<Set<string>>(new Set());
+  const activeThumbWorkersRef = useRef(0);
+  const activeStreamIdRef = useRef<string | null>(null);
+  const cryptoKeyRef = useRef<CryptoKey | null>(cryptoKey);
+  cryptoKeyRef.current = cryptoKey;
+
+  const touchPreviewLru = useCallback((itemId: string) => {
+    const lru = previewLruRef.current.filter(
+      (id) => id !== itemId && Boolean(previewUrlsRef.current[id]?.startsWith('blob:'))
+    );
+    lru.push(itemId);
+    previewLruRef.current = lru;
+  }, []);
+
+  const cachePreviewBlobUrl = useCallback(
+    (itemId: string, objectUrl: string) => {
+      previewUrlsRef.current[itemId] = objectUrl;
+      const lru = previewLruRef.current.filter(
+        (id) => id !== itemId && Boolean(previewUrlsRef.current[id]?.startsWith('blob:'))
+      );
+      lru.push(itemId);
+
+      const evictedIds: string[] = [];
+      while (lru.length > MAX_CACHED_PREVIEW_URLS) {
+        const evictIdx = lru.findIndex(
+          (id) => id !== itemId && id !== activeStreamIdRef.current
+        );
+        if (evictIdx < 0) break;
+        const [evictedId] = lru.splice(evictIdx, 1);
+        const evictedUrl = previewUrlsRef.current[evictedId];
+        if (evictedUrl?.startsWith('blob:')) {
+          URL.revokeObjectURL(evictedUrl);
+        }
+        delete previewUrlsRef.current[evictedId];
+        evictedIds.push(evictedId);
+      }
+      previewLruRef.current = lru;
+
+      setPreviewUrls((curr) => {
+        const next = { ...curr, [itemId]: objectUrl };
+        for (const evictedId of evictedIds) {
+          delete next[evictedId];
+        }
+        return next;
+      });
+    },
+    []
+  );
 
   const fetchDecryptedPlainBlob = useCallback(
     async (item: DecryptedFeedItem): Promise<Blob | null> => {
@@ -63,7 +121,12 @@ export function useWorkspacePreview({
     async (item: DecryptedFeedItem): Promise<string | null> => {
       if (!cryptoKey || !item.raw.blob_key) return null;
       const existing = previewUrlsRef.current[item.raw.id];
-      if (existing) return existing;
+      if (existing) {
+        if (existing.startsWith('blob:')) {
+          touchPreviewLru(item.raw.id);
+        }
+        return existing;
+      }
 
       const inflight = previewInFlightRef.current.get(item.raw.id);
       if (inflight) return inflight;
@@ -73,9 +136,16 @@ export function useWorkspacePreview({
           const plainBlob = await fetchDecryptedPlainBlob(item);
           if (!plainBlob) return null;
           const displayBlob = await convertHeicIfNeeded(plainBlob, item);
-          const objectUrl = URL.createObjectURL(displayBlob);
-          previewUrlsRef.current[item.raw.id] = objectUrl;
-          setPreviewUrls((curr) => ({ ...curr, [item.raw.id]: objectUrl }));
+          const safeMime = sanitizePreviewBlobMime(
+            getPreviewKind(item),
+            displayBlob.type || item.meta.mimeType
+          );
+          const safeBlob =
+            displayBlob.type === safeMime
+              ? displayBlob
+              : new Blob([displayBlob], { type: safeMime });
+          const objectUrl = URL.createObjectURL(safeBlob);
+          cachePreviewBlobUrl(item.raw.id, objectUrl);
           return objectUrl;
         } catch {
           return null;
@@ -87,33 +157,67 @@ export function useWorkspacePreview({
       previewInFlightRef.current.set(item.raw.id, task);
       return task;
     },
-    [cryptoKey, fetchDecryptedPlainBlob]
+    [cachePreviewBlobUrl, cryptoKey, fetchDecryptedPlainBlob, touchPreviewLru]
+  );
+
+  const getDecryptedBlobUrlRef = useRef(getDecryptedBlobUrl);
+  getDecryptedBlobUrlRef.current = getDecryptedBlobUrl;
+
+  const pumpThumbnailQueue = useCallback(() => {
+    while (activeThumbWorkersRef.current < THUMB_CONCURRENCY && thumbQueueRef.current.length > 0) {
+      activeThumbWorkersRef.current += 1;
+      void (async () => {
+        try {
+          while (cryptoKeyRef.current && thumbQueueRef.current.length > 0) {
+            const next = thumbQueueRef.current.shift();
+            if (!next) break;
+            queuedThumbIdsRef.current.delete(next.raw.id);
+            if (!previewUrlsRef.current[next.raw.id]) {
+              await getDecryptedBlobUrlRef.current(next);
+            }
+          }
+        } finally {
+          activeThumbWorkersRef.current = Math.max(0, activeThumbWorkersRef.current - 1);
+          if (cryptoKeyRef.current && thumbQueueRef.current.length > 0) {
+            pumpThumbnailQueue();
+          }
+        }
+      })();
+    }
+  }, []);
+
+  const requestThumbnail = useCallback(
+    (item: DecryptedFeedItem) => {
+      if (!cryptoKeyRef.current || !item.raw.blob_key) return;
+      if (getPreviewKind(item) !== 'image') return;
+      if (item.raw.size_bytes > MAX_AUTO_THUMB_BYTES) return;
+      if (previewUrlsRef.current[item.raw.id]) return;
+      if (previewInFlightRef.current.has(item.raw.id)) return;
+      if (queuedThumbIdsRef.current.has(item.raw.id)) return;
+      queuedThumbIdsRef.current.add(item.raw.id);
+      thumbQueueRef.current.push(item);
+      pumpThumbnailQueue();
+    },
+    [pumpThumbnailQueue]
   );
 
   useEffect(() => {
-    if (!cryptoKey) return;
-    const MAX_AUTO_THUMB_BYTES = 10 * 1024 * 1024;
-    for (const item of items) {
-      if (
-        item.raw.blob_key &&
-        getPreviewKind(item) === 'image' &&
-        item.raw.size_bytes <= MAX_AUTO_THUMB_BYTES &&
-        !previewUrlsRef.current[item.raw.id] &&
-        !previewInFlightRef.current.has(item.raw.id)
-      ) {
-        void getDecryptedBlobUrl(item);
-      }
+    if (!cryptoKey) {
+      thumbQueueRef.current = [];
+      queuedThumbIdsRef.current.clear();
     }
-  }, [items, cryptoKey, getDecryptedBlobUrl]);
+  }, [cryptoKey]);
 
   useEffect(() => {
-    const urlsMap = previewUrlsRef.current;
     return () => {
-      for (const url of Object.values(urlsMap)) {
+      thumbQueueRef.current = [];
+      queuedThumbIdsRef.current.clear();
+      for (const url of Object.values(previewUrlsRef.current)) {
         if (url.startsWith('blob:')) {
           URL.revokeObjectURL(url);
         }
       }
+      previewLruRef.current = [];
       void clearVideoStreams();
     };
   }, []);
@@ -124,19 +228,30 @@ export function useWorkspacePreview({
     }
   }, [hkdfKey]);
 
-  const activeStreamIdRef = useRef<string | null>(null);
-
   useEffect(() => {
     const prevId = activeStreamIdRef.current;
     const nextId = previewItem?.raw.id ?? null;
     if (prevId && prevId !== nextId) {
+      if (previewUrlsRef.current[prevId]?.startsWith('/sw-preview/')) {
+        delete previewUrlsRef.current[prevId];
+        setPreviewUrls((curr) => {
+          if (!curr[prevId]?.startsWith('/sw-preview/')) return curr;
+          const next = { ...curr };
+          delete next[prevId];
+          return next;
+        });
+      }
       void unregisterVideoStream(prevId);
+    }
+    if (!nextId) {
+      previewSeqRef.current += 1;
     }
     activeStreamIdRef.current = nextId;
   }, [previewItem]);
 
   const handlePreview = useCallback(
     async (item: DecryptedFeedItem) => {
+      const seq = ++previewSeqRef.current;
       setPreviewItem(item);
       setPreviewText(null);
       if (item.raw.kind === 'link') {
@@ -148,30 +263,40 @@ export function useWorkspacePreview({
         setPreviewLoading(true);
         try {
           const swUrl = await registerVideoStream(item, hkdfKey);
+          if (seq !== previewSeqRef.current) {
+            if (swUrl) void unregisterVideoStream(item.raw.id);
+            return;
+          }
           if (swUrl) {
             previewUrlsRef.current[item.raw.id] = swUrl;
             setPreviewUrls((curr) => ({ ...curr, [item.raw.id]: swUrl }));
             return;
           }
         } finally {
-          setPreviewLoading(false);
+          if (seq === previewSeqRef.current) {
+            setPreviewLoading(false);
+          }
         }
       }
 
       const maxPreviewBytes = getPreviewSizeLimit(pKind);
       if (maxPreviewBytes !== null && item.raw.size_bytes > maxPreviewBytes) {
-        setPreviewLoading(false);
+        if (seq === previewSeqRef.current) {
+          setPreviewLoading(false);
+        }
         return;
       }
       setPreviewLoading(true);
       try {
         const url = await getDecryptedBlobUrl(item);
+        if (seq !== previewSeqRef.current) return;
         if (!url) {
           setErrorMsg('Unable to decrypt file preview.');
           return;
         }
         if (pKind === 'text') {
           const txt = await (await fetch(url)).text();
+          if (seq !== previewSeqRef.current) return;
           setPreviewText(
             txt.length > 50000
               ? `${txt.slice(0, 50000)}\n\n… (Preview truncated to first 50,000 characters. Use Save to view the full file.)`
@@ -179,9 +304,13 @@ export function useWorkspacePreview({
           );
         }
       } catch {
-        setErrorMsg('Unable to load file preview.');
+        if (seq === previewSeqRef.current) {
+          setErrorMsg('Unable to load file preview.');
+        }
       } finally {
-        setPreviewLoading(false);
+        if (seq === previewSeqRef.current) {
+          setPreviewLoading(false);
+        }
       }
     },
     [getDecryptedBlobUrl, hkdfKey, setErrorMsg]
@@ -193,12 +322,12 @@ export function useWorkspacePreview({
         if (it.raw.kind === 'media' || it.raw.kind === 'file') {
           return getPreviewKind(it) !== null;
         }
-        if (it.raw.kind === 'link' && it.bodyText) {
+        if (externalLinkPreviews && it.raw.kind === 'link' && it.bodyText) {
           return Boolean(getLinkPreviewInfo(it.bodyText)?.youtubeEmbedUrl);
         }
         return false;
       }),
-    [items]
+    [externalLinkPreviews, items]
   );
 
   const previewIndex = previewItem
@@ -214,16 +343,6 @@ export function useWorkspacePreview({
     [handlePreview, previewIndex, previewableItems]
   );
 
-  useEffect(() => {
-    if (!previewItem) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') stepPreview(-1);
-      if (e.key === 'ArrowRight') stepPreview(1);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [previewItem, stepPreview]);
-
   return {
     previewUrls,
     setPreviewUrls,
@@ -235,6 +354,7 @@ export function useWorkspacePreview({
     previewLoading,
     fetchDecryptedPlainBlob,
     getDecryptedBlobUrl,
+    requestThumbnail,
     handlePreview,
     previewableItems,
     previewIndex,

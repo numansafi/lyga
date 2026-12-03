@@ -1,4 +1,5 @@
 import { getSupabaseBrowser } from '../supabase-browser.ts';
+import { clearSharedDeviceSessionState } from './key-store.ts';
 
 let redirectingToLogin = false;
 
@@ -14,7 +15,15 @@ export function handleWorkspaceUnauthorized(status: number): boolean {
   if (status !== 401 || typeof window === 'undefined') return false;
   if (!redirectingToLogin) {
     redirectingToLogin = true;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_STREAMS' });
+      }
+    } catch {
+      // ignore SW messaging errors
+    }
     void Promise.allSettled([
+      clearSharedDeviceSessionState(),
       getSupabaseBrowser()?.auth.signOut(),
       fetch('/api/auth/session', { method: 'DELETE' }),
     ]).finally(() => {

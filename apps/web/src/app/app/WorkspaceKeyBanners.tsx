@@ -27,11 +27,14 @@ async function verifyAndWrapWithAccountPassword(
   if (supabase) {
     const { data: userData } = await supabase.auth.getUser();
     const email = userData.user?.email;
-    if (email) {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        throw new Error('Incorrect Lyga password. Enter your current account password.');
-      }
+    if (!email) {
+      throw new Error(
+        'Sign in with your email and password first to verify your account password before syncing.'
+      );
+    }
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      throw new Error('Incorrect Lyga password. Enter your current account password.');
     }
   }
   return wrapWorkspaceKey(wmk, password, workspaceId, 'password');
@@ -85,11 +88,16 @@ export function WorkspaceKeyUnlockBanner({
   } | null>(null);
   const [requestingApproval, setRequestingApproval] = useState(false);
   const approvalPrivateKeyRef = useRef<CryptoKey | null>(null);
+  const onUnlockedRef = useRef(onUnlocked);
+  onUnlockedRef.current = onUnlocked;
 
   useEffect(() => {
     if (!approvalState) return;
     let active = true;
+    let inFlight = false;
     const poll = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
       try {
         const res = await workspaceFetch(
           `/api/mvp/device-approve?id=${encodeURIComponent(approvalState.id)}`,
@@ -100,6 +108,7 @@ export function WorkspaceKeyUnlockBanner({
           status?: 'pending' | 'approved' | 'expired';
           encryptedPayload?: string;
         };
+        if (!active) return;
         if (data.status === 'expired') {
           setApprovalState(null);
           approvalPrivateKeyRef.current = null;
@@ -112,22 +121,26 @@ export function WorkspaceKeyUnlockBanner({
             approvalPrivateKeyRef.current,
             approvalState.id
           );
+          if (!active) return;
           await saveWorkspaceKey(workspace.id, wmk);
           approvalPrivateKeyRef.current = null;
           setApprovalState(null);
           setInfoMsg('Workspace unlocked from your paired device.');
-          await onUnlocked('device');
+          await onUnlockedRef.current('device');
         }
       } catch {
         // Keep polling until expiry or success.
+      } finally {
+        inFlight = false;
       }
     };
+    void poll();
     const timer = window.setInterval(() => void poll(), 2000);
     return () => {
       active = false;
       window.clearInterval(timer);
     };
-  }, [approvalState, onUnlocked, setErrorMsg, setInfoMsg, workspace.id]);
+  }, [approvalState, setErrorMsg, setInfoMsg, workspace.id]);
 
   const handleSecretUnlock = async (e: FormEvent) => {
     e.preventDefault();

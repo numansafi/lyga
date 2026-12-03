@@ -10,15 +10,17 @@ export interface ChunkSlicePlan {
 }
 
 const DEFAULT_OPEN_END_WINDOW_BYTES = 2 * 1024 * 1024;
+const DEFAULT_MAX_RANGE_WINDOW_BYTES = 8 * 1024 * 1024;
 
 /**
  * Parses an HTTP `Range: bytes=...` header into an inclusive `[start, end]` range
- * clamped to `totalBytes`. Returns `null` when the header is missing or invalid/unsatisfiable.
+ * clamped to `totalBytes` and `maxWindowBytes`. Returns `null` when invalid/unsatisfiable.
  */
 export function parseHttpByteRange(
   rangeHeader: string | null,
   totalBytes: number,
-  openEndWindowBytes = DEFAULT_OPEN_END_WINDOW_BYTES
+  openEndWindowBytes = DEFAULT_OPEN_END_WINDOW_BYTES,
+  maxWindowBytes = DEFAULT_MAX_RANGE_WINDOW_BYTES
 ): ParsedByteRange | null {
   if (totalBytes <= 0) return null;
   if (!rangeHeader) {
@@ -36,7 +38,10 @@ export function parseHttpByteRange(
     const suffixLen = Number(rawEnd);
     if (!Number.isFinite(suffixLen) || suffixLen <= 0) return null;
     const start = Math.max(0, totalBytes - suffixLen);
-    return { start, end: totalBytes - 1 };
+    return {
+      start,
+      end: Math.min(totalBytes - 1, start + maxWindowBytes - 1),
+    };
   }
 
   const start = Number(rawStart);
@@ -57,7 +62,7 @@ export function parseHttpByteRange(
   }
   return {
     start,
-    end: Math.min(totalBytes - 1, requestedEnd),
+    end: Math.min(totalBytes - 1, requestedEnd, start + maxWindowBytes - 1),
   };
 }
 

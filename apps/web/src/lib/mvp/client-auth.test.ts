@@ -10,9 +10,39 @@ describe('mvp client-auth', () => {
     } = await import('./client-auth.ts');
 
     const prevWindow = (globalThis as { window?: unknown }).window;
+    const prevSessionStorage = (globalThis as { sessionStorage?: unknown }).sessionStorage;
+    const prevLocalStorage = (globalThis as { localStorage?: unknown }).localStorage;
     const prevFetch = globalThis.fetch;
     const replaceCalls: string[] = [];
     const fetchCalls: Array<{ input: string; method: string }> = [];
+    const sessionMap = new Map<string, string>([
+      ['lyga_shared_device', '1'],
+      ['lyga_e2ee_key:ws-1', 'secret-wmk'],
+    ]);
+    const localMap = new Map<string, string>([
+      ['lyga_last_device_id', 'dev-1'],
+      ['lyga_browser_id', 'browser-1'],
+      ['lyga:pinned:ws-1', '["item-1"]'],
+    ]);
+
+    (globalThis as { sessionStorage?: unknown }).sessionStorage = {
+      get length() {
+        return sessionMap.size;
+      },
+      key: (i: number) => Array.from(sessionMap.keys())[i] ?? null,
+      getItem: (k: string) => sessionMap.get(k) ?? null,
+      setItem: (k: string, v: string) => sessionMap.set(k, v),
+      removeItem: (k: string) => sessionMap.delete(k),
+    };
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      get length() {
+        return localMap.size;
+      },
+      key: (i: number) => Array.from(localMap.keys())[i] ?? null,
+      getItem: (k: string) => localMap.get(k) ?? null,
+      setItem: (k: string, v: string) => localMap.set(k, v),
+      removeItem: (k: string) => localMap.delete(k),
+    };
 
     (globalThis as { window?: unknown }).window = {
       location: {
@@ -56,9 +86,24 @@ describe('mvp client-auth', () => {
         fetchCalls.filter((c) => c.input === '/api/auth/session' && c.method === 'DELETE').length,
         1
       );
+      assert.equal(sessionMap.has('lyga_e2ee_key:ws-1'), false);
+      assert.equal(sessionMap.has('lyga_shared_device'), false);
+      assert.equal(localMap.has('lyga_last_device_id'), false);
+      assert.equal(localMap.has('lyga_browser_id'), false);
+      assert.equal(localMap.has('lyga:pinned:ws-1'), false);
     } finally {
       resetUnauthorizedRedirectForTest();
       globalThis.fetch = prevFetch;
+      if (prevSessionStorage === undefined) {
+        delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+      } else {
+        (globalThis as { sessionStorage?: unknown }).sessionStorage = prevSessionStorage;
+      }
+      if (prevLocalStorage === undefined) {
+        delete (globalThis as { localStorage?: unknown }).localStorage;
+      } else {
+        (globalThis as { localStorage?: unknown }).localStorage = prevLocalStorage;
+      }
       if (prevWindow === undefined) {
         delete (globalThis as { window?: unknown }).window;
       } else {

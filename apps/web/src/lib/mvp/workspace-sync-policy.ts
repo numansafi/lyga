@@ -39,3 +39,22 @@ export function clearWorkspaceSyncError(prev: string | null): string | null {
   }
   return prev;
 }
+
+export interface BackgroundSyncCommitContext {
+  isBackground: boolean;
+  syncStartedEpoch: number;
+  currentMutationEpoch: number;
+}
+
+/**
+ * Prevents an older background poll from overwriting optimistic local mutations
+ * (e.g. a newly sent message or edit) that occurred while the poll was in flight.
+ */
+export function shouldCommitBackgroundSync({
+  isBackground,
+  syncStartedEpoch,
+  currentMutationEpoch,
+}: BackgroundSyncCommitContext): boolean {
+  if (!isBackground) return true;
+  return syncStartedEpoch === currentMutationEpoch;
+}
