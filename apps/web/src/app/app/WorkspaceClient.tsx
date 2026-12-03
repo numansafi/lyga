@@ -145,6 +145,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const selectFilter = useCallback((next: TabFilter) => {
     setFilter(next);
+    if (next !== 'all') setAllSearchOpen(false);
     try {
       if (next === 'all') {
         window.sessionStorage.removeItem('lyga:active-tab');
@@ -480,8 +481,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
         e.preventDefault();
-        setAllSearchOpen(true);
-        window.setTimeout(() => allSearchInputRef.current?.focus(), 0);
+        if (filterRef.current === 'all') {
+          setAllSearchOpen(true);
+          window.setTimeout(() => allSearchInputRef.current?.focus(), 0);
+        } else {
+          document.querySelector<HTMLInputElement>('[data-category-search-input="true"]')?.focus();
+        }
       }
     };
     window.addEventListener('keydown', onGlobalKey);

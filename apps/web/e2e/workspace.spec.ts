@@ -89,15 +89,14 @@ test.describe('Authenticated Workspace E2EE Flow (/app)', () => {
     expect(sawEmptyThreadFlash).toBe(false);
     expect(reloadWorkspaceApiCalls).toBe(0);
 
-    // Switch to Notes tab and search via unified header search
+    // Switch to Notes tab and search via inline category search
     await page.getByRole('tab', { name: /Notes/i }).click();
-    await page.getByRole('button', { name: /Search all items/i }).click();
-    const searchInput = page.getByLabel('Search all encrypted items');
+    const searchInput = page.getByLabel('Search notes…');
     await searchInput.fill(uniqueNote);
     await expect(page.getByText(uniqueNote)).toBeVisible();
 
-    // Close search, switch back to Feed, check mobile viewport overflow
-    await page.getByRole('button', { name: /Back to tabs/i }).click();
+    // Clear search, switch back to Feed, check mobile viewport overflow
+    await searchInput.fill('');
     await page.getByRole('tab', { name: /Feed/i }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileOverflow = await page.evaluate(
