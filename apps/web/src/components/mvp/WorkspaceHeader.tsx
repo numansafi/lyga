@@ -83,8 +83,8 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
       <div className={styles.chatIdentity}>
         <svg
           className={styles.chatLogo}
-          width="32"
-          height="32"
+          width="44"
+          height="44"
           viewBox="48 48 160 178"
           fill="none"
           aria-hidden="true"

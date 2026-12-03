@@ -143,7 +143,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
       },
       {
         filter: 'file' as const,
-        label: 'Files & PDFs',
+        label: 'Files',
         shortLabel: 'files',
         icon: FileText,
         iconToneClass: styles.vaultIconFiles,
@@ -152,7 +152,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
       },
       {
         filter: 'text' as const,
-        label: 'Notes & Links',
+        label: 'Notes',
         shortLabel: 'notes',
         icon: StickyNote,
         iconToneClass: styles.vaultIconNotes,
