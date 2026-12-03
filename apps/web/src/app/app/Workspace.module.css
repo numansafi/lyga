@@ -309,7 +309,8 @@
   max-width: 100%;
 }
 
-.messageStream > .msgRow:nth-last-child(-n + 6) {
+.messageStream > .msgRow:nth-last-child(-n + 6),
+.streamFadeIn > .msgRow:nth-last-child(-n + 6) {
   content-visibility: visible;
 }
 
@@ -5149,6 +5150,42 @@
   width: min(210px, 56%);
   height: 44px;
   border-radius: 18px 18px 18px 4px;
+}
+
+.decryptingStream {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  padding-bottom: 12px;
+}
+
+.streamFadeIn {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  animation: streamFadeIn 120ms ease-out both;
+}
+
+@keyframes streamFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .streamFadeIn {
+    animation: none;
+  }
 }
 
 .skeletonComposer {

@@ -1,9 +1,19 @@
 'use client';
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Lock, Search, Sparkles, UploadCloud, X } from 'lucide-react';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import {
   getWorkspaceLimits,
   resolveDeviceColorSlot,
@@ -306,13 +316,14 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const newestItemId = items[0]?.raw.id ?? null;
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (filter !== 'all') return;
     const el = streamRef.current;
     if (!el) return;
     const toBottom = () => {
       el.scrollTop = el.scrollHeight;
     };
+    toBottom();
     // Two frames + a short settle pass: content-visibility rows resolve their real height after paint.
     const raf1 = window.requestAnimationFrame(() => {
       toBottom();
@@ -747,7 +758,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     setQrModalOpen(false);
   }, []);
 
-  const counts = useMemo(() => countFeedKinds(items), [items]);
+  const summaryItems = useMemo(
+    () => (items.length > 0 || !isDecrypting ? items : (initialPayload?.items ?? [])),
+    [initialPayload?.items, isDecrypting, items]
+  );
+
+  const counts = useMemo(() => countFeedKinds(summaryItems), [summaryItems]);
 
   const peerColorMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -795,7 +811,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     [deferredSearchQuery, deviceFilter, deviceId, filter, items, pinnedIds, sortBy]
   );
 
-  const vaultBreakdown = useMemo(() => computeVaultBreakdown(items), [items]);
+  const vaultBreakdown = useMemo(() => computeVaultBreakdown(summaryItems), [summaryItems]);
   const recentMedia = useMemo(
     () => items.filter((it) => it.raw.kind === 'media').slice(0, 6),
     [items]
@@ -834,7 +850,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           recoveryTimerRef.current = window.setTimeout(() => setRecoveryCopied(false), 1600);
         });
       },
-      itemsCount: items.length,
+      itemsCount: summaryItems.length,
       exportingZip,
       onExportZip: () => void latestActionsRef.current.handleExportZip(),
       onOpenFeedback: () => {
@@ -858,7 +874,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       deferredInstallPrompt,
       exportingZip,
       handleSignOut,
-      items.length,
+      summaryItems.length,
       pairUrl,
       recoveryCopied,
       userEmail,
@@ -1069,7 +1085,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         )}
 
         <WorkspaceHeader
-          totalItems={items.length}
+          totalItems={summaryItems.length}
           counts={counts}
           filter={filter}
           searchOpen={allSearchOpen}
