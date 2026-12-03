@@ -3,6 +3,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader, Menu } from '@mantine/core';
 import {
+  AlignLeft,
   ArrowDownToLine,
   Check,
   Code2,
@@ -17,7 +18,6 @@ import {
   Pencil,
   Pin,
   Search,
-  StickyNote,
   Trash2,
   UploadCloud,
   X,
@@ -610,7 +610,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                 }`}
                                 aria-hidden="true"
                               >
-                                {isSelected ? <Check size={11} strokeWidth={3} /> : null}
+                                {isSelected ? <Check size={9} strokeWidth={3.2} /> : null}
                               </span>
                             </button>
 
@@ -661,11 +661,14 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                     className={styles.linkFavicon}
                                   />
                                 </div>
+                              ) : kind === 'text' ? (
+                                <div className={styles.groupRowNoteGlyph} aria-hidden="true">
+                                  <AlignLeft size={15} />
+                                </div>
                               ) : (
                                 <div className={styles.groupRowIcon} aria-hidden="true">
                                   {kind === 'link' && <Link2 size={14} />}
                                   {kind === 'code' && <Code2 size={14} />}
-                                  {kind === 'text' && <StickyNote size={14} />}
                                 </div>
                               )}
 
