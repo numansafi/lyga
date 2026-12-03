@@ -23,7 +23,7 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     const auth2 = await desktopPage.request.post('/api/auth/session', { data: { devEmail: email } });
     expect(auth2.status()).toBe(200);
     await desktopPage.goto('/app');
-    await expect(desktopPage.getByText('2 of 2 devices')).toBeVisible();
+    await expect(desktopPage.getByText('2 / 2', { exact: true })).toBeVisible();
 
     // Same-browser QR re-login at 2/2: Desktop clears cookies (keeps lyga_browser_id), scans QR,
     // and Phone taps "Already paired this browser? Unlock without replacing"
@@ -55,7 +55,7 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     expect(sameBrowserPoll.status()).toBe(200);
     expect(((await sameBrowserPoll.json()) as { status: string }).status).toBe('approved');
     await desktopPage.goto('/app');
-    await expect(desktopPage.getByText('2 of 2 devices')).toBeVisible();
+    await expect(desktopPage.getByText('2 / 2', { exact: true })).toBeVisible();
 
     // Context 3: Incognito / 3rd browser starts a QR login challenge with a 32-byte AES-GCM key
     const incognitoCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -145,13 +145,13 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     await page2.goto('/login');
     expect((await page2.request.post('/api/auth/session', { data: { devEmail: email } })).status()).toBe(200);
     await page2.goto('/app');
-    await expect(page2.getByText('2 of 2 devices')).toBeVisible();
+    await expect(page2.getByText('2 / 2', { exact: true })).toBeVisible();
 
     // Browser 1 signs out (clears cookies, keeps lyga_browser_id in localStorage) and signs back in
     await page1.request.delete('/api/auth/session');
     expect((await page1.request.post('/api/auth/session', { data: { devEmail: email } })).status()).toBe(200);
     await page1.goto('/app');
-    await expect(page1.getByText('2 of 2 devices')).toBeVisible();
+    await expect(page1.getByText('2 / 2', { exact: true })).toBeVisible();
 
     // Browser 3 (fresh Incognito) signs in via email at 2/2 -> sees Replace & Continue prompt
     const ctx3 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -164,7 +164,7 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     const replaceBtn = page3.getByRole('button', { name: 'Replace & Continue' }).first();
     await replaceBtn.click();
     await expect(page3.getByText(/2 of 2 devices paired/i)).toBeHidden({ timeout: 10_000 });
-    await expect(page3.getByText('2 of 2 devices', { exact: true })).toBeVisible({
+    await expect(page3.getByText('2 / 2', { exact: true })).toBeVisible({
       timeout: 10_000,
     });
 

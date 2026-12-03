@@ -61,6 +61,7 @@ interface WorkspaceStreamProps {
   onTriggerUpload?: () => void;
   onTriggerPair?: () => void;
   showQr?: boolean;
+  isDecrypting?: boolean;
   bottomRef: RefObject<HTMLDivElement | null>;
 }
 
@@ -86,104 +87,126 @@ export const WorkspaceStream = memo(function WorkspaceStream({
   onTriggerUpload,
   onTriggerPair,
   showQr = false,
+  isDecrypting = false,
   bottomRef,
 }: WorkspaceStreamProps) {
   return (
     <>
-      <div className={styles.dayPillWrap}>
-        <span className={styles.dayPill}>
-          <Lock size={11} aria-hidden="true" />
-          Only your paired devices can unlock this chat
-        </span>
-      </div>
-
-      {chronologicalItems.length === 0 ? (
-        <div className={styles.emptyThread}>
-          <div className={styles.emptyIcon} aria-hidden="true">
-            <Send size={18} />
+      {chronologicalItems.length === 0 && isDecrypting ? (
+        <div className={styles.decryptingStream} aria-label="Decrypting messages" aria-busy="true">
+          <div className={`${styles.msgRow} ${styles.msgIn}`}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonBubbleIn}`} />
           </div>
-          <h2 className={styles.emptyTitle}>Your encrypted thread is ready</h2>
-          <p className={styles.emptyCopy}>
-            Send a note, link, code snippet, or drag a 4K video anywhere here. Everything arrives
-            encrypted at full original quality.
-          </p>
-          {(onTriggerUpload || onTriggerPair) && (
-            <div className={styles.emptyActions}>
-              {onTriggerUpload && (
-                <button
-                  type="button"
-                  className={`${styles.emptyActionBtn} ${styles.emptyActionPrimary}`}
-                  onClick={onTriggerUpload}
-                >
-                  Upload a file
-                </button>
-              )}
-              {onTriggerPair && activeDevices.length < 2 && (
-                <button
-                  type="button"
-                  className={`${styles.emptyActionBtn} ${showQr ? styles.emptyPairMobileOnly : ''}`}
-                  onClick={onTriggerPair}
-                >
-                  Pair another device
-                </button>
-              )}
-            </div>
-          )}
+          <div className={`${styles.msgRow} ${styles.msgOut}`}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonBubbleOut}`} />
+          </div>
+          <div className={`${styles.msgRow} ${styles.msgIn}`}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonBubbleInShort}`} />
+          </div>
         </div>
+      ) : chronologicalItems.length === 0 ? (
+        <>
+          <div className={styles.dayPillWrap}>
+            <span className={styles.dayPill}>
+              <Lock size={11} aria-hidden="true" />
+              Only your paired devices can unlock this chat
+            </span>
+          </div>
+          <div className={styles.emptyThread}>
+            <div className={styles.emptyIcon} aria-hidden="true">
+              <Send size={18} />
+            </div>
+            <h2 className={styles.emptyTitle}>Your encrypted thread is ready</h2>
+            <p className={styles.emptyCopy}>
+              Send a note, link, code snippet, or drag a 4K video anywhere here. Everything arrives
+              encrypted at full original quality.
+            </p>
+            {(onTriggerUpload || onTriggerPair) && (
+              <div className={styles.emptyActions}>
+                {onTriggerUpload && (
+                  <button
+                    type="button"
+                    className={`${styles.emptyActionBtn} ${styles.emptyActionPrimary}`}
+                    onClick={onTriggerUpload}
+                  >
+                    Upload a file
+                  </button>
+                )}
+                {onTriggerPair && activeDevices.length < 2 && (
+                  <button
+                    type="button"
+                    className={`${styles.emptyActionBtn} ${showQr ? styles.emptyPairMobileOnly : ''}`}
+                    onClick={onTriggerPair}
+                  >
+                    Pair another device
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </>
       ) : (
-        chronologicalItems.map((item, idx) => {
-          const isSelf = isOwnFeedItem(item, deviceId, myDeviceName, activeDevices);
-          const peerClass =
-            !isSelf && item.meta.senderDeviceId
-              ? (peerColorMap.get(item.meta.senderDeviceId) ?? styles.peer0)
-              : styles.peer0;
-          const senderName =
-            (item.meta.senderDeviceId
-              ? deviceOptionMap.get(item.meta.senderDeviceId)?.label
-              : undefined) ||
-            item.meta.senderLabel ||
-            'Paired device';
-
-          const prevItem = idx > 0 ? chronologicalItems[idx - 1] : null;
-          const prevIsSelf = prevItem
-            ? isOwnFeedItem(prevItem, deviceId, myDeviceName, activeDevices)
-            : false;
-          const senderKey = item.meta.senderDeviceId || (isSelf ? '__self__' : senderName);
-          const prevSenderName = prevItem
-            ? (prevItem.meta.senderDeviceId
-                ? deviceOptionMap.get(prevItem.meta.senderDeviceId)?.label
+        <div className={styles.streamFadeIn}>
+          <div className={styles.dayPillWrap}>
+            <span className={styles.dayPill}>
+              <Lock size={11} aria-hidden="true" />
+              Only your paired devices can unlock this chat
+            </span>
+          </div>
+          {chronologicalItems.map((item, idx) => {
+            const isSelf = isOwnFeedItem(item, deviceId, myDeviceName, activeDevices);
+            const peerClass =
+              !isSelf && item.meta.senderDeviceId
+                ? (peerColorMap.get(item.meta.senderDeviceId) ?? styles.peer0)
+                : styles.peer0;
+            const senderName =
+              (item.meta.senderDeviceId
+                ? deviceOptionMap.get(item.meta.senderDeviceId)?.label
                 : undefined) ||
-              prevItem.meta.senderLabel ||
-              'Paired device'
-            : '';
-          const prevSenderKey = prevItem
-            ? prevItem.meta.senderDeviceId || (prevIsSelf ? '__self__' : prevSenderName)
-            : null;
-          const isGroupedWithPrev =
-            prevItem !== null && prevIsSelf === isSelf && prevSenderKey === senderKey;
+              item.meta.senderLabel ||
+              'Paired device';
 
-          return (
-            <StreamBubbleRow
-              key={item.raw.id}
-              item={item}
-              isSelf={isSelf}
-              peerClass={peerClass}
-              senderName={senderName}
-              isGroupedWithPrev={isGroupedWithPrev}
-              isPinned={pinnedIds.includes(item.raw.id)}
-              isSwiped={selectedBubbleId === item.raw.id}
-              setSelectedBubbleId={setSelectedBubbleId}
-              copiedId={copiedId}
-              downloadingId={downloadingId}
-              onCopyText={onCopyText}
-              onPreview={onPreview}
-              onDownload={onDownload}
-              onEditItem={onEditItem}
-              onDeleteItem={onDeleteItem}
-              togglePin={togglePin}
-            />
-          );
-        })
+            const prevItem = idx > 0 ? chronologicalItems[idx - 1] : null;
+            const prevIsSelf = prevItem
+              ? isOwnFeedItem(prevItem, deviceId, myDeviceName, activeDevices)
+              : false;
+            const senderKey = item.meta.senderDeviceId || (isSelf ? '__self__' : senderName);
+            const prevSenderName = prevItem
+              ? (prevItem.meta.senderDeviceId
+                  ? deviceOptionMap.get(prevItem.meta.senderDeviceId)?.label
+                  : undefined) ||
+                prevItem.meta.senderLabel ||
+                'Paired device'
+              : '';
+            const prevSenderKey = prevItem
+              ? prevItem.meta.senderDeviceId || (prevIsSelf ? '__self__' : prevSenderName)
+              : null;
+            const isGroupedWithPrev =
+              prevItem !== null && prevIsSelf === isSelf && prevSenderKey === senderKey;
+
+            return (
+              <StreamBubbleRow
+                key={item.raw.id}
+                item={item}
+                isSelf={isSelf}
+                peerClass={peerClass}
+                senderName={senderName}
+                isGroupedWithPrev={isGroupedWithPrev}
+                isPinned={pinnedIds.includes(item.raw.id)}
+                isSwiped={selectedBubbleId === item.raw.id}
+                setSelectedBubbleId={setSelectedBubbleId}
+                copiedId={copiedId}
+                downloadingId={downloadingId}
+                onCopyText={onCopyText}
+                onPreview={onPreview}
+                onDownload={onDownload}
+                onEditItem={onEditItem}
+                onDeleteItem={onDeleteItem}
+                togglePin={togglePin}
+              />
+            );
+          })}
+        </div>
       )}
       <div ref={bottomRef} className={styles.streamBottomSpacer} aria-hidden="true" />
     </>

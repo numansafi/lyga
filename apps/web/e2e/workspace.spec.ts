@@ -58,9 +58,36 @@ test.describe('Authenticated Workspace E2EE Flow (/app)', () => {
 
     await expect(page.getByText(uniqueNote)).toBeVisible();
 
-    // Reload and verify E2EE decryption from IndexedDB WMK
-    await page.reload();
+    // Reload and verify SSR preload + E2EE decryption from IndexedDB WMK without full-page skeleton or empty-thread flash
+    let reloadWorkspaceApiCalls = 0;
+    let sawFullPageSkeleton = false;
+    let sawEmptyThreadFlash = false;
+    const onReloadRequest = (req: { url(): string; method(): string }) => {
+      if (req.url().includes('/api/mvp/workspace') && req.method() === 'GET') {
+        reloadWorkspaceApiCalls += 1;
+      }
+    };
+    page.on('request', onReloadRequest);
+    const [docRes] = await Promise.all([
+      page.waitForResponse(
+        (res) => res.request().resourceType() === 'document' && new URL(res.url()).pathname === '/app'
+      ),
+      page.reload(),
+    ]);
+    const ssrHtml = await docRes.text();
+    expect(ssrHtml).not.toContain('aria-label="Loading workspace"');
+    expect(ssrHtml).not.toContain('Your encrypted thread is ready');
+
+    // Check immediately after DOM hydration before decryption finishes or right as it settles
+    sawFullPageSkeleton = (await page.locator('[aria-label="Loading workspace"]').count()) > 0;
+    sawEmptyThreadFlash = await page.getByText('Your encrypted thread is ready').isVisible().catch(() => false);
+
     await expect(page.getByText(uniqueNote)).toBeVisible();
+    page.off('request', onReloadRequest);
+
+    expect(sawFullPageSkeleton).toBe(false);
+    expect(sawEmptyThreadFlash).toBe(false);
+    expect(reloadWorkspaceApiCalls).toBe(0);
 
     // Switch to Notes tab and search via unified header search
     await page.getByRole('tab', { name: /Notes/i }).click();
@@ -78,16 +105,17 @@ test.describe('Authenticated Workspace E2EE Flow (/app)', () => {
     );
     expect(mobileOverflow).toBe(false);
 
-    // Hover and delete the note via top-border toolbar
+    // Hover and delete the note via desktop Message actions menu
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.getByText(uniqueNote)).toBeVisible();
     await page.getByText(uniqueNote).hover();
-    const deleteBtn = page.getByRole('button', { name: 'Delete message' }).first();
+    await page.getByRole('button', { name: 'Message actions' }).first().click({ force: true });
+    const deleteMenuItem = page.getByRole('menuitem', { name: 'Delete' });
     await Promise.all([
       page.waitForResponse(
         (res) => res.url().includes('/api/mvp/items') && res.request().method() === 'DELETE'
       ),
-      deleteBtn.click({ force: true }),
+      deleteMenuItem.click(),
     ]);
     await expect(page.getByText(uniqueNote)).toHaveCount(0);
 
