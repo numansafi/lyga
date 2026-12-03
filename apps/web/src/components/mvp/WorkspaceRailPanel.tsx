@@ -11,7 +11,6 @@ import {
   Copy,
   Download,
   Eraser,
-  Info,
   Lock,
   LogOut,
   MessageSquare,
@@ -557,9 +556,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
             title="End-to-end encrypted sync active"
           >
             <span className={styles.devicesHeaderTitle}>Devices</span>
-            <span className={styles.devicesHeaderCount}>
-              {devices.length} / {maxDevices}
-            </span>
             <Tooltip
               label="Each browser counts as its own device."
               withArrow
@@ -567,10 +563,10 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
             >
               <button
                 type="button"
-                className={styles.devicesInfoBtn}
-                aria-label="Each browser counts as its own device"
+                className={styles.devicesHeaderCount}
+                aria-label={`${devices.length} of ${maxDevices} devices paired. Each browser counts as its own device.`}
               >
-                <Info size={12} aria-hidden="true" />
+                {devices.length} / {maxDevices}
               </button>
             </Tooltip>
           </div>
