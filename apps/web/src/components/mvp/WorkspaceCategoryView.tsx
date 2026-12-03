@@ -16,6 +16,7 @@ import {
   MoreHorizontal,
   Pencil,
   Pin,
+  Search,
   StickyNote,
   Trash2,
   UploadCloud,
@@ -162,6 +163,16 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     deviceFilter !== 'all' && !searchQuery
       ? `${visibleIds.length} of ${totalDeviceItemCount} ${itemNoun(totalDeviceItemCount)}`
       : `${visibleIds.length} ${itemNoun(visibleIds.length)}`;
+  const searchPlaceholder =
+    filter === 'text'
+      ? 'Search notes…'
+      : filter === 'media'
+        ? 'Search media…'
+        : filter === 'link'
+          ? 'Search links…'
+          : filter === 'code'
+            ? 'Search code…'
+            : 'Search files…';
 
   return (
     <div ref={categoryViewRef} className={styles.categoryView}>
@@ -201,6 +212,32 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
           </div>
 
           <div className={styles.commandControls}>
+            <div className={styles.categorySearchWrap}>
+              <Search size={13} className={styles.categorySearchIcon} aria-hidden="true" />
+              <input
+                data-category-search-input="true"
+                type="search"
+                aria-label={searchPlaceholder}
+                placeholder={searchPlaceholder}
+                className={styles.categorySearchInput}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.currentTarget.value)}
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  className={styles.categorySearchClearBtn}
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              ) : (
+                <kbd className={styles.categorySearchKbd} aria-hidden="true">/</kbd>
+              )}
+            </div>
+
+            <div className={styles.commandActionBtns}>
             {filter === 'media' && (
               <button
                 type="button"
@@ -341,6 +378,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                 <span>Upload</span>
               </button>
             )}
+            </div>
           </div>
         </div>
 
