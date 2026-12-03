@@ -61,6 +61,7 @@ interface WorkspaceStreamProps {
   onTriggerUpload?: () => void;
   onTriggerPair?: () => void;
   showQr?: boolean;
+  isDecrypting?: boolean;
   bottomRef: RefObject<HTMLDivElement | null>;
 }
 
@@ -86,6 +87,7 @@ export const WorkspaceStream = memo(function WorkspaceStream({
   onTriggerUpload,
   onTriggerPair,
   showQr = false,
+  isDecrypting = false,
   bottomRef,
 }: WorkspaceStreamProps) {
   return (
@@ -97,7 +99,19 @@ export const WorkspaceStream = memo(function WorkspaceStream({
         </span>
       </div>
 
-      {chronologicalItems.length === 0 ? (
+      {chronologicalItems.length === 0 && isDecrypting ? (
+        <div aria-label="Decrypting messages" aria-busy="true">
+          <div className={`${styles.msgRow} ${styles.msgIn}`}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonBubbleIn}`} />
+          </div>
+          <div className={`${styles.msgRow} ${styles.msgOut}`}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonBubbleOut}`} />
+          </div>
+          <div className={`${styles.msgRow} ${styles.msgIn}`}>
+            <div className={`${styles.skeletonBlock} ${styles.skeletonBubbleInShort}`} />
+          </div>
+        </div>
+      ) : chronologicalItems.length === 0 ? (
         <div className={styles.emptyThread}>
           <div className={styles.emptyIcon} aria-hidden="true">
             <Send size={18} />
