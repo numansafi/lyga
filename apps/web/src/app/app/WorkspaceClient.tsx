@@ -746,7 +746,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     void latestActionsRef.current.handleBulkDelete();
   }, []);
 
-  const onClearCategoryCb = useCallback((category: 'media' | 'file' | 'text') => {
+  const onClearCategoryCb = useCallback((category: 'media' | 'file' | 'link' | 'text') => {
     void latestActionsRef.current.handleClearCategory(category);
   }, []);
 

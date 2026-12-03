@@ -511,12 +511,13 @@ export function useWorkspaceActions({
     await deleteItemsByIds(selectedIds);
   };
 
-  const handleClearCategory = async (category: 'media' | 'file' | 'text') => {
+  const handleClearCategory = async (category: 'media' | 'file' | 'link' | 'text') => {
     const matchingIds = items
       .filter((it) => {
         if (category === 'media') return it.raw.kind === 'media';
         if (category === 'file') return it.raw.kind === 'file';
-        return it.raw.kind !== 'media' && it.raw.kind !== 'file';
+        if (category === 'link') return it.raw.kind === 'link';
+        return it.raw.kind !== 'media' && it.raw.kind !== 'file' && it.raw.kind !== 'link';
       })
       .map((it) => it.raw.id);
     await deleteItemsByIds(matchingIds);

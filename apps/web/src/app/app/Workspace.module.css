@@ -57,8 +57,8 @@
 }
 
 .chatLogo {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
 }
 
@@ -84,9 +84,9 @@
   gap: 5px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.75);
+  background: rgba(45, 212, 191, 0.06);
+  border: 1px solid rgba(45, 212, 191, 0.18);
+  color: #99f6e4;
   font-size: 10.5px;
   font-weight: 500;
   line-height: 1.35;
@@ -2855,7 +2855,8 @@
 }
 
 .vaultRow {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(24px, auto);
   align-items: center;
   gap: 4px;
   min-width: 0;
@@ -2965,6 +2966,12 @@
   transition: color 120ms ease;
 }
 
+.vaultItemLeft > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .vaultItemIcon {
   width: 22px;
   height: 22px;
@@ -2983,6 +2990,11 @@
 .vaultIconFiles {
   background: rgba(96, 165, 250, 0.12);
   color: #60a5fa;
+}
+
+.vaultIconLinks {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
 }
 
 .vaultIconNotes {
@@ -3618,8 +3630,8 @@
   }
 
   .chatLogo {
-    width: 30px;
-    height: 30px;
+    width: 38px;
+    height: 38px;
   }
 
   .chatSub {
@@ -4791,6 +4803,10 @@
 
 .vaultToneFiles {
   background-color: #60a5fa;
+}
+
+.vaultToneLinks {
+  background-color: #fbbf24;
 }
 
 .vaultToneNotes {

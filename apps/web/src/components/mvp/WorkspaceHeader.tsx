@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ArrowLeft, Lock, Search, Smartphone } from 'lucide-react';
+import { ArrowLeft, Search, Smartphone } from 'lucide-react';
 import type { FeedItemKind } from '@/lib/mvp/constants';
 import type { TabFilter } from '@/lib/mvp/feed-selectors';
 import styles from '@/app/app/Workspace.module.css';
@@ -81,24 +81,29 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
   return (
     <header className={styles.chatHeader}>
       <div className={styles.chatIdentity}>
-        <div className={styles.chatAvatar} aria-hidden="true">
-          <svg width="17" height="17" viewBox="48 48 160 178" fill="none">
-            <path
-              stroke="#FFFFFF"
-              strokeWidth="28"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M64 94L92 66v116h100l-28 28"
-            />
-          </svg>
-        </div>
+        <svg
+          className={styles.chatLogo}
+          width="44"
+          height="44"
+          viewBox="48 48 160 178"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            stroke="#2dd4bf"
+            strokeWidth="25"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M64 94L92 66v116h100l-28 28"
+          />
+        </svg>
         <div className={styles.chatIdentityText}>
           <h1 className={styles.chatTitle}>
             My Lyga
           </h1>
           <div className={styles.chatSub}>
             <span className={styles.chatSubEncrypted} title="End-to-end encrypted">
-              <Lock size={10} aria-hidden="true" />
+              <span className={styles.chatSubDot} aria-hidden="true" />
               <span>Encrypted</span>
             </span>
           </div>

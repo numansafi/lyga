@@ -11,6 +11,7 @@ import {
   Copy,
   FileText,
   Image as ImageIcon,
+  Link2,
   Lock,
   Pencil,
   QrCode,
@@ -69,7 +70,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
   const [nameDraft, setNameDraft] = useState('');
   const disconnectTimerRef = useRef<number | null>(null);
   const clearCategoryTimerRef = useRef<number | null>(null);
-  const [confirmClearCategory, setConfirmClearCategory] = useState<'media' | 'file' | 'text' | null>(null);
+  const [confirmClearCategory, setConfirmClearCategory] = useState<'media' | 'file' | 'link' | 'text' | null>(null);
   const [storageExpanded, setStorageExpanded] = useState(false);
 
   useEffect(() => {
@@ -143,7 +144,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
       },
       {
         filter: 'file' as const,
-        label: 'Files & PDFs',
+        label: 'Files',
         shortLabel: 'files',
         icon: FileText,
         iconToneClass: styles.vaultIconFiles,
@@ -151,8 +152,17 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
         count: vaultBreakdown.fileCount,
       },
       {
+        filter: 'link' as const,
+        label: 'Links',
+        shortLabel: 'links',
+        icon: Link2,
+        iconToneClass: styles.vaultIconLinks,
+        bytes: vaultBreakdown.linkBytes,
+        count: vaultBreakdown.linkCount,
+      },
+      {
         filter: 'text' as const,
-        label: 'Notes & Links',
+        label: 'Notes',
         shortLabel: 'notes',
         icon: StickyNote,
         iconToneClass: styles.vaultIconNotes,
@@ -195,6 +205,12 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               <div
                 className={`${styles.vaultSeg} ${styles.vaultToneFiles}`}
                 style={{ width: segmentWidth(vaultBreakdown.fileBytes) }}
+              />
+            )}
+            {vaultBreakdown.linkBytes > 0 && (
+              <div
+                className={`${styles.vaultSeg} ${styles.vaultToneLinks}`}
+                style={{ width: segmentWidth(vaultBreakdown.linkBytes) }}
               />
             )}
             {vaultBreakdown.noteBytes > 0 && (

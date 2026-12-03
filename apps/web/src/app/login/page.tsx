@@ -62,7 +62,7 @@ export default function LoginPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [secondaryLoading, setSecondaryLoading] = useState(false);
-  const [sharedDevice, setSharedDevice] = useState(false);
+  const [sharedDevice, setSharedDevice] = useState(true);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [isDesktopQr, setIsDesktopQr] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
