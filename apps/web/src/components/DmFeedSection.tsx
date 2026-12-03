@@ -93,6 +93,12 @@ const FAQS = [
     answer:
       `No. The ${PLANS.free.shortName} plan is completely free with ${PLANS.free.maxFileLabel} per file, ${PLANS.free.maxStorageLabel} active storage, and ${PLANS.free.maxDevices} paired devices. Just sign in and start sending.`,
   },
+  {
+    value: 'browsers',
+    question: 'Why does another browser on the same computer count as a new device?',
+    answer:
+      "Browsers like Chrome, Safari, and Edge don't share private data with each other. Connecting each one on its own keeps your files safe and lets you remove one browser anytime without logging out of the others.",
+  },
 ];
 
 interface AnimatedMsgProps {

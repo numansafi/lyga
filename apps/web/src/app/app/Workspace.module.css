@@ -2887,6 +2887,13 @@
   gap: 2px;
 }
 
+.devicesHelperNote {
+  margin: 6px 8px 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--app-text-muted);
+}
+
 .connectedDevRow {
   display: flex;
   align-items: center;

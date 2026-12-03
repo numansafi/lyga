@@ -941,8 +941,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
             {deviceLimitState.devices.length} of {deviceLimitState.maxDevices} devices paired
           </h1>
           <p className={styles.emptyCopy}>
-            Your Free plan includes {deviceLimitState.maxDevices} paired devices. Choose a device to
-            replace so this browser can connect.
+            Your Free plan includes {deviceLimitState.maxDevices} paired devices (separate browsers
+            count too). Choose one to replace so this one can connect.
           </p>
           {errorMsg && (
             <p className={styles.inlineFieldError} role="alert">
