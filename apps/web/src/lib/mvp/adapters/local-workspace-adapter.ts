@@ -19,6 +19,7 @@ import {
   normalizeClientIds,
   parseWrappedKeyRow,
   RESERVATION_TTL_MS,
+  resolveMatchedDeviceClientIdUpdate,
   type WorkspaceWrappedKeyRow,
 } from '../workspace-domain.ts';
 import type {
@@ -104,12 +105,9 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
       const matched = findMatchingDevice(devs, reuseId, clientIds);
       if (matched) {
         matched.last_seen_at = new Date().toISOString();
-        if (
-          clientId &&
-          !matched.client_instance_id &&
-          !devs.some((d) => d.id !== matched.id && d.client_instance_id === clientId)
-        ) {
-          matched.client_instance_id = clientId;
+        const nextClientId = resolveMatchedDeviceClientIdUpdate(matched, devs, reuseId, clientId);
+        if (nextClientId) {
+          matched.client_instance_id = nextClientId;
         }
         await localMvpStore.write(data);
         return { ok: true as const, workspaceId: ws.id, deviceId: matched.id };
@@ -329,12 +327,14 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
 
       if (existing) {
         existing.last_seen_at = now;
-        if (
-          clientId &&
-          !existing.client_instance_id &&
-          !existingDevices.some((d) => d.id !== existing.id && d.client_instance_id === clientId)
-        ) {
-          existing.client_instance_id = clientId;
+        const nextClientId = resolveMatchedDeviceClientIdUpdate(
+          existing,
+          existingDevices,
+          reuseId,
+          clientId
+        );
+        if (nextClientId) {
+          existing.client_instance_id = nextClientId;
         }
         await localMvpStore.write(data);
         return { ok: true, workspace, device: existing };

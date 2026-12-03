@@ -702,4 +702,61 @@ describe('mvp session & workspace-store', () => {
       { ok: false, reason: 'unauthorized' }
     );
   });
+
+  it('refreshes stale client_instance_id when reconnecting by existingDeviceId without colliding', async () => {
+    const { resolveOrAttachUserWorkspace, pairDeviceByCode } = await import('./workspace-store.ts');
+    const first = await resolveOrAttachUserWorkspace(
+      'user-sync-client-1',
+      'Numan Surface',
+      undefined,
+      'stale_client_id_0001'
+    );
+    assert.equal(first.ok, true);
+    if (!first.ok) return;
+
+    const second = await resolveOrAttachUserWorkspace(
+      'user-sync-client-1',
+      'iPhone · Safari',
+      undefined,
+      'other_device_client_0002'
+    );
+    assert.equal(second.ok, true);
+    if (!second.ok) return;
+
+    // Matching by existingDeviceId with a rotated clientId syncs the new client_instance_id
+    const reconnected = await pairDeviceByCode(
+      first.workspace.pair_code,
+      'Windows PC · Edge',
+      first.deviceId,
+      'fresh_client_id_0003'
+    );
+    assert.equal(reconnected.ok, true);
+    if (!reconnected.ok) return;
+    assert.equal(reconnected.device.id, first.deviceId);
+    assert.equal(reconnected.device.client_instance_id, 'fresh_client_id_0003');
+
+    // Subsequent login with only the refreshed clientId still reuses Numan Surface
+    const byFreshClient = await resolveOrAttachUserWorkspace(
+      'user-sync-client-1',
+      'Windows PC · Edge',
+      undefined,
+      'fresh_client_id_0003'
+    );
+    assert.equal(byFreshClient.ok, true);
+    if (!byFreshClient.ok) return;
+    assert.equal(byFreshClient.deviceId, first.deviceId);
+    assert.equal(byFreshClient.devices.length, 2);
+
+    // Passing existingDeviceId with another device's clientId must not steal it
+    const guarded = await pairDeviceByCode(
+      first.workspace.pair_code,
+      'Windows PC · Edge',
+      first.deviceId,
+      'other_device_client_0002'
+    );
+    assert.equal(guarded.ok, true);
+    if (!guarded.ok) return;
+    assert.equal(guarded.device.id, first.deviceId);
+    assert.equal(guarded.device.client_instance_id, 'fresh_client_id_0003');
+  });
 });
