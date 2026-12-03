@@ -617,7 +617,7 @@
   position: relative;
   min-width: 204px;
   min-height: 204px;
-  padding: 10px;
+  padding: 0;
   border-radius: 14px;
   background: #ffffff;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
@@ -626,9 +626,13 @@
   place-items: center;
 }
 
+.qrFrame svg {
+  display: block;
+}
+
 .qrPlaceholder {
-  width: 184px;
-  height: 184px;
+  width: 204px;
+  height: 204px;
   display: grid;
   place-items: center;
 }
