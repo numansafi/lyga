@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     } | null;
     const code = typeof body?.code === 'string' ? body.code.trim() : '';
     const label = typeof body?.label === 'string' ? body.label.trim() : 'Phone Browser';
-    const existingDeviceId =
+    const deviceId =
       typeof body?.deviceId === 'string' && body.deviceId.trim() ? body.deviceId.trim() : undefined;
 
     if (!code) {
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     const result = await pairDeviceByCode(
       code,
       label,
-      existingDeviceId,
+      deviceId,
       candidateIds.length > 0 ? candidateIds : [assignedClientId]
     );
     if (!result.ok) {

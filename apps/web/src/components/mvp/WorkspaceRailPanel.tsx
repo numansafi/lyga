@@ -1,366 +1,81 @@
 'use client';
 
-import { memo, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Modal } from '@mantine/core';
 import {
+  AlertTriangle,
   Archive,
   Check,
   ChevronDown,
-  ChevronRight,
   Copy,
-  Download,
-  Eraser,
+  FileText,
+  Image as ImageIcon,
   Lock,
-  LogOut,
-  MessageSquare,
   Pencil,
   QrCode,
   ShieldCheck,
-  Sparkles,
-  UserX,
+  StickyNote,
+  Trash2,
 } from 'lucide-react';
+import {
+  WorkspaceAccountMenu,
+  type WorkspaceAccountMenuProps,
+} from '@/components/mvp/WorkspaceAccountMenu';
 import { PLANS } from '@/lib/pricingplan';
-import { type WorkspaceRecord } from '@/lib/mvp/constants';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { saveDeviceName } from '@/lib/mvp/device-label';
 import {
   formatStorageBytes,
-  type DecryptedFeedItem,
-  type DeviceOption,
+  orderDevicesCurrentFirst,
   type TabFilter,
 } from '@/lib/mvp/feed-selectors';
+import { useWorkspaceRail } from '@/lib/mvp/workspace-client-store';
 import styles from '@/app/app/Workspace.module.css';
+
+export { WorkspaceAccountMenu, type WorkspaceAccountMenuProps };
 
 const LygaQrCode = dynamic(
   () => import('@/components/LygaQrCode').then((m) => m.LygaQrCode),
   { ssr: false }
 );
 
-interface BeforeInstallPromptLike {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: string }>;
-}
-
-export interface WorkspaceAccountMenuProps {
-  menuRef: RefObject<HTMLDivElement | null>;
-  showLabel?: boolean;
-  accountMenuOpen: boolean;
-  setAccountMenuOpen: Dispatch<SetStateAction<boolean>>;
-  userEmail: string | null;
-  workspacePlan?: WorkspaceRecord['plan'];
-  deferredInstallPrompt: BeforeInstallPromptLike | null;
-  onInstallPwa: () => void;
-  pairUrl: string;
-  recoveryCopied: boolean;
-  onCopyRecoveryLink: () => void;
-  itemsCount: number;
-  exportingZip: boolean;
-  onExportZip: () => void;
-  onOpenFeedback: () => void;
-  onManageBilling: () => void;
-  onOpenUpgradeModal: () => void;
-  onSignOut: () => void;
-  onOpenClearFeed: () => void;
-  onOpenDeleteAccount: () => void;
-}
-
-export function WorkspaceAccountMenu({
-  menuRef,
-  showLabel = false,
-  accountMenuOpen,
-  setAccountMenuOpen,
-  userEmail,
-  workspacePlan,
-  deferredInstallPrompt,
-  onInstallPwa,
-  pairUrl,
-  recoveryCopied,
-  onCopyRecoveryLink,
-  itemsCount,
-  exportingZip,
-  onExportZip,
-  onOpenFeedback,
-  onManageBilling,
-  onOpenUpgradeModal,
-  onSignOut,
-  onOpenClearFeed,
-  onOpenDeleteAccount,
-}: WorkspaceAccountMenuProps) {
-  const accountInitial = (userEmail?.trim()?.[0] || 'L').toUpperCase();
-  const triggerBtnRef = useRef<HTMLButtonElement | null>(null);
-  const popoverRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!accountMenuOpen) return;
-    const firstItem = popoverRef.current?.querySelector<HTMLButtonElement>(
-      '[role="menuitem"]:not(:disabled)'
-    );
-    firstItem?.focus();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setAccountMenuOpen(false);
-        triggerBtnRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [accountMenuOpen, setAccountMenuOpen]);
-
-  return (
-    <div className={styles.accountMenuWrap} ref={menuRef}>
-      <button
-        ref={triggerBtnRef}
-        type="button"
-        className={showLabel ? styles.accountTriggerBtn : styles.avatarSquircle}
-        aria-label="Account menu"
-        aria-expanded={accountMenuOpen}
-        aria-haspopup="menu"
-        onClick={() => setAccountMenuOpen((prev) => !prev)}
-      >
-        <span className={showLabel ? styles.avatarSquircleInner : undefined}>{accountInitial}</span>
-        {showLabel && (
-          <span className={styles.accountTriggerMeta}>
-            <span className={styles.accountTriggerName}>{userEmail ?? 'Account'}</span>
-            <span className={styles.accountTriggerPlan}>
-              {workspacePlan === 'pro' ? 'Pro plan' : 'Free plan'}
-            </span>
-          </span>
-        )}
-      </button>
-
-      {accountMenuOpen && (
-        <div
-          ref={popoverRef}
-          className={`${styles.accountPopover} ${showLabel ? styles.accountPopoverLeft : ''}`}
-          role="menu"
-          aria-label="Account"
-          onKeyDown={(e) => {
-            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-            const items = Array.from(
-              e.currentTarget.querySelectorAll<HTMLButtonElement>(
-                '[role="menuitem"]:not(:disabled)'
-              )
-            );
-            if (items.length === 0) return;
-            e.preventDefault();
-            const idx = items.indexOf(document.activeElement as HTMLButtonElement);
-            const nextIdx =
-              e.key === 'Home'
-                ? 0
-                : e.key === 'End'
-                  ? items.length - 1
-                  : e.key === 'ArrowDown'
-                    ? (idx + 1) % items.length
-                    : (idx - 1 + items.length) % items.length;
-            items[nextIdx]?.focus();
-          }}
-        >
-          {!showLabel && (
-            <>
-              <div className={styles.accountPopHeader}>
-                <span className={styles.accountPopEmail}>{userEmail ?? 'Signed in'}</span>
-                <span className={styles.accountPlanPill}>
-                  {workspacePlan === 'pro' ? 'Pro plan' : 'Free plan'}
-                </span>
-              </div>
-              <div className={styles.railHairline} />
-            </>
-          )}
-          {deferredInstallPrompt && (
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.accountPopBtn}
-              onClick={onInstallPwa}
-            >
-              <Download size={13} aria-hidden="true" />
-              <span>Install Lyga app</span>
-            </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.accountPopBtn}
-            disabled={!pairUrl}
-            onClick={onCopyRecoveryLink}
-          >
-            {recoveryCopied ? <Check size={13} /> : <ShieldCheck size={13} />}
-            <span>{recoveryCopied ? 'Recovery link copied' : 'Copy backup recovery link'}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.accountPopBtn}
-            disabled={itemsCount === 0 || exportingZip}
-            onClick={onExportZip}
-          >
-            <Archive size={13} aria-hidden="true" />
-            <span>{exportingZip ? 'Exporting ZIP…' : 'Export all (.zip)'}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.accountPopBtn}
-            onClick={() => {
-              setAccountMenuOpen(false);
-              onOpenFeedback();
-            }}
-          >
-            <MessageSquare size={13} aria-hidden="true" />
-            <span>Send feedback</span>
-          </button>
-          <div className={styles.railHairline} />
-          {workspacePlan === 'pro' ? (
-            <button
-              type="button"
-              role="menuitem"
-              className={`${styles.accountPopBtn} ${styles.accountPopAccent}`}
-              onClick={() => {
-                setAccountMenuOpen(false);
-                onManageBilling();
-              }}
-            >
-              <Sparkles size={13} aria-hidden="true" />
-              <span>Pro · Manage billing →</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              role="menuitem"
-              className={`${styles.accountPopBtn} ${styles.accountPopAccent}`}
-              onClick={() => {
-                setAccountMenuOpen(false);
-                onOpenUpgradeModal();
-              }}
-            >
-              <Sparkles size={13} aria-hidden="true" />
-              <span>Upgrade to Pro · from £3.75/mo →</span>
-            </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.accountPopBtn}
-            onClick={() => {
-              setAccountMenuOpen(false);
-              onSignOut();
-            }}
-          >
-            <LogOut size={13} aria-hidden="true" />
-            <span>Sign out</span>
-          </button>
-          <div className={styles.railHairline} />
-          <div className={styles.accountDangerLabel}>Danger zone</div>
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.accountPopBtn}
-            disabled={itemsCount === 0}
-            onClick={() => {
-              setAccountMenuOpen(false);
-              onOpenClearFeed();
-            }}
-          >
-            <Eraser size={13} aria-hidden="true" />
-            <span>Clear all storage</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={`${styles.accountPopBtn} ${styles.accountPopDanger}`}
-            onClick={() => {
-              setAccountMenuOpen(false);
-              onOpenDeleteAccount();
-            }}
-          >
-            <UserX size={13} aria-hidden="true" />
-            <span>Delete account</span>
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-interface WorkspaceRailPanelProps {
-  desktopMenuProps: WorkspaceAccountMenuProps;
-  recentMedia: DecryptedFeedItem[];
-  recentFiles: DecryptedFeedItem[];
-  previewUrls: Record<string, string>;
-  downloadingId: string | null;
-  onPreview: (item: DecryptedFeedItem) => void;
-  onDownload: (item: DecryptedFeedItem) => void;
-  usedBytes: number;
-  workspaceLimits: {
-    plan: 'free' | 'pro';
-    maxStorageBytes: number;
-    expiryDays: number | null;
-  };
-  vaultBreakdown: {
-    mediaBytes: number;
-    mediaCount: number;
-    fileBytes: number;
-    fileCount: number;
-    noteBytes: number;
-    noteCount: number;
-  };
-  onSelectFilter: (filter: TabFilter) => void;
-  devices: Array<{ id: string; label: string }>;
-  deviceId: string | null;
-  deviceOptionMap: Map<string, DeviceOption>;
-  myDeviceName: string;
-  setMyDeviceName: (name: string) => void;
-  setDevices: Dispatch<SetStateAction<Array<{ id: string; label: string }>>>;
-  editingDeviceId: string | null;
-  setEditingDeviceId: (id: string | null) => void;
-  nameDraft: string;
-  setNameDraft: (v: string) => void;
-  confirmDisconnectId: string | null;
-  setConfirmDisconnectId: Dispatch<SetStateAction<string | null>>;
-  onRemoveDevice: (id: string) => void;
-  showQr: boolean;
-  setShowQr: Dispatch<SetStateAction<boolean>>;
-  pairUrl: string;
-  pairCopied: boolean;
-  onCopyPairUrl: () => void;
-  qrModalOpen: boolean;
-  onCloseQrModal: () => void;
-}
-
-export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
-  desktopMenuProps,
-  usedBytes,
-  workspaceLimits,
-  vaultBreakdown,
-  onSelectFilter,
-  devices,
-  deviceId,
-  deviceOptionMap,
-  myDeviceName,
-  setMyDeviceName,
-  setDevices,
-  editingDeviceId,
-  setEditingDeviceId,
-  nameDraft,
-  setNameDraft,
-  confirmDisconnectId,
-  setConfirmDisconnectId,
-  onRemoveDevice,
-  showQr,
-  setShowQr,
-  pairUrl,
-  pairCopied,
-  onCopyPairUrl,
-  qrModalOpen,
-  onCloseQrModal,
-}: WorkspaceRailPanelProps) {
+export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
+  const {
+    desktopMenuProps,
+    usedBytes,
+    workspaceLimits,
+    vaultBreakdown,
+    onSelectFilter,
+    onClearCategory,
+    devices,
+    deviceId,
+    deviceOptionMap,
+    myDeviceName,
+    setMyDeviceName,
+    setDevices,
+    confirmDisconnectId,
+    setConfirmDisconnectId,
+    onRemoveDevice,
+    showQr,
+    setShowQr,
+    pairUrl,
+    pairCopied,
+    onCopyPairUrl,
+    qrModalOpen,
+    onCloseQrModal,
+  } = useWorkspaceRail();
+  const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
   const disconnectTimerRef = useRef<number | null>(null);
+  const clearCategoryTimerRef = useRef<number | null>(null);
+  const [confirmClearCategory, setConfirmClearCategory] = useState<'media' | 'file' | 'text' | null>(null);
   const [storageExpanded, setStorageExpanded] = useState(false);
 
   useEffect(() => {
     return () => {
       if (disconnectTimerRef.current !== null) window.clearTimeout(disconnectTimerRef.current);
+      if (clearCategoryTimerRef.current !== null) window.clearTimeout(clearCategoryTimerRef.current);
     };
   }, []);
 
@@ -419,9 +134,10 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
     const categories = [
       {
         filter: 'media' as const,
-        label: 'Photos & Videos',
+        label: 'Media',
         shortLabel: 'media',
-        toneClass: styles.vaultToneMedia,
+        icon: ImageIcon,
+        iconToneClass: styles.vaultIconMedia,
         bytes: vaultBreakdown.mediaBytes,
         count: vaultBreakdown.mediaCount,
       },
@@ -429,7 +145,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
         filter: 'file' as const,
         label: 'Files & PDFs',
         shortLabel: 'files',
-        toneClass: styles.vaultToneFiles,
+        icon: FileText,
+        iconToneClass: styles.vaultIconFiles,
         bytes: vaultBreakdown.fileBytes,
         count: vaultBreakdown.fileCount,
       },
@@ -437,7 +154,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
         filter: 'text' as const,
         label: 'Notes & Links',
         shortLabel: 'notes',
-        toneClass: styles.vaultToneNotes,
+        icon: StickyNote,
+        iconToneClass: styles.vaultIconNotes,
         bytes: vaultBreakdown.noteBytes,
         count: vaultBreakdown.noteCount,
       },
@@ -454,11 +172,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
           <div className={styles.storageRow}>
             <span>Storage</span>
             <span className={styles.storageQuota}>
-              {isNearLimit && (
-                <span className={styles.storagePctBadge} data-warning="true">
-                  {Math.round(usedPct)}%
-                </span>
-              )}
               <strong className={styles.storageUsedInline}>{formatStorageBytes(usedBytes)}</strong>
               <span className={styles.storageOfTotal}> / {planConfig.maxStorageLabel}</span>
             </span>
@@ -510,36 +223,96 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
           </div>
         </div>
 
-        {isBreakdownOpen && (
-          <div className={styles.storageBreakdownPanel}>
-            <div className={styles.vaultList}>
-              {categories.map((cat) => (
-                <button
-                  key={cat.filter}
-                  type="button"
-                  className={styles.vaultItemBtn}
-                  data-empty={cat.count === 0 ? 'true' : undefined}
-                  onClick={() => handleSelectFilter(cat.filter)}
+        {isBreakdownOpen && (() => {
+          const largestCategory = categories.reduce((best, curr) =>
+            curr.bytes > best.bytes ? curr : best
+          );
+          const isFull = usedPct >= 100;
+
+          return (
+            <div className={styles.storageBreakdownPanel}>
+              {isNearLimit && (
+                <div
+                  className={styles.storageWarningStrip}
+                  data-full={isFull ? 'true' : undefined}
                 >
-                  <span className={styles.vaultItemLeft}>
-                    <span className={`${styles.vaultSwatch} ${cat.toneClass}`} />
-                    <span>{cat.label}</span>
+                  <span className={styles.storageWarningLabel}>
+                    <AlertTriangle size={12} aria-hidden="true" />
+                    <span>{isFull ? 'Storage full' : `${Math.round(usedPct)}% used`}</span>
                   </span>
-                  <span className={styles.vaultItemValue}>
-                    <span className={styles.vaultItemCount}>
-                      {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'}
-                    </span>
-                    <span className={styles.vaultItemSize}>{formatStorageBytes(cat.bytes)}</span>
-                    <ChevronRight size={12} className={styles.vaultItemChevron} aria-hidden="true" />
-                  </span>
-                </button>
-              ))}
+                  <button
+                    type="button"
+                    className={styles.storageReviewBtn}
+                    onClick={() => handleSelectFilter(largestCategory.filter)}
+                  >
+                    Review {largestCategory.label}
+                  </button>
+                </div>
+              )}
+              <div className={styles.vaultList}>
+                {categories.map((cat) => {
+                  const isConfirmingClear = confirmClearCategory === cat.filter;
+
+                  return (
+                    <div key={cat.filter} className={styles.vaultRow}>
+                      <button
+                        type="button"
+                        className={styles.vaultItemBtn}
+                        data-empty={cat.count === 0 ? 'true' : undefined}
+                        onClick={() => handleSelectFilter(cat.filter)}
+                      >
+                        <span className={styles.vaultItemLeft}>
+                          <span className={`${styles.vaultItemIcon} ${cat.iconToneClass}`} aria-hidden="true">
+                            <cat.icon size={13} />
+                          </span>
+                          <span>{cat.label}</span>
+                        </span>
+                        <span className={styles.vaultItemValue}>
+                          <span className={styles.vaultItemCount}>
+                            {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'}
+                          </span>
+                          <span className={styles.vaultItemSize}>{formatStorageBytes(cat.bytes)}</span>
+                        </span>
+                      </button>
+                      {cat.count > 0 && onClearCategory && (
+                        <button
+                          type="button"
+                          className={styles.vaultClearBtn}
+                          data-confirm={isConfirmingClear ? 'true' : undefined}
+                          aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
+                          title={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
+                          onClick={() => {
+                            if (isConfirmingClear) {
+                              if (clearCategoryTimerRef.current !== null) {
+                                window.clearTimeout(clearCategoryTimerRef.current);
+                              }
+                              setConfirmClearCategory(null);
+                              onClearCategory(cat.filter);
+                            } else {
+                              setConfirmClearCategory(cat.filter);
+                              if (clearCategoryTimerRef.current !== null) {
+                                window.clearTimeout(clearCategoryTimerRef.current);
+                              }
+                              clearCategoryTimerRef.current = window.setTimeout(
+                                () => setConfirmClearCategory(null),
+                                3000
+                              );
+                            }
+                          }}
+                        >
+                          {isConfirmingClear ? 'Confirm?' : <Trash2 size={12} aria-hidden="true" />}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className={styles.storageBreakdownFoot}>
+                Up to {planConfig.maxFileLabel} per file
+              </div>
             </div>
-            <div className={styles.storageBreakdownFoot}>
-              Up to {planConfig.maxFileLabel} per file
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     );
   };
@@ -590,7 +363,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
         aria-hidden={!showQr}
         inert={!showQr}
       >
-        <div className={styles.qrCollapseInner}>{renderQrCard()}</div>
+        <div className={styles.qrCollapseInner}>{showQr ? renderQrCard() : null}</div>
       </div>
       {editingDeviceId && (
         <form
@@ -633,13 +406,13 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
             }}
           />
           <button type="submit" className={styles.deviceIconBtn} aria-label="Save device name">
-            <Check size={14} />
+            <Check size={14} aria-hidden="true" />
           </button>
         </form>
       )}
       {devices.length > 0 && (
         <div className={styles.devicesList}>
-          {devices.map((dev) => {
+          {orderDevicesCurrentFirst(devices, deviceId).map((dev) => {
             const isCurrent = dev.id === deviceId;
             const opt = deviceOptionMap.get(dev.id);
             const dotColor = opt?.dotColor ?? (isCurrent ? '#2dd4bf' : '#7dd3fc');
@@ -672,7 +445,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
                         setEditingDeviceId(dev.id);
                       }}
                     >
-                      <Pencil size={12} />
+                      <Pencil size={12} aria-hidden="true" />
                     </button>
                   )}
                   {!isCurrent &&
@@ -801,11 +574,13 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel({
           body: styles.darkModalBody,
         }}
       >
-        <div className={styles.mobileModalStack}>
-          {renderDeviceCard()}
-          <div className={styles.railHairline} />
-          {renderStorageCard()}
-        </div>
+        {qrModalOpen ? (
+          <div className={styles.mobileModalStack}>
+            {renderDeviceCard()}
+            <div className={styles.railHairline} />
+            {renderStorageCard()}
+          </div>
+        ) : null}
       </Modal>
     </>
   );

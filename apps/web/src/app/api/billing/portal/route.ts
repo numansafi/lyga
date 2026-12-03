@@ -1,5 +1,5 @@
 import { after, NextResponse } from 'next/server';
-import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
+import { isAuthWorkspaceMatch, mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
 import { getWorkspaceState } from '@/lib/mvp/workspace-store';
 import { getAppBaseUrl, getStripeClient } from '@/lib/stripe';
 
@@ -7,7 +7,7 @@ export async function POST(req: Request) {
   return withWorkspaceSession(
     'billing portal POST',
     'Unable to open billing portal.',
-    async ({ session }) => {
+    async ({ session, auth }) => {
       const stripe = getStripeClient();
       if (!stripe) {
         return NextResponse.json(
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
       }
 
       const state = await getWorkspaceState(session.workspaceId, session.deviceId, after);
-      if (!state) {
+      if (!state || !isAuthWorkspaceMatch(state.workspace.user_id, auth)) {
         return mapStoreError('unauthorized');
       }
 

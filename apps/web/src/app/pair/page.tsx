@@ -1,11 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, Loader } from '@mantine/core';
 import { Lock } from 'lucide-react';
-import { detectDeviceName, getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
+import { importWorkspaceKey } from '@/lib/mvp/crypto';
+import {
+  detectDeviceName,
+  getOrCreateBrowserInstanceId,
+  getStoredDeviceId,
+  setStoredDeviceId,
+} from '@/lib/mvp/device-label';
 import { saveWorkspaceKey } from '@/lib/mvp/key-store';
 import styles from './Pair.module.css';
 
@@ -13,62 +19,79 @@ export default function PairPage() {
   const router = useRouter();
   const [status, setStatus] = useState<'pairing' | 'error'>('pairing');
   const [errorMsg, setErrorMsg] = useState('');
+  const parsedParamsRef = useRef<{ code: string; wmk: string } | null>(null);
 
   useEffect(() => {
     let active = true;
 
     async function runPair() {
-      const params = new URLSearchParams(window.location.search);
-      const code = params.get('code')?.trim() ?? '';
-      const hash = window.location.hash.replace(/^#/, '');
-      const hashParams = new URLSearchParams(hash);
-      const wmk = hashParams.get('wmk')?.trim() ?? '';
-
-      if (!code || !wmk) {
-        if (!active) return;
-        setStatus('error');
-        setErrorMsg('Missing pairing code or encryption key in URL.');
-        return;
-      }
-
-      const label = detectDeviceName();
-      let knownDeviceId: string | undefined;
       try {
-        knownDeviceId = window.localStorage.getItem('lyga_last_device_id')?.trim() || undefined;
+        if (!parsedParamsRef.current) {
+          const params = new URLSearchParams(window.location.search);
+          const code = params.get('code')?.trim() ?? '';
+          const hash = window.location.hash.replace(/^#/, '');
+          const hashParams = new URLSearchParams(hash);
+          const wmk = hashParams.get('wmk')?.trim() ?? '';
+          parsedParamsRef.current = { code, wmk };
+
+          if (window.location.hash || window.location.search) {
+            window.history.replaceState(null, '', '/pair');
+          }
+        }
+
+        const { code, wmk } = parsedParamsRef.current;
+
+        if (!code || !wmk) {
+          if (!active) return;
+          setStatus('error');
+          setErrorMsg('Missing pairing code or encryption key in URL.');
+          return;
+        }
+
+        try {
+          await importWorkspaceKey(wmk);
+        } catch {
+          if (!active) return;
+          setStatus('error');
+          setErrorMsg('The encryption key in this pairing link is invalid or corrupted.');
+          return;
+        }
+
+        const label = detectDeviceName();
+        const clientId = getOrCreateBrowserInstanceId();
+        const knownDeviceId = getStoredDeviceId();
+
+        const res = await fetch('/api/mvp/pair', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code,
+            label,
+            ...(knownDeviceId ? { deviceId: knownDeviceId } : {}),
+            ...(clientId ? { clientId } : {}),
+          }),
+        });
+
+        if (!res.ok) {
+          const err = (await res.json().catch(() => null)) as { error?: string } | null;
+          if (!active) return;
+          setStatus('error');
+          setErrorMsg(err?.error ?? 'Unable to pair this device.');
+          return;
+        }
+
+        const data = (await res.json()) as { workspaceId: string; deviceId?: string };
+        if (data.deviceId) {
+          setStoredDeviceId(data.deviceId);
+        }
+        await saveWorkspaceKey(data.workspaceId, wmk);
+        if (!active) return;
+        router.replace('/app');
       } catch {
-        knownDeviceId = undefined;
-      }
-      const clientId = getOrCreateBrowserInstanceId();
-
-      const res = await fetch('/api/mvp/pair', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code,
-          label,
-          ...(knownDeviceId ? { deviceId: knownDeviceId } : {}),
-          ...(clientId ? { clientId } : {}),
-        }),
-      });
-
-      if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null;
         if (!active) return;
         setStatus('error');
-        setErrorMsg(err?.error ?? 'Unable to pair this device.');
-        return;
+        setErrorMsg('Unable to pair this device. Check your connection and try again.');
       }
-
-      const data = (await res.json()) as { workspaceId: string; deviceId?: string };
-      if (data.deviceId) {
-        try {
-          window.localStorage.setItem('lyga_last_device_id', data.deviceId);
-        } catch {
-          // ignore storage restriction
-        }
-      }
-      await saveWorkspaceKey(data.workspaceId, wmk);
-      router.replace('/app');
     }
 
     void runPair();

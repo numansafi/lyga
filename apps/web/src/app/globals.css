@@ -1,4 +1,8 @@
-@import '@mantine/core/styles.css';
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
 :root {
   --font-sans: 'Bricolage Grotesque';
@@ -14,6 +18,23 @@
   --accent-surface-tint: #f7fefc;
   --status-encrypted-bg: #d1fae5;
   --status-encrypted-text: #065f46;
+
+  /* Mineral Split-Rail (workspace /app) */
+  --dark-canvas: #0a0f0e;
+  --dark-rail: #0d1312;
+  --dark-elevated: #101716;
+  --dark-popover: #131c1a;
+  --dark-border: rgba(255, 255, 255, 0.08);
+  --dark-border-strong: rgba(255, 255, 255, 0.14);
+  --dark-text: #e6f0ee;
+  --dark-text-soft: #9bb5af;
+  --dark-text-muted: #849a94;
+  --dark-accent: #14b8a6;
+  --dark-mint: #2dd4bf;
+
+  /* Emil Kowalski Motion Curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 /* Saved alternate presets */

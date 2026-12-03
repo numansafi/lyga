@@ -66,9 +66,15 @@ async function postSwMessage(worker: ServiceWorker, message: unknown): Promise<b
   });
 }
 
-export async function registerVideoStream(
+async function registerStreamWithOptions(
   item: DecryptedFeedItem,
-  hkdfKey: CryptoKey
+  hkdfKey: CryptoKey,
+  options: {
+    disposition: 'inline' | 'attachment';
+    mimeType: string;
+    fileName?: string;
+    query?: string;
+  }
 ): Promise<string | null> {
   if (item.meta.formatVersion !== 2 || !item.raw.blob_key) return null;
   const worker = await ensurePreviewServiceWorker();
@@ -83,13 +89,39 @@ export async function registerVideoStream(
   const ok = await postSwMessage(worker, {
     type: 'REGISTER_STREAM',
     itemId: item.raw.id,
-    totalPlainBytes: item.raw.size_bytes,
+    totalPlainBytes: item.meta.sizeBytes ?? item.raw.size_bytes,
     totalChunks,
-    mimeType: item.meta.mimeType || 'video/mp4',
+    mimeType: options.mimeType,
+    disposition: options.disposition,
+    fileName: options.fileName,
     fileKey,
   });
 
-  return ok ? `/sw-preview/${encodeURIComponent(item.raw.id)}` : null;
+  return ok
+    ? `/sw-preview/${encodeURIComponent(item.raw.id)}${options.query ?? ''}`
+    : null;
+}
+
+export async function registerVideoStream(
+  item: DecryptedFeedItem,
+  hkdfKey: CryptoKey
+): Promise<string | null> {
+  return registerStreamWithOptions(item, hkdfKey, {
+    disposition: 'inline',
+    mimeType: item.meta.mimeType || 'video/mp4',
+  });
+}
+
+export async function registerV2DownloadStream(
+  item: DecryptedFeedItem,
+  hkdfKey: CryptoKey
+): Promise<string | null> {
+  return registerStreamWithOptions(item, hkdfKey, {
+    disposition: 'attachment',
+    mimeType: item.meta.mimeType || 'application/octet-stream',
+    fileName: item.meta.fileName || item.meta.title || 'lyga-download',
+    query: '?download=1',
+  });
 }
 
 export async function unregisterVideoStream(itemId: string): Promise<void> {

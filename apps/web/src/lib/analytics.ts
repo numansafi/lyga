@@ -20,7 +20,20 @@ async function loadPostHog(): Promise<PostHogClient | null> {
           ph.init(key, {
             api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://eu.i.posthog.com',
             capture_pageview: false,
+            capture_pageleave: false,
+            autocapture: false,
+            disable_session_recording: true,
             persistence: 'localStorage',
+            sanitize_properties: (properties) => {
+              const next = { ...properties };
+              for (const propKey of ['$current_url', '$referrer', '$initial_current_url']) {
+                const val = next[propKey];
+                if (typeof val === 'string') {
+                  next[propKey] = val.split('#')[0] ?? val;
+                }
+              }
+              return next;
+            },
           });
           initialized = true;
         }

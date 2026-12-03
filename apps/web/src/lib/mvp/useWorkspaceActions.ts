@@ -1,9 +1,18 @@
 'use client';
 
-import type { Dispatch, FormEvent, MutableRefObject, SetStateAction } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type Dispatch,
+  type FormEvent,
+  type MutableRefObject,
+  type SetStateAction,
+} from 'react';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import type { FeedItemRecord, WorkspaceRecord } from '@/lib/mvp/constants';
 import {
+  buildItemFieldAad,
   classifyTextKind,
   encryptString,
   importWorkspaceKey,
@@ -19,7 +28,6 @@ import {
   saveWorkspaceKey,
   setSharedDeviceMode,
 } from '@/lib/mvp/key-store';
-import { exportItemsToZip } from '@/lib/mvp/workspace-blobs';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
 interface UseWorkspaceActionsArgs {
@@ -41,21 +49,13 @@ interface UseWorkspaceActionsArgs {
   setPinnedIds: Dispatch<SetStateAction<string[]>>;
   editingItem: DecryptedFeedItem | null;
   setEditingItem: Dispatch<SetStateAction<DecryptedFeedItem | null>>;
-  editDraft: string;
-  setEditDraft: Dispatch<SetStateAction<string>>;
   setSavingEdit: Dispatch<SetStateAction<boolean>>;
   exportingZip: boolean;
   setExportingZip: Dispatch<SetStateAction<boolean>>;
   setAccountMenuOpen: Dispatch<SetStateAction<boolean>>;
   setClearingFeed: Dispatch<SetStateAction<boolean>>;
   setClearFeedOpen: Dispatch<SetStateAction<boolean>>;
-  feedbackCategory: string;
-  feedbackText: string;
-  setFeedbackText: Dispatch<SetStateAction<string>>;
   setFeedbackSubmitting: Dispatch<SetStateAction<boolean>>;
-  setFeedbackSent: Dispatch<SetStateAction<boolean>>;
-  setFeedbackOpen: Dispatch<SetStateAction<boolean>>;
-  deleteConfirmText: string;
   setDeletingAccount: Dispatch<SetStateAction<boolean>>;
   setDownloadingId: Dispatch<SetStateAction<string | null>>;
   setCopiedImageId: Dispatch<SetStateAction<string | null>>;
@@ -80,6 +80,7 @@ interface UseWorkspaceActionsArgs {
   getDecryptedBlobUrl: (item: DecryptedFeedItem) => Promise<string | null>;
   loadWorkspace: () => Promise<void>;
   notifyPeers?: () => void;
+  markLocalMutation?: () => void;
 }
 
 export function useWorkspaceActions({
@@ -101,21 +102,13 @@ export function useWorkspaceActions({
   setPinnedIds,
   editingItem,
   setEditingItem,
-  editDraft,
-  setEditDraft,
   setSavingEdit,
   exportingZip,
   setExportingZip,
   setAccountMenuOpen,
   setClearingFeed,
   setClearFeedOpen,
-  feedbackCategory,
-  feedbackText,
-  setFeedbackText,
   setFeedbackSubmitting,
-  setFeedbackSent,
-  setFeedbackOpen,
-  deleteConfirmText,
   setDeletingAccount,
   setDownloadingId,
   setCopiedImageId,
@@ -136,7 +129,15 @@ export function useWorkspaceActions({
   getDecryptedBlobUrl,
   loadWorkspace,
   notifyPeers,
+  markLocalMutation,
 }: UseWorkspaceActionsArgs) {
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
   const handleStartCheckout = async (interval: 'monthly' | 'yearly' = 'yearly') => {
     setErrorMsg(null);
     try {
@@ -177,6 +178,7 @@ export function useWorkspaceActions({
     setExportingZip(true);
     setErrorMsg(null);
     try {
+      const { exportItemsToZip } = await import('@/lib/mvp/workspace-blobs');
       const result = await exportItemsToZip(cryptoKey, items, hkdfKey);
       if (!result.ok) {
         setErrorMsg(result.error);
@@ -197,10 +199,17 @@ export function useWorkspaceActions({
         setErrorMsg('Unable to clear feed.');
         return;
       }
+      if (pendingDeleteRef.current) {
+        window.clearTimeout(pendingDeleteRef.current.timer);
+        pendingDeleteRef.current = null;
+        setUndoDelete(null);
+      }
       for (const url of Object.values(previewUrlsRef.current)) {
-        URL.revokeObjectURL(url);
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url);
       }
       previewUrlsRef.current = {};
+      decryptedCacheRef.current.clear();
+      markLocalMutation?.();
       setPreviewUrls({});
       setItems([]);
       setUsedBytes(0);
@@ -215,36 +224,34 @@ export function useWorkspaceActions({
     }
   };
 
-  const handleSubmitFeedback = async () => {
-    const trimmed = feedbackText.trim();
-    if (!trimmed) return;
+  const handleSubmitFeedback = async (
+    category: 'bug' | 'idea' | 'other',
+    rawMessage: string
+  ): Promise<boolean> => {
+    const trimmed = rawMessage.trim();
+    if (!trimmed) return false;
     setFeedbackSubmitting(true);
     setErrorMsg(null);
     try {
       const res = await workspaceFetch('/api/mvp/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category: feedbackCategory, message: trimmed }),
+        body: JSON.stringify({ category, message: trimmed }),
       });
       if (!res.ok) {
         setErrorMsg('Unable to send feedback.');
-        return;
+        return false;
       }
-      setFeedbackSent(true);
-      setFeedbackText('');
-      window.setTimeout(() => {
-        setFeedbackOpen(false);
-        setFeedbackSent(false);
-      }, 1100);
+      return true;
     } catch {
       setErrorMsg('Unable to send feedback.');
+      return false;
     } finally {
       setFeedbackSubmitting(false);
     }
   };
 
   const handleDeleteAccount = async () => {
-    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return;
     setDeletingAccount(true);
     setErrorMsg(null);
     try {
@@ -307,41 +314,44 @@ export function useWorkspaceActions({
   };
 
   const handleCopyImage = async (item: DecryptedFeedItem) => {
-    const url = await getDecryptedBlobUrl(item);
-    if (!url) {
-      setErrorMsg('Unable to copy image.');
+    if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+      setErrorMsg('Clipboard image copy is not supported in this browser — use Save instead.');
       return;
     }
     try {
-      const img = new Image();
-      img.src = url;
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('Image load error'));
-      });
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth || img.width;
-      canvas.height = img.naturalHeight || img.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas unavailable');
-      ctx.drawImage(img, 0, 0);
-      const pngBlob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), 'image/png')
-      );
-      if (!pngBlob || typeof ClipboardItem === 'undefined') {
-        throw new Error('Clipboard image not supported');
-      }
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+      const pngBlobPromise = (async () => {
+        const url = await getDecryptedBlobUrl(item);
+        if (!url) throw new Error('Image unavailable');
+        const img = new Image();
+        img.src = url;
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error('Image load error'));
+        });
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas unavailable');
+        ctx.drawImage(img, 0, 0);
+        const pngBlob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob((b) => resolve(b), 'image/png')
+        );
+        if (!pngBlob) throw new Error('Clipboard image not supported');
+        return pngBlob;
+      })();
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlobPromise })]);
       setCopiedImageId(item.raw.id);
-      window.setTimeout(() => setCopiedImageId(null), 1400);
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = window.setTimeout(() => setCopiedImageId(null), 1400);
     } catch {
       setErrorMsg('Clipboard image copy is not supported in this browser — use Save instead.');
     }
   };
 
-  const handleSaveEdit = async () => {
+  const handleSaveEdit = async (draftText: string) => {
     if (!cryptoKey || !editingItem) return;
-    const text = editDraft.trim();
+    const text = draftText.trim();
     if (!text) return;
     setSavingEdit(true);
     setErrorMsg(null);
@@ -352,8 +362,16 @@ export function useWorkspaceActions({
         title: text.split('\n')[0].slice(0, 80),
       };
       const [encryptedMeta, encryptedBody] = await Promise.all([
-        encryptString(cryptoKey, JSON.stringify(nextMeta)),
-        encryptString(cryptoKey, text),
+        encryptString(
+          cryptoKey,
+          JSON.stringify(nextMeta),
+          buildItemFieldAad(editingItem.raw.workspace_id, 'meta')
+        ),
+        encryptString(
+          cryptoKey,
+          text,
+          buildItemFieldAad(editingItem.raw.workspace_id, 'body')
+        ),
       ]);
       const res = await workspaceFetch('/api/mvp/items', {
         method: 'PATCH',
@@ -382,18 +400,23 @@ export function useWorkspaceActions({
         bodyText: text,
       };
       decryptedCacheRef.current.set(updatedRaw.id, updatedDecrypted);
+      markLocalMutation?.();
       setItems((curr) => curr.map((it) => (it.raw.id === updatedRaw.id ? updatedDecrypted : it)));
       setEditingItem(null);
-      setEditDraft('');
       notifyPeers?.();
+    } catch {
+      setErrorMsg('Unable to save changes.');
     } finally {
       setSavingEdit(false);
     }
   };
 
-  const toggleSelect = (id: string) => {
-    setSelectedIds((curr) => (curr.includes(id) ? curr.filter((x) => x !== id) : [...curr, id]));
-  };
+  const toggleSelect = useCallback(
+    (id: string) => {
+      setSelectedIds((curr) => (curr.includes(id) ? curr.filter((x) => x !== id) : [...curr, id]));
+    },
+    [setSelectedIds]
+  );
 
   const performServerDelete = async (id: string, target?: DecryptedFeedItem) => {
     let errorMessage = 'Unable to delete item.';
@@ -427,17 +450,76 @@ export function useWorkspaceActions({
     }
   };
 
-  const handleBulkDelete = async () => {
-    if (selectedIds.length === 0) return;
-    const targets = Array.from(new Set(selectedIds));
-    setSelectedIds([]);
-    const targetItems = items.filter((it) => targets.includes(it.raw.id));
-    setItems((curr) => curr.filter((it) => !targets.includes(it.raw.id)));
+  const deleteItemsByIds = async (rawIds: string[]) => {
+    if (rawIds.length === 0) return;
+    const targets = Array.from(new Set(rawIds));
+    const targetSet = new Set(targets);
+    setSelectedIds((curr) => curr.filter((id) => !targetSet.has(id)));
+    markLocalMutation?.();
+    const targetItems = items.filter((it) => targetSet.has(it.raw.id));
+    setItems((curr) => curr.filter((it) => !targetSet.has(it.raw.id)));
     const removedBytes = targetItems.reduce((sum, it) => sum + Number(it.raw.size_bytes || 0), 0);
     if (removedBytes > 0) {
       setUsedBytes((curr) => Math.max(0, curr - removedBytes));
     }
-    await Promise.all(targetItems.map((it) => performServerDelete(it.raw.id, it)));
+    const revokedIds: string[] = [];
+    for (const id of targets) {
+      decryptedCacheRef.current.delete(id);
+      const cachedUrl = previewUrlsRef.current[id];
+      if (cachedUrl) {
+        if (cachedUrl.startsWith('blob:')) URL.revokeObjectURL(cachedUrl);
+        delete previewUrlsRef.current[id];
+        revokedIds.push(id);
+      }
+    }
+    if (revokedIds.length > 0) {
+      setPreviewUrls((curr) => {
+        const next = { ...curr };
+        for (const id of revokedIds) delete next[id];
+        return next;
+      });
+    }
+    for (const id of targets) inFlightDeleteIdsRef?.current.add(id);
+    try {
+      const res = await workspaceFetch('/api/mvp/items', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: targets }),
+      });
+      if (!res.ok) {
+        throw new Error('Unable to delete selected items.');
+      }
+      notifyPeers?.();
+    } catch {
+      setItems((curr) => {
+        const existing = new Set(curr.map((it) => it.raw.id));
+        const restored = targetItems.filter((it) => !existing.has(it.raw.id));
+        return restored.length > 0
+          ? [...curr, ...restored].sort((a, b) => b.raw.created_at.localeCompare(a.raw.created_at))
+          : curr;
+      });
+      if (removedBytes > 0) {
+        setUsedBytes((curr) => curr + removedBytes);
+      }
+      setErrorMsg('Unable to delete selected items.');
+    } finally {
+      for (const id of targets) inFlightDeleteIdsRef?.current.delete(id);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    await deleteItemsByIds(selectedIds);
+  };
+
+  const handleClearCategory = async (category: 'media' | 'file' | 'text') => {
+    const matchingIds = items
+      .filter((it) => {
+        if (category === 'media') return it.raw.kind === 'media';
+        if (category === 'file') return it.raw.kind === 'file';
+        return it.raw.kind !== 'media' && it.raw.kind !== 'file';
+      })
+      .map((it) => it.raw.id);
+    await deleteItemsByIds(matchingIds);
   };
 
   const handleBulkDownload = async () => {
@@ -461,13 +543,16 @@ export function useWorkspaceActions({
       void performServerDelete(prev.id, prev.item);
     }
 
+    markLocalMutation?.();
     setItems((curr) => curr.filter((it) => it.raw.id !== id));
     if (target.raw.size_bytes) {
       setUsedBytes((curr) => Math.max(0, curr - Number(target.raw.size_bytes || 0)));
     }
     const cachedBlobUrl = previewUrlsRef.current[id];
     if (cachedBlobUrl) {
-      URL.revokeObjectURL(cachedBlobUrl);
+      if (cachedBlobUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(cachedBlobUrl);
+      }
       delete previewUrlsRef.current[id];
       setPreviewUrls((curr) => {
         const next = { ...curr };
@@ -547,14 +632,20 @@ export function useWorkspaceActions({
       setDeviceFilter('all');
     }
 
-    const res = await workspaceFetch(`/api/mvp/devices?id=${encodeURIComponent(targetDeviceId)}`, {
-      method: 'DELETE',
-    });
-    if (!res.ok) {
+    try {
+      const res = await workspaceFetch(`/api/mvp/devices?id=${encodeURIComponent(targetDeviceId)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        setDevices(prevDevices);
+        setDeviceCount(prevCount);
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        setErrorMsg(err?.error ?? 'Unable to remove device.');
+      }
+    } catch {
       setDevices(prevDevices);
       setDeviceCount(prevCount);
-      const err = (await res.json().catch(() => null)) as { error?: string } | null;
-      setErrorMsg(err?.error ?? 'Unable to remove device.');
+      setErrorMsg('Unable to remove device.');
     }
   };
 
@@ -570,6 +661,7 @@ export function useWorkspaceActions({
     handleSaveEdit,
     toggleSelect,
     handleBulkDelete,
+    handleClearCategory,
     handleBulkDownload,
     handleDelete,
     handleUndoDelete,

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import jsQR from 'jsqr';
 
 test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
   test('replaces a device at 2-device limit via /qr-approve and redirects disconnected browser on 401', async ({
@@ -167,6 +168,13 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     await expect(page3.getByText('2 / 2', { exact: true })).toBeVisible({
       timeout: 10_000,
     });
+    // Current device ("you") is always placed at the top of the device list
+    const firstDeviceRowText = await page3
+      .getByLabel('Workspace devices and pairing')
+      .locator('button[aria-label^="Rename "]')
+      .first()
+      .evaluate((btn) => btn.parentElement?.parentElement?.textContent ?? '');
+    expect(firstDeviceRowText).toContain('you');
 
     // Replaced Browser 1's session now returns 401 on protected workspace APIs
     const itemsRes = await page1.request.post('/api/mvp/items', {
@@ -205,7 +213,8 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     await page.request.delete('/api/auth/session');
     await page.evaluate(() => window.localStorage.clear());
 
-    await page.goto(`/pair?code=${encodeURIComponent(wsData.workspace.pair_code)}#wmk=test_wmk_key_for_e2e_1234567890`);
+    const validWmk = Buffer.alloc(32, 7).toString('base64url');
+    await page.goto(`/pair?code=${encodeURIComponent(wsData.workspace.pair_code)}#wmk=${validWmk}`);
     await expect(page).toHaveURL(/\/app$/, { timeout: 10_000 });
 
     const afterWsRes = await page.request.get('/api/mvp/workspace');
@@ -218,5 +227,91 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     expect(afterWsData.deviceId).toBe(wsData.deviceId);
 
     await ctx.close();
+  });
+
+  test('renders scannable QR SVG on /login and reuses device by deviceId via /api/mvp/qr-login', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const email = `e2e-qr-svg-${Date.now()}@lyga.app`;
+
+    const desktopCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const desktopPage = await desktopCtx.newPage();
+    await desktopPage.goto('/login');
+
+    const rasterizeSvgLocator = async (
+      locator: ReturnType<typeof desktopPage.getByRole>,
+      size: number
+    ) => {
+      await expect(locator).toBeVisible();
+      return locator.evaluate(async (svgEl, dim) => {
+        const xml = new XMLSerializer().serializeToString(svgEl);
+        const img = new Image();
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+        await new Promise<void>((res, rej) => {
+          img.onload = () => res();
+          img.onerror = () => rej(new Error('SVG image failed to load'));
+        });
+        const canvas = document.createElement('canvas');
+        canvas.width = dim;
+        canvas.height = dim;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas context unavailable');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, dim, dim);
+        ctx.drawImage(img, 0, 0, dim, dim);
+        return {
+          w: dim,
+          h: dim,
+          data: Array.from(ctx.getImageData(0, 0, dim, dim).data),
+        };
+      }, size);
+    };
+
+    const rendered = await rasterizeSvgLocator(
+      desktopPage.getByRole('img', { name: 'Pair phone QR code' }),
+      184
+    );
+    const decoded = jsQR(new Uint8ClampedArray(rendered.data), rendered.w, rendered.h);
+    expect(decoded?.data).toMatch(/\/qr-approve\?id=[a-f0-9]+#k=/);
+
+    // Seed workspace and verify /app Pair QR SVG also decodes cleanly via jsQR
+    expect(
+      (await desktopPage.request.post('/api/auth/session', { data: { devEmail: email } })).status()
+    ).toBe(200);
+    await desktopPage.goto('/app');
+    const pairRendered = await rasterizeSvgLocator(
+      desktopPage.getByRole('img', { name: 'Pair phone QR code' }),
+      200
+    );
+    const decodedPair = jsQR(new Uint8ClampedArray(pairRendered.data), pairRendered.w, pairRendered.h);
+    expect(decodedPair?.data).toMatch(/\/pair\?code=[A-Za-z0-9]+#wmk=/);
+    const wsRes = await desktopPage.request.get('/api/mvp/workspace');
+    expect(wsRes.status()).toBe(200);
+    const wsData = (await wsRes.json()) as {
+      devices: Array<{ id: string }>;
+      deviceId: string;
+    };
+    expect(wsData.devices.length).toBe(1);
+
+    const qrStart = await desktopPage.request.post('/api/mvp/qr-login');
+    expect(qrStart.status()).toBe(200);
+    const { id: challengeId, secret } = (await qrStart.json()) as { id: string; secret: string };
+    const approveRes = await desktopPage.request.post('/api/mvp/qr-login/approve', {
+      data: { id: challengeId, encryptedWmk: 'dummy-enc-wmk' },
+    });
+    expect(approveRes.status()).toBe(200);
+
+    // Clear cookies and claim challenge with explicit deviceId + rotated clientId
+    await desktopPage.request.delete('/api/auth/session');
+    const pollRes = await desktopPage.request.get(
+      `/api/mvp/qr-login?id=${encodeURIComponent(challengeId)}&secret=${encodeURIComponent(secret)}&label=Windows%20PC%20%C2%B7%20Edge&deviceId=${encodeURIComponent(wsData.deviceId)}&clientId=rotated_client_id_12345`
+    );
+    expect(pollRes.status()).toBe(200);
+    const pollJson = (await pollRes.json()) as { status: string; deviceId?: string };
+    expect(pollJson.status).toBe('approved');
+    expect(pollJson.deviceId).toBe(wsData.deviceId);
+
+    await desktopCtx.close();
   });
 });

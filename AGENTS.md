@@ -18,7 +18,7 @@
 - **Responsive & Touch Rules:** Verify `375px`, `390–430px`, `768px`, and `1280px+`. Keep touch-only fallbacks under `@media (hover: none)`, colocate `@media` overrides near their base class in `Workspace.module.css`, use `var(--app-height, 100dvh)` (never `100vh`), `16px` mobile inputs, `44px` mobile tap targets, and `min-width: 0` on flex/grid text containers.
 
 ## Product & Copy Voice
-- **Tiers:** Starter Free (£0/mo, 2 GB, 500 MB/file, 7-day expiry, 2 devices) · Pro (£5/mo Early Bird / £8/mo, 100 GB, 5 GB/file, persistent, 5 devices).
+- **Tiers:** Starter Free (£0/mo, 1 GB, 250 MB/file, 3-day expiry, 2 devices) · Pro (£5/mo Early Bird / £8/mo or £45/yr, 100 GB, 5 GB/file, persistent, 5 devices).
 - **Voice:** Direct, practical, calm. Plain words ("End-to-end encrypted", "Uploads don't expire"). Avoid hype/buzzwords ("seamless", "revolutionary", "military-grade").
 
 ## Key Paths

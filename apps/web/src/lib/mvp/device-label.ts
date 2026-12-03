@@ -23,6 +23,61 @@ export function sanitizeClientInstanceId(raw: unknown): string | undefined {
   return /^[a-zA-Z0-9_-]{16,64}$/.test(clean) ? clean : undefined;
 }
 
+const LAST_DEVICE_ID_KEY = 'lyga_last_device_id';
+const BROWSER_INSTANCE_ID_KEY = 'lyga_browser_id';
+const EXTERNAL_LINK_PREVIEWS_KEY = 'lyga_external_link_previews';
+
+export function getExternalLinkPreviewsEnabled(): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    return localStorage.getItem(EXTERNAL_LINK_PREVIEWS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setExternalLinkPreviewsEnabled(enabled: boolean): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    if (enabled) {
+      localStorage.setItem(EXTERNAL_LINK_PREVIEWS_KEY, '1');
+    } else {
+      localStorage.removeItem(EXTERNAL_LINK_PREVIEWS_KEY);
+    }
+  } catch {
+    // ignore storage restriction
+  }
+}
+
+export function getStoredDeviceId(): string {
+  if (typeof localStorage === 'undefined') return '';
+  try {
+    return localStorage.getItem(LAST_DEVICE_ID_KEY)?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredDeviceId(deviceId: string): void {
+  if (typeof localStorage === 'undefined' || !deviceId) return;
+  try {
+    localStorage.setItem(LAST_DEVICE_ID_KEY, deviceId);
+  } catch {
+    // ignore storage restriction
+  }
+}
+
+export function clearDeviceIdentityStorage(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(LAST_DEVICE_ID_KEY);
+    localStorage.removeItem(BROWSER_INSTANCE_ID_KEY);
+    localStorage.removeItem(EXTERNAL_LINK_PREVIEWS_KEY);
+  } catch {
+    // ignore storage restriction
+  }
+}
+
 export function getOrCreateBrowserInstanceId(): string | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
@@ -39,7 +94,7 @@ export function getOrCreateBrowserInstanceId(): string | undefined {
   }
 }
 
-export function isStandalonePwa(): boolean {
+function isStandalonePwa(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     if (window.matchMedia?.('(display-mode: standalone)')?.matches) return true;
@@ -62,17 +117,6 @@ export function detectDeviceNameFromUserAgent(ua: string, isStandalone = false):
 export function detectDeviceName(): string {
   if (typeof navigator === 'undefined') return 'Browser';
   return detectDeviceNameFromUserAgent(navigator.userAgent, isStandalonePwa());
-}
-
-export function getSavedDeviceName(deviceId: string): string {
-  if (typeof window === 'undefined') return 'Browser';
-  try {
-    const saved = window.localStorage.getItem(`lyga_dev_name_${deviceId}`)?.trim();
-    if (saved) return saved;
-  } catch {
-    // ignore storage restriction
-  }
-  return detectDeviceName();
 }
 
 export function saveDeviceName(deviceId: string, name: string): string {

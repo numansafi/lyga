@@ -1,12 +1,18 @@
-import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
 import {
   abortMultipartUpload,
   createMultipartPartUrls,
   createMultipartUpload,
+  makeWorkspaceBlobKey,
 } from '@/lib/mvp/blob-store';
 import {
+  computeMultipartPartEncryptedBytes,
+  getWorkspaceLimits,
+  MULTIPART_PART_PLAIN_BYTES,
+} from '@/lib/mvp/constants';
+import {
+  getWorkspaceQuotaSummary,
   releaseUploadQuota,
   reserveUploadQuota,
 } from '@/lib/mvp/workspace-store';
@@ -44,7 +50,27 @@ export async function POST(req: Request) {
         );
       }
 
-      const blobKey = `ws_${randomBytes(16).toString('hex')}`;
+      const maxAllowedParts = Math.ceil(sizeBytes / MULTIPART_PART_PLAIN_BYTES) + 1;
+      if (totalParts > maxAllowedParts) {
+        return NextResponse.json(
+          { error: 'totalParts exceeds declared file size.' },
+          { status: 400 }
+        );
+      }
+
+      const quota = await getWorkspaceQuotaSummary(session.workspaceId, session.deviceId);
+      if (!quota.ok) {
+        return mapStoreError('unauthorized');
+      }
+      const limits = getWorkspaceLimits(quota.workspace);
+      if (sizeBytes > limits.maxFileBytes) {
+        return mapStoreError('file_too_large');
+      }
+      if (quota.usedBytes + sizeBytes > quota.workspace.storage_limit_bytes) {
+        return mapStoreError('storage_full');
+      }
+
+      const blobKey = makeWorkspaceBlobKey(session.workspaceId);
       const { uploadId, mode } = await createMultipartUpload(blobKey);
 
       try {
@@ -68,15 +94,24 @@ export async function POST(req: Request) {
         }
 
         const batchCount = Math.min(INITIAL_URL_BATCH, totalParts);
-        const partNumbers = Array.from({ length: batchCount }, (_, i) => i + 1);
-        const { urls } = await createMultipartPartUrls(blobKey, uploadId, partNumbers);
-
-        return NextResponse.json({
-          blobKey,
-          uploadId,
-          mode,
-          urls,
+        const partSpecs = Array.from({ length: batchCount }, (_, i) => {
+          const partNumber = i + 1;
+          return {
+            partNumber,
+            contentLength: computeMultipartPartEncryptedBytes(sizeBytes, partNumber),
+          };
         });
+        const { urls } = await createMultipartPartUrls(blobKey, uploadId, partSpecs);
+
+        return NextResponse.json(
+          {
+            blobKey,
+            uploadId,
+            mode,
+            urls,
+          },
+          { headers: { 'Cache-Control': 'private, no-store' } }
+        );
       } catch (err) {
         await releaseUploadQuota(session.workspaceId, blobKey).catch(() => undefined);
         await abortMultipartUpload(blobKey, uploadId).catch(() => undefined);

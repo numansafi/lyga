@@ -9,9 +9,17 @@ import {
   encodeSessionToken,
   SESSION_COOKIE_NAME,
 } from './session.ts';
+import { getWorkspaceOwnerUserId } from './workspace-store.ts';
 
 export type SessionPayload = NonNullable<ReturnType<typeof decodeSessionToken>>;
 export type AuthPayload = NonNullable<ReturnType<typeof decodeAuthToken>>;
+
+export function isAuthWorkspaceMatch(
+  workspaceUserId: string | null | undefined,
+  auth: Pick<AuthPayload, 'userId'> | null | undefined
+): boolean {
+  return !auth || !workspaceUserId || workspaceUserId === auth.userId;
+}
 
 const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
@@ -92,7 +100,7 @@ export function mapStoreError(
       );
     case 'device_limit':
       return NextResponse.json(
-        { error: customMessages?.device_limit ?? 'Free plan is limited to 2 paired devices.', code: 'DEVICE_LIMIT' },
+        { error: customMessages?.device_limit ?? `Free plan is limited to ${PLANS.free.maxDevices} paired devices.`, code: 'DEVICE_LIMIT' },
         { status: 403 }
       );
     case 'last_device':
@@ -134,6 +142,15 @@ export async function withWorkspaceSession(
       return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
     }
     const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
+    if (auth) {
+      const ownerUserId = await getWorkspaceOwnerUserId(session.workspaceId);
+      if (ownerUserId !== undefined && !isAuthWorkspaceMatch(ownerUserId, auth)) {
+        return NextResponse.json(
+          { error: 'Session does not match signed-in account.', code: 'session_mismatch' },
+          { status: 401 }
+        );
+      }
+    }
     return await handler({ session, auth });
   } catch (err) {
     console.error(`[${logLabel}]`, err);
@@ -149,6 +166,13 @@ export function checkRateLimit(req: Request, bucket: string, limit = 20, windowM
   const ip = fwd || req.headers.get('x-real-ip')?.trim() || 'unknown';
   const key = `${bucket}:${ip}`;
   const now = Date.now();
+  if (rateLimitStore.size > 500) {
+    for (const [k, v] of rateLimitStore) {
+      if (v.resetAt <= now) {
+        rateLimitStore.delete(k);
+      }
+    }
+  }
   const entry = rateLimitStore.get(key);
   if (!entry || entry.resetAt <= now) {
     rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });

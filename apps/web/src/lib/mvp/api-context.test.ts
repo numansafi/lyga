@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { NextResponse } from 'next/server.js';
 import {
+  checkRateLimit,
+  isAuthWorkspaceMatch,
   mapStoreError,
   resolveClientInstanceIds,
   setClientIdCookie,
@@ -67,5 +69,21 @@ describe('mvp api-context', () => {
     setClientIdCookie(sharedRes, cookieClientId, true);
     const sharedHeader = sharedRes.headers.get('set-cookie') ?? '';
     assert.doesNotMatch(sharedHeader, /Max-Age=/i);
+  });
+
+  it('cross-checks auth userId against workspace user_id', () => {
+    assert.equal(isAuthWorkspaceMatch('user-a', null), true);
+    assert.equal(isAuthWorkspaceMatch(null, { userId: 'user-a' }), true);
+    assert.equal(isAuthWorkspaceMatch('user-a', { userId: 'user-a' }), true);
+    assert.equal(isAuthWorkspaceMatch('user-a', { userId: 'user-b' }), false);
+  });
+
+  it('enforces per-bucket rate limits and prunes expired entries', () => {
+    const req = new Request('http://localhost/test', {
+      headers: { 'x-forwarded-for': '203.0.113.10' },
+    });
+    assert.equal(checkRateLimit(req, 'test-bucket', 2, 60_000), true);
+    assert.equal(checkRateLimit(req, 'test-bucket', 2, 60_000), true);
+    assert.equal(checkRateLimit(req, 'test-bucket', 2, 60_000), false);
   });
 });

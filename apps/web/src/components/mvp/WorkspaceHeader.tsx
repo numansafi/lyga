@@ -62,20 +62,7 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
       onCloseSearch();
     };
     document.addEventListener('pointerdown', onPointerDown);
-    const searchPlaceholder =
-    filter === 'text'
-      ? 'Search notes…'
-      : filter === 'media'
-        ? 'Search media…'
-        : filter === 'link'
-          ? 'Search links…'
-          : filter === 'code'
-            ? 'Search code…'
-            : filter === 'file'
-              ? 'Search files…'
-              : 'Search Feed, Notes, Media, Links, Files…';
-
-  return () => document.removeEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [searchOpen, searchQuery, onCloseSearch]);
 
   const searchPlaceholder =

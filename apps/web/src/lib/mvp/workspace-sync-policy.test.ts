@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   clearWorkspaceSyncError,
+  shouldCommitBackgroundSync,
   shouldSurfaceWorkspaceSyncError,
   WORKSPACE_HTTP_ERROR_MESSAGE,
   WORKSPACE_LOAD_ERROR_MESSAGE,
@@ -93,5 +94,32 @@ describe('mvp workspace-sync-policy', () => {
       'Failed to decrypt downloaded file.'
     );
     assert.equal(clearWorkspaceSyncError(null), null);
+  });
+
+  it('rejects stale background sync when a local mutation happened while fetch was in flight', () => {
+    assert.equal(
+      shouldCommitBackgroundSync({
+        isBackground: true,
+        syncStartedEpoch: 3,
+        currentMutationEpoch: 4,
+      }),
+      false
+    );
+    assert.equal(
+      shouldCommitBackgroundSync({
+        isBackground: true,
+        syncStartedEpoch: 4,
+        currentMutationEpoch: 4,
+      }),
+      true
+    );
+    assert.equal(
+      shouldCommitBackgroundSync({
+        isBackground: false,
+        syncStartedEpoch: 3,
+        currentMutationEpoch: 4,
+      }),
+      true
+    );
   });
 });

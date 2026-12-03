@@ -3,10 +3,10 @@
 import {
   memo,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
-  type RefObject,
   type SetStateAction,
   type TouchEvent as ReactTouchEvent,
 } from 'react';
@@ -37,59 +37,36 @@ import {
   type DecryptedFeedItem,
   type DeviceOption,
 } from '@/lib/mvp/feed-selectors';
+import { useWorkspaceStream } from '@/lib/mvp/workspace-client-store';
 import styles from '@/app/app/Workspace.module.css';
 
-interface WorkspaceStreamProps {
-  chronologicalItems: DecryptedFeedItem[];
-  deviceId: string | null;
-  activeDevices: Array<{ id: string; label: string }>;
-  myDeviceName: string;
-  deviceOptionMap: Map<string, DeviceOption>;
-  peerColorMap: Map<string, string>;
-  pinnedIds: string[];
-  togglePin: (id: string) => void;
-  copiedId: string | null;
-  onCopyText: (id: string, value: string) => void;
-  selectedBubbleId: string | null;
-  setSelectedBubbleId: Dispatch<SetStateAction<string | null>>;
-  downloadingId: string | null;
-  previewUrls: Record<string, string>;
-  onPreview: (item: DecryptedFeedItem) => void;
-  onDownload: (item: DecryptedFeedItem) => void;
-  onEditItem: (item: DecryptedFeedItem) => void;
-  onDeleteItem: (id: string) => void;
-  onTriggerUpload?: () => void;
-  onTriggerPair?: () => void;
-  showQr?: boolean;
-  isDecrypting?: boolean;
-  bottomRef: RefObject<HTMLDivElement | null>;
-}
-
-export const WorkspaceStream = memo(function WorkspaceStream({
-  chronologicalItems,
-  deviceId,
-  activeDevices,
-  myDeviceName,
-  deviceOptionMap,
-  peerColorMap,
-  pinnedIds,
-  togglePin,
-  copiedId,
-  onCopyText,
-  selectedBubbleId,
-  setSelectedBubbleId,
-  downloadingId,
-  previewUrls,
-  onPreview,
-  onDownload,
-  onEditItem,
-  onDeleteItem,
-  onTriggerUpload,
-  onTriggerPair,
-  showQr = false,
-  isDecrypting = false,
-  bottomRef,
-}: WorkspaceStreamProps) {
+export const WorkspaceStream = memo(function WorkspaceStream() {
+  const {
+    chronologicalItems,
+    deviceId,
+    activeDevices,
+    myDeviceName,
+    deviceOptionMap,
+    peerColorMap,
+    pinnedIds,
+    togglePin,
+    copiedId,
+    onCopyText,
+    selectedBubbleId,
+    setSelectedBubbleId,
+    downloadingId,
+    onPreview,
+    onDownload,
+    onEditItem,
+    onDeleteItem,
+    onTriggerUpload,
+    onTriggerPair,
+    showQr = false,
+    isDecrypting = false,
+    externalLinkPreviews,
+    bottomRef,
+  } = useWorkspaceStream();
+  const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
   return (
     <>
       {chronologicalItems.length === 0 && isDecrypting ? (
@@ -192,17 +169,18 @@ export const WorkspaceStream = memo(function WorkspaceStream({
                 peerClass={peerClass}
                 senderName={senderName}
                 isGroupedWithPrev={isGroupedWithPrev}
-                isPinned={pinnedIds.includes(item.raw.id)}
+                isPinned={pinnedSet.has(item.raw.id)}
                 isSwiped={selectedBubbleId === item.raw.id}
                 setSelectedBubbleId={setSelectedBubbleId}
-                copiedId={copiedId}
-                downloadingId={downloadingId}
+                isCopied={copiedId === item.raw.id}
+                isDownloading={downloadingId === item.raw.id}
                 onCopyText={onCopyText}
                 onPreview={onPreview}
                 onDownload={onDownload}
                 onEditItem={onEditItem}
                 onDeleteItem={onDeleteItem}
                 togglePin={togglePin}
+                externalLinkPreviews={externalLinkPreviews}
               />
             );
           })}
@@ -222,14 +200,15 @@ interface StreamBubbleRowProps {
   isPinned: boolean;
   isSwiped: boolean;
   setSelectedBubbleId: Dispatch<SetStateAction<string | null>>;
-  copiedId: string | null;
-  downloadingId: string | null;
+  isCopied: boolean;
+  isDownloading: boolean;
   onCopyText: (id: string, value: string) => void;
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
   togglePin: (id: string) => void;
+  externalLinkPreviews: boolean;
 }
 
 const StreamBubbleRow = memo(function StreamBubbleRow({
@@ -241,21 +220,21 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   isPinned,
   isSwiped,
   setSelectedBubbleId,
-  copiedId,
-  downloadingId,
+  isCopied,
+  isDownloading,
   onCopyText,
   onPreview,
   onDownload,
   onEditItem,
   onDeleteItem,
   togglePin,
+  externalLinkPreviews,
 }: StreamBubbleRowProps) {
   const kind = item.raw.kind;
   const isFile = kind === 'media' || kind === 'file';
   const copyValue = item.bodyText ?? item.meta.title;
   const pKind = isFile ? getPreviewKind(item) : null;
   const canEdit = (kind === 'text' || kind === 'code') && Boolean(item.bodyText);
-  const isDownloading = downloadingId === item.raw.id;
 
   const trayRef = useRef<HTMLDivElement | null>(null);
   const foregroundRef = useRef<HTMLDivElement | null>(null);
@@ -273,9 +252,29 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   >(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const getTrayWidth = () => trayRef.current?.offsetWidth || (canEdit ? 160 : 120);
+
+  const syncRestStyles = (open: boolean) => {
+    if (foregroundRef.current) {
+      foregroundRef.current.style.transition = '';
+      foregroundRef.current.style.transform = open
+        ? `translate3d(${isSelf ? -getTrayWidth() : getTrayWidth()}px, 0, 0)`
+        : '';
+    }
+    if (trayRef.current) {
+      trayRef.current.style.transition = '';
+      trayRef.current.style.opacity = '';
+      trayRef.current.style.transform = '';
+      trayRef.current.style.pointerEvents = '';
+      trayRef.current.style.visibility = '';
+    }
+  };
+
   useEffect(() => {
     if (!isSwiped) {
       setConfirmDelete(false);
+      syncRestStyles(false);
+      touchState.current.lock = null;
     }
   }, [isSwiped]);
 
@@ -284,8 +283,6 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     };
   }, []);
-
-  const getTrayWidth = () => trayRef.current?.offsetWidth || (canEdit ? 160 : 120);
 
   const triggerActionWithFlash = (
     action: 'pin' | 'save' | 'copy' | 'edit' | 'delete',
@@ -302,21 +299,9 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     }, 110);
   };
 
-  const clearInlineDragStyles = () => {
-    if (foregroundRef.current) {
-      foregroundRef.current.style.transition = '';
-      foregroundRef.current.style.transform = '';
-    }
-    if (trayRef.current) {
-      trayRef.current.style.transition = '';
-      trayRef.current.style.opacity = '';
-      trayRef.current.style.transform = '';
-      trayRef.current.style.pointerEvents = '';
-    }
-  };
-
   const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
     if (e.touches.length !== 1) return;
+    syncRestStyles(isSwiped);
     const touch = e.touches[0];
     const trayWidth = getTrayWidth();
     const baseOffset = isSwiped ? (isSelf ? -trayWidth : trayWidth) : 0;
@@ -331,7 +316,11 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   };
 
   const handleTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
-    if (e.touches.length !== 1) return;
+    if (e.touches.length !== 1) {
+      syncRestStyles(isSwiped);
+      touchState.current.lock = null;
+      return;
+    }
     const touch = e.touches[0];
     const st = touchState.current;
     const dx = touch.clientX - st.startX;
@@ -367,6 +356,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     if (trayRef.current) {
       const progress = Math.min(1, Math.abs(next) / trayWidth);
       trayRef.current.style.transition = 'none';
+      trayRef.current.style.visibility = progress > 0.02 ? 'visible' : 'hidden';
       trayRef.current.style.opacity = String(progress);
       trayRef.current.style.transform = `scale(${0.85 + 0.15 * progress})`;
       trayRef.current.style.pointerEvents = progress > 0.25 ? 'auto' : 'none';
@@ -375,17 +365,15 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
 
   const handleTouchEnd = () => {
     const st = touchState.current;
-    clearInlineDragStyles();
     if (st.lock === 'h') {
       const trayWidth = getTrayWidth();
       const pastThreshold = isSelf
         ? st.currentOffset < -trayWidth * 0.4
         : st.currentOffset > trayWidth * 0.4;
-      if (pastThreshold) {
-        setSelectedBubbleId(item.raw.id);
-      } else {
-        setSelectedBubbleId(null);
-      }
+      syncRestStyles(pastThreshold);
+      setSelectedBubbleId(pastThreshold ? item.raw.id : null);
+    } else {
+      syncRestStyles(isSwiped);
     }
     st.lock = null;
   };
@@ -399,14 +387,14 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
         <button
           type="button"
           className={styles.actionIconBtn}
-          title={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
-          aria-label={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
+          title={isCopied ? 'Copied' : 'Copy message'}
+          aria-label={isCopied ? 'Copied' : 'Copy message'}
           onClick={(e) => {
             e.stopPropagation();
             onCopyText(item.raw.id, copyValue);
           }}
         >
-          {copiedId === item.raw.id ? (
+          {isCopied ? (
             <Check size={13} aria-hidden="true" />
           ) : (
             <Copy size={13} aria-hidden="true" />
@@ -483,6 +471,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
           ref={trayRef}
           className={`${styles.swipeTray} ${isTrayVisible ? styles.swipeTrayVisible : ''}`}
           aria-hidden={!isTrayVisible}
+          inert={!isTrayVisible}
         >
           <button
             type="button"
@@ -518,11 +507,11 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
               className={`${styles.swipeTrayBtn} ${
                 flashedAction === 'copy' ? styles.swipeTrayBtnFlashed : ''
               }`}
-              title={copiedId === item.raw.id || flashedAction === 'copy' ? 'Copied' : 'Copy'}
-              aria-label={copiedId === item.raw.id ? 'Copied' : 'Copy message'}
+              title={isCopied || flashedAction === 'copy' ? 'Copied' : 'Copy'}
+              aria-label={isCopied ? 'Copied' : 'Copy message'}
               onClick={() => triggerActionWithFlash('copy', () => onCopyText(item.raw.id, copyValue))}
             >
-              {copiedId === item.raw.id || flashedAction === 'copy' ? (
+              {isCopied || flashedAction === 'copy' ? (
                 <Check size={16} aria-hidden="true" />
               ) : (
                 <Copy size={16} aria-hidden="true" />
@@ -610,7 +599,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                     <div className={styles.linkPreviewCard}>
                       <div className={styles.linkPreviewMeta}>
                         <div className={styles.linkPreviewHostRow}>
-                          {linkInfo ? (
+                          {externalLinkPreviews && linkInfo ? (
                             <img
                               src={linkInfo.faviconUrl}
                               alt=""

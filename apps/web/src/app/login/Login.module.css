@@ -77,7 +77,9 @@
 .linkBtn:focus-visible,
 .primaryBtn:focus-visible,
 .qrRefreshBtn:focus-visible,
-.bannerClose:focus-visible {
+.bannerClose:focus-visible,
+.mobileQrScanBtn:focus-visible,
+.scannerPhotoBtn:focus-visible {
   outline: 2px solid var(--login-accent);
   outline-offset: 2px;
 }
@@ -320,7 +322,7 @@
 }
 
 .input::placeholder {
-  color: rgba(204, 251, 241, 0.38);
+  color: rgba(204, 251, 241, 0.56);
   opacity: 1;
 }
 
@@ -334,7 +336,7 @@
 }
 
 .pwRule {
-  color: rgba(204, 251, 241, 0.56);
+  color: rgba(204, 251, 241, 0.72);
 }
 
 .pwRuleMet {
@@ -428,10 +430,10 @@
   cursor: pointer;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
   transition:
-    background-color 150ms ease-out,
-    border-color 150ms ease-out,
-    transform 120ms ease-out,
-    box-shadow 150ms ease-out;
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
 }
 
 .primaryBtn:disabled {
@@ -439,7 +441,7 @@
   cursor: not-allowed;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .primaryBtn:hover:not(:disabled) {
     background-color: var(--login-spruce-hover);
     border-color: rgba(94, 234, 212, 0.55);
@@ -448,7 +450,7 @@
 }
 
 .primaryBtn:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: scale(0.97);
 }
 
 .linkBtn {
@@ -615,7 +617,7 @@
   position: relative;
   min-width: 204px;
   min-height: 204px;
-  padding: 10px;
+  padding: 0;
   border-radius: 14px;
   background: #ffffff;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
@@ -624,9 +626,13 @@
   place-items: center;
 }
 
+.qrFrame svg {
+  display: block;
+}
+
 .qrPlaceholder {
-  width: 184px;
-  height: 184px;
+  width: 204px;
+  height: 204px;
   display: grid;
   place-items: center;
 }
@@ -667,8 +673,13 @@
   gap: 6px;
   cursor: pointer;
   transition:
-    background-color 150ms ease-out,
-    border-color 150ms ease-out;
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+
+.qrRefreshBtn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 @media (hover: hover) {
@@ -776,7 +787,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .primaryBtn:active:not(:disabled) {
+  .primaryBtn:active:not(:disabled),
+  .qrRefreshBtn:active:not(:disabled),
+  .mobileQrScanBtn:active:not(:disabled),
+  .scannerPhotoBtn:active:not(:disabled) {
     transform: none;
   }
 
@@ -784,7 +798,8 @@
     animation: none;
   }
 
-  .cornerBracket {
+  .cornerBracket,
+  .sharedSwitchThumb {
     transition: none;
   }
 }
@@ -865,7 +880,7 @@
 .mobileQrScanBtn {
   appearance: none;
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.03);
@@ -878,12 +893,21 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    transform 150ms var(--ease-out);
 }
 
-.mobileQrScanBtn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(45, 212, 191, 0.35);
+@media (hover: hover) and (pointer: fine) {
+  .mobileQrScanBtn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(45, 212, 191, 0.35);
+  }
+}
+
+.mobileQrScanBtn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .scannerModalContent {
@@ -965,7 +989,7 @@
 .scannerPhotoBtn {
   appearance: none;
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
@@ -978,4 +1002,19 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .scannerPhotoBtn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(45, 212, 191, 0.35);
+  }
+}
+
+.scannerPhotoBtn:active:not(:disabled) {
+  transform: scale(0.97);
 }
