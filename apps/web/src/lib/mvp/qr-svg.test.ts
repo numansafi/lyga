@@ -3,7 +3,10 @@ import test from 'node:test';
 import jsQR from 'jsqr';
 import { buildQrSvgModel } from './qr-svg.ts';
 
-function rasterizeQrModelToRgba(model: NonNullable<ReturnType<typeof buildQrSvgModel>>, scale = 4) {
+function rasterizeBrandedQrModelToRgba(
+  model: NonNullable<ReturnType<typeof buildQrSvgModel>>,
+  scale = 4
+) {
   const span = model.vbSpan;
   const imgSize = span * scale;
   const data = new Uint8ClampedArray(imgSize * imgSize * 4);
@@ -31,12 +34,19 @@ function rasterizeQrModelToRgba(model: NonNullable<ReturnType<typeof buildQrSvgM
     fillRect(fx + 2, fy + 2, 3, 3, 7, 43, 40);
   }
 
-  for (const match of model.dataPath.matchAll(/M(\d+) (\d+)h(\d+)v1h-\d+z/g)) {
-    const x = Number(match[1]);
-    const y = Number(match[2]);
-    const w = Number(match[3]);
-    fillRect(x, y, w, 1, 7, 43, 40);
+  for (const [pathStr, rgb] of [
+    [model.primaryPath, [14, 78, 73] as const],
+    [model.accentPath, [15, 118, 110] as const],
+  ] as const) {
+    for (const match of pathStr.matchAll(/M([\d.]+) (\d+)/g)) {
+      const c = Math.floor(Number(match[1]));
+      const r = Number(match[2]);
+      fillRect(c, r, 1, 1, rgb[0], rgb[1], rgb[2]);
+    }
   }
+
+  // Blank center emblem badge area just like the rendered <rect> overlay
+  fillRect(model.badgeXY, model.badgeXY, model.badgeSize, model.badgeSize, 255, 255, 255);
 
   return { data, width: imgSize, height: imgSize };
 }
@@ -45,7 +55,7 @@ test('buildQrSvgModel returns null for empty input', () => {
   assert.equal(buildQrSvgModel(''), null);
 });
 
-test('buildQrSvgModel produces scannable QR matrices for login and pair URLs', () => {
+test('buildQrSvgModel produces scannable branded center-logo QR matrices', () => {
   const urls = [
     'https://dev.uselyga.com/qr-approve?id=0123456789abcdef#k=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
     'https://uselyga.com/pair?code=ABCDEFGH#wmk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
@@ -55,11 +65,13 @@ test('buildQrSvgModel produces scannable QR matrices for login and pair URLs', (
   for (const url of urls) {
     const model = buildQrSvgModel(url);
     assert.ok(model);
-    assert.equal(model.vbMin, -3);
-    assert.equal(model.vbSpan, model.n + 6);
+    assert.equal(model.vbMin, -4);
+    assert.equal(model.vbSpan, model.n + 8);
     assert.equal(model.finders.length, 3);
+    assert.ok(model.badgeSize >= 6);
+    assert.ok(model.logoScale > 0);
 
-    const raster = rasterizeQrModelToRgba(model, 4);
+    const raster = rasterizeBrandedQrModelToRgba(model, 4);
     const decoded = jsQR(raster.data, raster.width, raster.height);
     assert.equal(decoded?.data, url);
   }

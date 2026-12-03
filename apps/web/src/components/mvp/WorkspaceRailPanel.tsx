@@ -4,15 +4,19 @@ import { memo, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Modal } from '@mantine/core';
 import {
+  AlertTriangle,
   Archive,
   Check,
   ChevronDown,
-  ChevronRight,
   Copy,
+  FileText,
+  Image as ImageIcon,
   Lock,
   Pencil,
   QrCode,
   ShieldCheck,
+  StickyNote,
+  Trash2,
 } from 'lucide-react';
 import {
   WorkspaceAccountMenu,
@@ -21,7 +25,11 @@ import {
 import { PLANS } from '@/lib/pricingplan';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { saveDeviceName } from '@/lib/mvp/device-label';
-import { formatStorageBytes, type TabFilter } from '@/lib/mvp/feed-selectors';
+import {
+  formatStorageBytes,
+  orderDevicesCurrentFirst,
+  type TabFilter,
+} from '@/lib/mvp/feed-selectors';
 import { useWorkspaceRail } from '@/lib/mvp/workspace-client-store';
 import styles from '@/app/app/Workspace.module.css';
 
@@ -39,6 +47,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     workspaceLimits,
     vaultBreakdown,
     onSelectFilter,
+    onClearCategory,
     devices,
     deviceId,
     deviceOptionMap,
@@ -59,11 +68,14 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
   const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const disconnectTimerRef = useRef<number | null>(null);
+  const clearCategoryTimerRef = useRef<number | null>(null);
+  const [confirmClearCategory, setConfirmClearCategory] = useState<'media' | 'file' | 'text' | null>(null);
   const [storageExpanded, setStorageExpanded] = useState(false);
 
   useEffect(() => {
     return () => {
       if (disconnectTimerRef.current !== null) window.clearTimeout(disconnectTimerRef.current);
+      if (clearCategoryTimerRef.current !== null) window.clearTimeout(clearCategoryTimerRef.current);
     };
   }, []);
 
@@ -122,9 +134,10 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     const categories = [
       {
         filter: 'media' as const,
-        label: 'Photos & Videos',
+        label: 'Media',
         shortLabel: 'media',
-        toneClass: styles.vaultToneMedia,
+        icon: ImageIcon,
+        iconToneClass: styles.vaultIconMedia,
         bytes: vaultBreakdown.mediaBytes,
         count: vaultBreakdown.mediaCount,
       },
@@ -132,7 +145,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
         filter: 'file' as const,
         label: 'Files & PDFs',
         shortLabel: 'files',
-        toneClass: styles.vaultToneFiles,
+        icon: FileText,
+        iconToneClass: styles.vaultIconFiles,
         bytes: vaultBreakdown.fileBytes,
         count: vaultBreakdown.fileCount,
       },
@@ -140,7 +154,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
         filter: 'text' as const,
         label: 'Notes & Links',
         shortLabel: 'notes',
-        toneClass: styles.vaultToneNotes,
+        icon: StickyNote,
+        iconToneClass: styles.vaultIconNotes,
         bytes: vaultBreakdown.noteBytes,
         count: vaultBreakdown.noteCount,
       },
@@ -157,11 +172,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
           <div className={styles.storageRow}>
             <span>Storage</span>
             <span className={styles.storageQuota}>
-              {isNearLimit && (
-                <span className={styles.storagePctBadge} data-warning="true">
-                  {Math.round(usedPct)}%
-                </span>
-              )}
               <strong className={styles.storageUsedInline}>{formatStorageBytes(usedBytes)}</strong>
               <span className={styles.storageOfTotal}> / {planConfig.maxStorageLabel}</span>
             </span>
@@ -213,36 +223,96 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
           </div>
         </div>
 
-        {isBreakdownOpen && (
-          <div className={styles.storageBreakdownPanel}>
-            <div className={styles.vaultList}>
-              {categories.map((cat) => (
-                <button
-                  key={cat.filter}
-                  type="button"
-                  className={styles.vaultItemBtn}
-                  data-empty={cat.count === 0 ? 'true' : undefined}
-                  onClick={() => handleSelectFilter(cat.filter)}
+        {isBreakdownOpen && (() => {
+          const largestCategory = categories.reduce((best, curr) =>
+            curr.bytes > best.bytes ? curr : best
+          );
+          const isFull = usedPct >= 100;
+
+          return (
+            <div className={styles.storageBreakdownPanel}>
+              {isNearLimit && (
+                <div
+                  className={styles.storageWarningStrip}
+                  data-full={isFull ? 'true' : undefined}
                 >
-                  <span className={styles.vaultItemLeft}>
-                    <span className={`${styles.vaultSwatch} ${cat.toneClass}`} />
-                    <span>{cat.label}</span>
+                  <span className={styles.storageWarningLabel}>
+                    <AlertTriangle size={12} aria-hidden="true" />
+                    <span>{isFull ? 'Storage full' : `${Math.round(usedPct)}% used`}</span>
                   </span>
-                  <span className={styles.vaultItemValue}>
-                    <span className={styles.vaultItemCount}>
-                      {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'}
-                    </span>
-                    <span className={styles.vaultItemSize}>{formatStorageBytes(cat.bytes)}</span>
-                    <ChevronRight size={12} className={styles.vaultItemChevron} aria-hidden="true" />
-                  </span>
-                </button>
-              ))}
+                  <button
+                    type="button"
+                    className={styles.storageReviewBtn}
+                    onClick={() => handleSelectFilter(largestCategory.filter)}
+                  >
+                    Review {largestCategory.label}
+                  </button>
+                </div>
+              )}
+              <div className={styles.vaultList}>
+                {categories.map((cat) => {
+                  const isConfirmingClear = confirmClearCategory === cat.filter;
+
+                  return (
+                    <div key={cat.filter} className={styles.vaultRow}>
+                      <button
+                        type="button"
+                        className={styles.vaultItemBtn}
+                        data-empty={cat.count === 0 ? 'true' : undefined}
+                        onClick={() => handleSelectFilter(cat.filter)}
+                      >
+                        <span className={styles.vaultItemLeft}>
+                          <span className={`${styles.vaultItemIcon} ${cat.iconToneClass}`} aria-hidden="true">
+                            <cat.icon size={13} />
+                          </span>
+                          <span>{cat.label}</span>
+                        </span>
+                        <span className={styles.vaultItemValue}>
+                          <span className={styles.vaultItemCount}>
+                            {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'}
+                          </span>
+                          <span className={styles.vaultItemSize}>{formatStorageBytes(cat.bytes)}</span>
+                        </span>
+                      </button>
+                      {cat.count > 0 && onClearCategory && (
+                        <button
+                          type="button"
+                          className={styles.vaultClearBtn}
+                          data-confirm={isConfirmingClear ? 'true' : undefined}
+                          aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
+                          title={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
+                          onClick={() => {
+                            if (isConfirmingClear) {
+                              if (clearCategoryTimerRef.current !== null) {
+                                window.clearTimeout(clearCategoryTimerRef.current);
+                              }
+                              setConfirmClearCategory(null);
+                              onClearCategory(cat.filter);
+                            } else {
+                              setConfirmClearCategory(cat.filter);
+                              if (clearCategoryTimerRef.current !== null) {
+                                window.clearTimeout(clearCategoryTimerRef.current);
+                              }
+                              clearCategoryTimerRef.current = window.setTimeout(
+                                () => setConfirmClearCategory(null),
+                                3000
+                              );
+                            }
+                          }}
+                        >
+                          {isConfirmingClear ? 'Confirm?' : <Trash2 size={12} aria-hidden="true" />}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className={styles.storageBreakdownFoot}>
+                Up to {planConfig.maxFileLabel} per file
+              </div>
             </div>
-            <div className={styles.storageBreakdownFoot}>
-              Up to {planConfig.maxFileLabel} per file
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     );
   };
@@ -342,7 +412,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
       )}
       {devices.length > 0 && (
         <div className={styles.devicesList}>
-          {devices.map((dev) => {
+          {orderDevicesCurrentFirst(devices, deviceId).map((dev) => {
             const isCurrent = dev.id === deviceId;
             const opt = deviceOptionMap.get(dev.id);
             const dotColor = opt?.dotColor ?? (isCurrent ? '#2dd4bf' : '#7dd3fc');
