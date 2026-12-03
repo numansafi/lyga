@@ -100,6 +100,19 @@ describe('mvp feed-selectors', () => {
     assert.equal(breakdown.fileCount, 2);
     assert.equal(breakdown.fileBytes, 5120);
     assert.equal(breakdown.mediaCount, 1);
+    assert.equal(breakdown.linkCount, 0);
+
+    const linkItem = makeItem({
+      id: 'link-1',
+      kind: 'link',
+      title: 'https://uselyga.com',
+      size_bytes: 256,
+      created_at: today,
+    });
+    const linkBreakdown = computeVaultBreakdown([a, linkItem]);
+    assert.equal(linkBreakdown.linkCount, 1);
+    assert.equal(linkBreakdown.linkBytes, 256);
+    assert.equal(linkBreakdown.noteCount, 0);
 
     const { PLANS } = await import('../pricingplan.ts');
     const proBig = makeItem({

@@ -370,6 +370,8 @@ export function computeVaultBreakdown(
   let mediaCount = 0;
   let fileBytes = 0;
   let fileCount = 0;
+  let linkBytes = 0;
+  let linkCount = 0;
   let noteBytes = 0;
   let noteCount = 0;
   for (const item of items) {
@@ -381,6 +383,9 @@ export function computeVaultBreakdown(
     } else if (raw.kind === 'file') {
       fileBytes += size;
       fileCount += 1;
+    } else if (raw.kind === 'link') {
+      linkBytes += size;
+      linkCount += 1;
     } else {
       noteBytes += size;
       noteCount += 1;
@@ -396,6 +401,9 @@ export function computeVaultBreakdown(
     fileBytes,
     fileCount,
     filePct: pct(fileBytes),
+    linkBytes,
+    linkCount,
+    linkPct: pct(linkBytes),
     noteBytes,
     noteCount,
     notePct: pct(noteBytes),
