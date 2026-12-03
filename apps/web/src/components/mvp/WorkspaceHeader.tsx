@@ -111,7 +111,7 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
       </div>
 
       <div className={styles.headerRight}>
-        {searchOpen ? (
+        {searchOpen && filter === 'all' ? (
           <div
             ref={searchWrapRef}
             className={styles.headerSearchMorph}
@@ -204,16 +204,18 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
                 </Fragment>
               ))}
             </div>
-            <button
-              type="button"
-              className={styles.headerSearchBtn}
-              aria-label="Search all items"
-              aria-expanded={searchOpen}
-              title="Search (/)"
-              onClick={onToggleSearch}
-            >
-              <Search size={14} aria-hidden="true" />
-            </button>
+            {filter === 'all' && (
+              <button
+                type="button"
+                className={styles.headerSearchBtn}
+                aria-label="Search all items"
+                aria-expanded={searchOpen}
+                title="Search (/)"
+                onClick={onToggleSearch}
+              >
+                <Search size={14} aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
 
