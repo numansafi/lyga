@@ -24,6 +24,7 @@ import {
   subscribeWorkspaceRealtime,
   type WorkspaceRealtimeHandle,
 } from '@/lib/mvp/workspace-realtime';
+import type { InitialWorkspacePayload } from '@/lib/mvp/workspace-snapshot';
 import {
   clearWorkspaceSyncError,
   shouldSurfaceWorkspaceSyncError,
@@ -47,6 +48,7 @@ export interface DeviceLimitState {
 interface UseWorkspaceSyncArgs {
   router: AppRouterInstance;
   workspaceId: string | undefined;
+  initialPayload?: InitialWorkspacePayload | null;
   setWorkspace: Dispatch<SetStateAction<WorkspaceRecord | null>>;
   setUserEmail: Dispatch<SetStateAction<string | null>>;
   setDeviceId: Dispatch<SetStateAction<string | null>>;
@@ -60,6 +62,7 @@ interface UseWorkspaceSyncArgs {
   setHkdfKey: Dispatch<SetStateAction<CryptoKey | null>>;
   setPairUrl: Dispatch<SetStateAction<string>>;
   setItems: Dispatch<SetStateAction<DecryptedFeedItem[]>>;
+  setIsDecrypting?: Dispatch<SetStateAction<boolean>>;
   setErrorMsg: Dispatch<SetStateAction<string | null>>;
   decryptedCacheRef: MutableRefObject<Map<string, DecryptedFeedItem>>;
   pendingDeleteRef?: MutableRefObject<{ id: string } | null>;
@@ -69,6 +72,7 @@ interface UseWorkspaceSyncArgs {
 export function useWorkspaceSync({
   router,
   workspaceId,
+  initialPayload = null,
   setWorkspace,
   setUserEmail,
   setDeviceId,
@@ -82,6 +86,7 @@ export function useWorkspaceSync({
   setHkdfKey,
   setPairUrl,
   setItems,
+  setIsDecrypting,
   setErrorMsg,
   decryptedCacheRef,
   pendingDeleteRef,
@@ -93,6 +98,7 @@ export function useWorkspaceSync({
   const workspaceIdRef = useRef(workspaceId);
   workspaceIdRef.current = workspaceId;
   const consecutiveBackgroundFailuresRef = useRef(0);
+  const didInitMountRef = useRef(false);
 
   const decryptItems = useCallback(
     async (rawItems: FeedItemRecord[], key: CryptoKey): Promise<DecryptedFeedItem[]> => {
@@ -127,6 +133,94 @@ export function useWorkspaceSync({
       );
     },
     [decryptedCacheRef]
+  );
+
+  const hydrateWorkspaceData = useCallback(
+    async (data: InitialWorkspacePayload, options?: { showDecryptSkeleton?: boolean }) => {
+      if (options?.showDecryptSkeleton && data.items.length > 0) {
+        setIsDecrypting?.(true);
+      }
+      try {
+        setWorkspace(data.workspace);
+        setUserEmail(data.userEmail ?? null);
+        setDeviceId(data.deviceId);
+        try {
+          window.localStorage.setItem('lyga_last_device_id', data.deviceId);
+        } catch {
+          // ignore storage restriction
+        }
+        setDevices(data.devices);
+        const serverSelf = data.devices.find((d) => d.id === data.deviceId);
+        setMyDeviceName(serverSelf?.label?.trim() || detectDeviceName());
+        setDeviceCount(data.devices.length);
+        setUsedBytes(data.usedBytes);
+
+        let wmk = await getWorkspaceKey(data.workspace.id);
+        if (!wmk) {
+          if (data.items.length > 0 || data.devices.length > 1 || data.workspace.hasWrappedKey) {
+            setMissingKey(true);
+            setCryptoKey(null);
+            setHkdfKey(null);
+            setPairUrl('');
+            setItems(
+              data.items.map((raw) => ({
+                raw,
+                meta: { title: 'Encrypted item (key unavailable on this browser)' },
+                bodyText: null,
+              }))
+            );
+            consecutiveBackgroundFailuresRef.current = 0;
+            setErrorMsg(clearWorkspaceSyncError);
+            return;
+          }
+          wmk = generateWorkspaceKey();
+          await saveWorkspaceKey(data.workspace.id, wmk);
+        }
+
+        setMissingKey(false);
+        const [imported, importedHkdf] = await Promise.all([
+          importWorkspaceKey(wmk),
+          importWorkspaceHkdfKey(wmk),
+        ]);
+        setCryptoKey(imported);
+        setHkdfKey(importedHkdf);
+
+        const url = `${window.location.origin}/pair?code=${encodeURIComponent(data.workspace.pair_code)}#wmk=${wmk}`;
+        setPairUrl(url);
+
+        const decrypted = await decryptItems(data.items, imported);
+        const pendingId = pendingDeleteRef?.current?.id;
+        const inFlightDeletes = inFlightDeleteIdsRef?.current;
+        setItems(
+          pendingId || (inFlightDeletes && inFlightDeletes.size > 0)
+            ? decrypted.filter((it) => it.raw.id !== pendingId && !inFlightDeletes?.has(it.raw.id))
+            : decrypted
+        );
+        consecutiveBackgroundFailuresRef.current = 0;
+        setErrorMsg(clearWorkspaceSyncError);
+      } finally {
+        setIsDecrypting?.(false);
+      }
+    },
+    [
+      decryptItems,
+      inFlightDeleteIdsRef,
+      pendingDeleteRef,
+      setCryptoKey,
+      setDeviceCount,
+      setDeviceId,
+      setDevices,
+      setErrorMsg,
+      setHkdfKey,
+      setIsDecrypting,
+      setItems,
+      setMissingKey,
+      setMyDeviceName,
+      setPairUrl,
+      setUsedBytes,
+      setUserEmail,
+      setWorkspace,
+    ]
   );
 
   const loadWorkspace = useCallback(async (options?: { background?: boolean }) => {
@@ -192,72 +286,8 @@ export function useWorkspaceSync({
         return;
       }
       setDeviceLimitState(null);
-      const data = (await res.json()) as {
-        workspace: WorkspaceRecord;
-        devices: WorkspaceDeviceSummary[];
-        items: FeedItemRecord[];
-        usedBytes: number;
-        userEmail?: string;
-        deviceId: string;
-      };
-
-      setWorkspace(data.workspace);
-      setUserEmail(data.userEmail ?? null);
-      setDeviceId(data.deviceId);
-      try {
-        window.localStorage.setItem('lyga_last_device_id', data.deviceId);
-      } catch {
-        // ignore storage restriction
-      }
-      setDevices(data.devices);
-      const serverSelf = data.devices.find((d) => d.id === data.deviceId);
-      setMyDeviceName(serverSelf?.label?.trim() || detectDeviceName());
-      setDeviceCount(data.devices.length);
-      setUsedBytes(data.usedBytes);
-
-      let wmk = await getWorkspaceKey(data.workspace.id);
-      if (!wmk) {
-        if (data.items.length > 0 || data.devices.length > 1 || data.workspace.hasWrappedKey) {
-          setMissingKey(true);
-          setCryptoKey(null);
-          setHkdfKey(null);
-          setPairUrl('');
-          setItems(
-            data.items.map((raw) => ({
-              raw,
-              meta: { title: 'Encrypted item (key unavailable on this browser)' },
-              bodyText: null,
-            }))
-          );
-          consecutiveBackgroundFailuresRef.current = 0;
-          setErrorMsg(clearWorkspaceSyncError);
-          return;
-        }
-        wmk = generateWorkspaceKey();
-        await saveWorkspaceKey(data.workspace.id, wmk);
-      }
-
-      setMissingKey(false);
-      const [imported, importedHkdf] = await Promise.all([
-        importWorkspaceKey(wmk),
-        importWorkspaceHkdfKey(wmk),
-      ]);
-      setCryptoKey(imported);
-      setHkdfKey(importedHkdf);
-
-      const url = `${window.location.origin}/pair?code=${encodeURIComponent(data.workspace.pair_code)}#wmk=${wmk}`;
-      setPairUrl(url);
-
-      const decrypted = await decryptItems(data.items, imported);
-      const pendingId = pendingDeleteRef?.current?.id;
-      const inFlightDeletes = inFlightDeleteIdsRef?.current;
-      setItems(
-        pendingId || (inFlightDeletes && inFlightDeletes.size > 0)
-          ? decrypted.filter((it) => it.raw.id !== pendingId && !inFlightDeletes?.has(it.raw.id))
-          : decrypted
-      );
-      consecutiveBackgroundFailuresRef.current = 0;
-      setErrorMsg(clearWorkspaceSyncError);
+      const data = (await res.json()) as InitialWorkspacePayload;
+      await hydrateWorkspaceData(data, { showDecryptSkeleton: !workspaceIdRef.current });
         } catch (err) {
           const hasLoadedWorkspace = Boolean(workspaceIdRef.current);
           if (background && hasLoadedWorkspace) {
@@ -295,27 +325,24 @@ export function useWorkspaceSync({
 
     return runSingleLoad(isBackground);
   }, [
-    decryptItems,
+    hydrateWorkspaceData,
     router,
-    setCryptoKey,
-    setDeviceCount,
-    setDeviceId,
     setDeviceLimitState,
-    setDevices,
     setErrorMsg,
-    setHkdfKey,
-    setItems,
-    setMissingKey,
-    setMyDeviceName,
-    setPairUrl,
-    setUsedBytes,
-    setUserEmail,
     setWorkspace,
   ]);
 
   useEffect(() => {
+    if (didInitMountRef.current) return;
+    didInitMountRef.current = true;
+    if (initialPayload) {
+      void hydrateWorkspaceData(initialPayload, { showDecryptSkeleton: true }).catch(() => {
+        setErrorMsg(WORKSPACE_LOAD_ERROR_MESSAGE);
+      });
+      return;
+    }
     void loadWorkspace();
-  }, [loadWorkspace]);
+  }, [hydrateWorkspaceData, initialPayload, loadWorkspace, setErrorMsg]);
 
   useEffect(() => {
     if (!workspaceId) return;

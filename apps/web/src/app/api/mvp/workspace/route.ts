@@ -10,82 +10,42 @@ import {
 } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
 import { detectDeviceNameFromUserAgent } from '@/lib/mvp/device-label';
-import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
+import { SESSION_COOKIE_NAME } from '@/lib/mvp/session';
+import {
+  loadSessionWorkspaceSnapshot,
+  sanitizeDevices,
+  sanitizeWorkspace,
+} from '@/lib/mvp/workspace-snapshot';
 import {
   deleteWorkspaceAndAccount,
-  getOrCreateUserWorkspace,
-  getWorkspaceState,
   resolveOrAttachUserWorkspace,
 } from '@/lib/mvp/workspace-store';
-
-function sanitizeWorkspace(workspace: Awaited<ReturnType<typeof getOrCreateUserWorkspace>>['workspace']) {
-  const {
-    wrapped_wmk,
-    wmk_salt: _salt,
-    wmk_iv: _iv,
-    wmk_kdf_iterations: _iter,
-    wmk_wrap_kind,
-    wmk_fingerprint: _fp,
-    ...rest
-  } = workspace;
-  return {
-    ...rest,
-    hasWrappedKey: Boolean(wrapped_wmk),
-    wmkWrapKind: wmk_wrap_kind ?? null,
-  };
-}
-
-function sanitizeDevices(devices: Awaited<ReturnType<typeof getOrCreateUserWorkspace>>['devices']) {
-  return devices.map(({ id, workspace_id, label, color_slot, created_at, last_seen_at }) => ({
-    id,
-    workspace_id,
-    label,
-    color_slot: color_slot ?? null,
-    created_at,
-    last_seen_at,
-  }));
-}
 
 export async function GET(req: Request) {
   try {
     const cookieStore = await cookies();
-    const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = decodeSessionToken(token);
+    const snapshot = await loadSessionWorkspaceSnapshot(cookieStore, after);
 
-    if (session) {
-      const state = await getWorkspaceState(session.workspaceId, session.deviceId, after);
-      if (state && (!auth || !state.workspace.user_id || state.workspace.user_id === auth.userId)) {
-        let userEmail = auth?.email ?? null;
-        if (!userEmail && state.workspace.user_id) {
-          const supabase = getSupabaseAdmin();
-          if (supabase) {
-            try {
-              const { data } = await supabase.auth.admin.getUserById(state.workspace.user_id);
-              userEmail = data.user?.email ?? null;
-            } catch {
-              userEmail = null;
-            }
-          }
-        }
-        return NextResponse.json({
-          ...state,
-          devices: sanitizeDevices(state.devices),
-          workspace: sanitizeWorkspace(state.workspace),
-          userEmail,
-          deviceId: session.deviceId,
-        });
-      }
-      if (!state || !auth) {
-        const res = NextResponse.json({ error: 'Device disconnected.' }, { status: 401 });
-        res.cookies.delete(SESSION_COOKIE_NAME);
-        res.cookies.delete(AUTH_COOKIE_NAME);
-        res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
-        return res;
-      }
+    if (snapshot.status === 'ready') {
+      return NextResponse.json(snapshot.payload);
     }
 
+    if (snapshot.status === 'disconnected') {
+      const res = NextResponse.json({ error: 'Device disconnected.' }, { status: 401 });
+      res.cookies.delete(SESSION_COOKIE_NAME);
+      res.cookies.delete(AUTH_COOKIE_NAME);
+      res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
+      return res;
+    }
+
+    if (snapshot.status === 'unauthenticated') {
+      return NextResponse.json(
+        { error: 'Please sign in to open your feed.', code: 'AUTH_REQUIRED' },
+        { status: 401 }
+      );
+    }
+
+    const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
     if (!auth) {
       return NextResponse.json(
         { error: 'Please sign in to open your feed.', code: 'AUTH_REQUIRED' },
