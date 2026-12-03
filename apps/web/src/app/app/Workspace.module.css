@@ -2887,11 +2887,23 @@
   gap: 2px;
 }
 
-.devicesHelperNote {
-  margin: 6px 8px 0;
-  font-size: 11px;
-  line-height: 1.4;
+.devicesInfoBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  background: transparent;
   color: var(--app-text-muted);
+  cursor: help;
+  border-radius: 999px;
+  transition: color 140ms ease;
+}
+
+.devicesInfoBtn:hover,
+.devicesInfoBtn:focus-visible {
+  color: var(--app-text);
+  outline: none;
 }
 
 .connectedDevRow {
