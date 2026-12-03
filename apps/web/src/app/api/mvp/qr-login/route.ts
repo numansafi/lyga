@@ -40,6 +40,7 @@ export async function GET(req: Request) {
   const id = url.searchParams.get('id')?.trim() ?? '';
   const secret = url.searchParams.get('secret')?.trim() ?? '';
   const label = url.searchParams.get('label')?.trim() || 'Desktop Browser';
+  const deviceId = url.searchParams.get('deviceId')?.trim() || undefined;
 
   if (!id || !secret) {
     return NextResponse.json({ status: 'expired' }, { status: 400 });
@@ -60,7 +61,7 @@ export async function GET(req: Request) {
     const paired = await pairDeviceByCode(
       state.pairCode,
       label,
-      undefined,
+      deviceId,
       candidateIds.length > 0 ? candidateIds : [assignedClientId]
     );
     if (!paired.ok) {

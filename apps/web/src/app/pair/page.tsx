@@ -9,6 +9,7 @@ import { importWorkspaceKey } from '@/lib/mvp/crypto';
 import {
   detectDeviceName,
   getOrCreateBrowserInstanceId,
+  getStoredDeviceId,
   setStoredDeviceId,
 } from '@/lib/mvp/device-label';
 import { saveWorkspaceKey } from '@/lib/mvp/key-store';
@@ -58,6 +59,7 @@ export default function PairPage() {
 
         const label = detectDeviceName();
         const clientId = getOrCreateBrowserInstanceId();
+        const knownDeviceId = getStoredDeviceId();
 
         const res = await fetch('/api/mvp/pair', {
           method: 'POST',
@@ -65,6 +67,7 @@ export default function PairPage() {
           body: JSON.stringify({
             code,
             label,
+            ...(knownDeviceId ? { deviceId: knownDeviceId } : {}),
             ...(clientId ? { clientId } : {}),
           }),
         });

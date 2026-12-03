@@ -13,6 +13,7 @@ import {
   buildWrappedKeyPatch,
   checkQuotaAndBuildItem,
   findMatchingDevice,
+  resolveMatchedDeviceClientIdUpdate,
   generatePairCode,
   isExpired,
   MAX_CONCURRENT_MULTIPART_UPLOADS,
@@ -152,8 +153,9 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
     if (matched) {
       const now = new Date().toISOString();
       const updates: Record<string, unknown> = { last_seen_at: now };
-      if (clientId && !matched.client_instance_id) {
-        updates.client_instance_id = clientId;
+      const nextClientId = resolveMatchedDeviceClientIdUpdate(matched, devList, reuseId, clientId);
+      if (nextClientId) {
+        updates.client_instance_id = nextClientId;
       }
       const { error: updErr } = await this.supabase
         .from('workspace_devices')
@@ -164,8 +166,8 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
         throw new Error(`Supabase device update error: ${updErr.message}`);
       }
       matched.last_seen_at = now;
-      if (clientId && !matched.client_instance_id && !updErr) {
-        matched.client_instance_id = clientId;
+      if (nextClientId && !updErr) {
+        matched.client_instance_id = nextClientId;
       }
       activeDevice = matched;
     } else if (devList.length < ws.max_devices) {
@@ -466,8 +468,9 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
     const existing = findMatchingDevice(devList, reuseId, clientIds);
     if (existing) {
       const updates: Record<string, unknown> = { last_seen_at: now };
-      if (clientId && !existing.client_instance_id) {
-        updates.client_instance_id = clientId;
+      const nextClientId = resolveMatchedDeviceClientIdUpdate(existing, devList, reuseId, clientId);
+      if (nextClientId) {
+        updates.client_instance_id = nextClientId;
       }
       const { error: updateErr } = await this.supabase
         .from('workspace_devices')
@@ -483,9 +486,7 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
         device: {
           ...existing,
           last_seen_at: now,
-          ...(clientId && !existing.client_instance_id && !updateErr
-            ? { client_instance_id: clientId }
-            : {}),
+          ...(nextClientId && !updateErr ? { client_instance_id: nextClientId } : {}),
         },
       };
     }

@@ -95,6 +95,26 @@ export function findMatchingDevice(
   return undefined;
 }
 
+/**
+ * Determine whether a matched device should adopt the caller's primary `clientId`:
+ * true when backfilling a legacy `null` `client_instance_id`, or refreshing a stale
+ * ID after matching explicitly via `reuseId`, provided no other device owns `clientId`.
+ */
+export function resolveMatchedDeviceClientIdUpdate(
+  matched: DeviceRecord,
+  devices: readonly DeviceRecord[],
+  reuseId: string | undefined,
+  clientId: string | undefined
+): string | undefined {
+  if (!clientId || matched.client_instance_id === clientId) return undefined;
+  const matchedByReuseId = Boolean(reuseId && matched.id === reuseId);
+  if (matched.client_instance_id && !matchedByReuseId) return undefined;
+  if (devices.some((d) => d.id !== matched.id && d.client_instance_id === clientId)) {
+    return undefined;
+  }
+  return clientId;
+}
+
 export function buildNewWorkspace(userId?: string, nowIso = new Date().toISOString()): WorkspaceRecord {
   return {
     id: randomUUID(),
