@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { CLIENT_ID_COOKIE_NAME, SHARED_DEVICE_COOKIE_NAME } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken, encodeAuthToken } from '@/lib/mvp/auth';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
-import { getWorkspaceState } from '@/lib/mvp/workspace-store';
+import { getWorkspaceState, removeWorkspaceDevice } from '@/lib/mvp/workspace-store';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 
 export async function GET() {
@@ -102,6 +102,15 @@ export async function POST(req: Request) {
 export async function DELETE() {
   const cookieStore = await cookies();
   const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
+  const wsSession = decodeSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  if (isSharedDevice && wsSession) {
+    await removeWorkspaceDevice(
+      wsSession.workspaceId,
+      wsSession.deviceId,
+      wsSession.deviceId,
+      { allowLastDevice: true }
+    ).catch(() => undefined);
+  }
   const res = NextResponse.json({ ok: true });
   res.cookies.delete(AUTH_COOKIE_NAME);
   res.cookies.delete(SESSION_COOKIE_NAME);

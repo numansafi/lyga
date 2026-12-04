@@ -853,4 +853,52 @@ describe('SupabaseWorkspaceAdapter', () => {
       { ok: true }
     );
   });
+
+  it('allows allowLastDevice removal only on account-backed workspaces', async () => {
+    const db = createFakeSupabase();
+    const adapter = new SupabaseWorkspaceAdapter(db.client);
+
+    // Anonymous workspace rejects allowLastDevice
+    const anon = await adapter.createWorkspaceWithDevice('Windows PC · Edge');
+    assert.deepEqual(
+      await adapter.removeWorkspaceDevice(anon.workspace.id, anon.device.id, anon.device.id, {
+        allowLastDevice: true,
+      }),
+      { ok: false, reason: 'last_device' }
+    );
+
+    // Account-backed workspace allows allowLastDevice removal and re-attaches without (2)
+    const attached = await adapter.resolveOrAttachUserWorkspace(
+      'user-supa-shared-1',
+      'Windows PC · Edge',
+      undefined,
+      'supa_shared_cid_1'
+    );
+    assert.equal(attached.ok, true);
+    if (!attached.ok) return;
+
+    assert.deepEqual(
+      await adapter.removeWorkspaceDevice(attached.workspace.id, attached.deviceId, attached.deviceId),
+      { ok: false, reason: 'last_device' }
+    );
+    const removed = await adapter.removeWorkspaceDevice(
+      attached.workspace.id,
+      attached.deviceId,
+      attached.deviceId,
+      { allowLastDevice: true }
+    );
+    assert.equal(removed.ok, true);
+
+    const reAttached = await adapter.resolveOrAttachUserWorkspace(
+      'user-supa-shared-1',
+      'Windows PC · Edge',
+      undefined,
+      'supa_shared_cid_2'
+    );
+    assert.equal(reAttached.ok, true);
+    if (!reAttached.ok) return;
+    assert.equal(reAttached.devices.length, 1);
+    assert.equal(reAttached.devices[0]?.label, 'Windows PC · Edge');
+    assert.notEqual(reAttached.deviceId, attached.deviceId);
+  });
 });

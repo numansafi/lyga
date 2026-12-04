@@ -48,7 +48,6 @@ export async function POST(req: Request) {
     }
 
     const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
-    const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
 
     const res = NextResponse.json({
       ok: true,
@@ -62,13 +61,14 @@ export async function POST(req: Request) {
         workspaceId: result.workspace.id,
         deviceId: result.device.id,
       },
-      isSharedDevice
+      false
     );
     setClientIdCookie(
       res,
       result.device.client_instance_id ?? assignedClientId,
-      isSharedDevice
+      false
     );
+    res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
 
     if (auth && (!result.workspace.user_id || auth.userId !== result.workspace.user_id)) {
       res.cookies.delete(AUTH_COOKIE_NAME);

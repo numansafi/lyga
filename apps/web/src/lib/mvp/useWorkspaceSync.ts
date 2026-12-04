@@ -19,13 +19,18 @@ import {
   type DecryptedItemMeta,
 } from '@/lib/mvp/crypto';
 import {
+  buildDeviceAttachParams,
   detectDeviceName,
-  getOrCreateBrowserInstanceId,
-  getStoredDeviceId,
   setStoredDeviceId,
 } from '@/lib/mvp/device-label';
 import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
-import { getWorkspaceKey, saveWorkspaceKey } from '@/lib/mvp/key-store';
+import {
+  clearSharedDeviceSessionState,
+  getWorkspaceKey,
+  saveWorkspaceKey,
+  setSharedDeviceMode,
+} from '@/lib/mvp/key-store';
+import { clearVideoStreams } from '@/lib/mvp/sw-preview-client';
 import {
   subscribeWorkspaceRealtime,
   type WorkspaceRealtimeHandle,
@@ -181,6 +186,10 @@ export function useWorkspaceSync({
         setDeviceCount(data.devices.length);
         setUsedBytes(data.usedBytes);
 
+        if (typeof data.isSharedDevice === 'boolean') {
+          setSharedDeviceMode(data.isSharedDevice);
+        }
+
         let wmk = await getWorkspaceKey(data.workspace.id);
         if (!wmk) {
           if (data.items.length > 0 || data.devices.length > 1 || data.workspace.hasWrappedKey) {
@@ -263,13 +272,7 @@ export function useWorkspaceSync({
       const task = (async () => {
         try {
           const startedEpoch = mutationEpochRef.current;
-          const knownDeviceId = getStoredDeviceId();
-          const clientId = getOrCreateBrowserInstanceId();
-          const wsParams = new URLSearchParams();
-          if (knownDeviceId) wsParams.set('deviceId', knownDeviceId);
-          if (clientId) wsParams.set('clientId', clientId);
-          wsParams.set('label', detectDeviceName());
-          const wsQuery = wsParams.toString();
+          const wsQuery = buildDeviceAttachParams().toString();
           const wsUrl = wsQuery ? `/api/mvp/workspace?${wsQuery}` : '/api/mvp/workspace';
           const res = await fetch(wsUrl, {
             cache: 'no-store',
@@ -300,11 +303,13 @@ export function useWorkspaceSync({
         }
         if (res.status === 401) {
           const err = (await res.json().catch(() => null)) as { code?: string } | null;
+          setWorkspace(null);
+          await clearVideoStreams().catch(() => undefined);
+          await clearSharedDeviceSessionState().catch(() => undefined);
           if (err?.code === 'AUTH_REQUIRED') {
             router.replace('/login');
             return;
           }
-          setWorkspace(null);
           await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
           router.replace('/login?disconnected=1');
           return;

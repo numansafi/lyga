@@ -12,7 +12,7 @@ import {
   getStoredDeviceId,
   setStoredDeviceId,
 } from '@/lib/mvp/device-label';
-import { saveWorkspaceKey } from '@/lib/mvp/key-store';
+import { saveWorkspaceKey, setSharedDeviceMode } from '@/lib/mvp/key-store';
 import styles from './Pair.module.css';
 
 export default function PairPage() {
@@ -84,6 +84,7 @@ export default function PairPage() {
         if (data.deviceId) {
           setStoredDeviceId(data.deviceId);
         }
+        setSharedDeviceMode(false);
         await saveWorkspaceKey(data.workspaceId, wmk);
         if (!active) return;
         router.replace('/app');

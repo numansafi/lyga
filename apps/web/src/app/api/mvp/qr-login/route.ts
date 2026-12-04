@@ -86,7 +86,13 @@ export async function GET(req: Request) {
     });
 
     const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
-    const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
+    const sharedParam = url.searchParams.get('sharedDevice');
+    const isSharedDevice =
+      sharedParam === '1'
+        ? true
+        : sharedParam === '0'
+          ? false
+          : cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
 
     setSessionCookie(
       res,
@@ -101,6 +107,17 @@ export async function GET(req: Request) {
       paired.device.client_instance_id ?? assignedClientId,
       isSharedDevice
     );
+
+    if (isSharedDevice) {
+      res.cookies.set(SHARED_DEVICE_COOKIE_NAME, '1', {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        path: '/',
+      });
+    } else {
+      res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
+    }
 
     if (auth && (!paired.workspace.user_id || auth.userId !== paired.workspace.user_id)) {
       res.cookies.delete(AUTH_COOKIE_NAME);

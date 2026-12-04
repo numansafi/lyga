@@ -12,7 +12,10 @@ import {
   wrapWorkspaceKey,
   type WrappedWorkspaceKey,
 } from '@/lib/mvp/crypto';
-import { detectDeviceName, getOrCreateBrowserInstanceId } from '@/lib/mvp/device-label';
+import {
+  buildDeviceAttachParams,
+  setStoredDeviceId,
+} from '@/lib/mvp/device-label';
 import { getWorkspaceKey, saveWorkspaceKey, setSharedDeviceMode } from '@/lib/mvp/key-store';
 import { useQrLoginSession } from '@/lib/mvp/use-qr-login';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
@@ -62,7 +65,7 @@ export default function LoginPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [secondaryLoading, setSecondaryLoading] = useState(false);
-  const [sharedDevice, setSharedDevice] = useState(true);
+  const [sharedDevice, setSharedDevice] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [isDesktopQr, setIsDesktopQr] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -71,6 +74,7 @@ export default function LoginPage() {
   const redirectTimerRef = useRef<number | null>(null);
   const { qrUrl, qrExpired, startQrSession } = useQrLoginSession({
     enabled: isDesktopQr,
+    sharedDevice,
     onApproved: () => {
       setQrPaired(true);
       redirectTimerRef.current = window.setTimeout(() => router.replace('/app'), 320);
@@ -155,18 +159,7 @@ export default function LoginPage() {
 
   const syncWrappedKeyForPasswordAuth = async (passwordForWrap: string) => {
     try {
-      let knownDeviceId = '';
-      try {
-        knownDeviceId = window.localStorage.getItem('lyga_last_device_id')?.trim() ?? '';
-      } catch {
-        knownDeviceId = '';
-      }
-      const clientId = getOrCreateBrowserInstanceId();
-      const keyParams = new URLSearchParams();
-      if (knownDeviceId) keyParams.set('deviceId', knownDeviceId);
-      if (clientId) keyParams.set('clientId', clientId);
-      keyParams.set('label', detectDeviceName());
-      const keyQuery = keyParams.toString();
+      const keyQuery = buildDeviceAttachParams().toString();
       const keyUrl = keyQuery ? `/api/mvp/workspace/key?${keyQuery}` : '/api/mvp/workspace/key';
       const keyRes = await fetch(keyUrl, { cache: 'no-store' });
       if (!keyRes.ok) return;
@@ -179,11 +172,7 @@ export default function LoginPage() {
       };
       if (!data.workspaceId) return;
       if (data.deviceId) {
-        try {
-          window.localStorage.setItem('lyga_last_device_id', data.deviceId);
-        } catch {
-          // ignore storage restriction
-        }
+        setStoredDeviceId(data.deviceId);
       }
 
       const localWmk = await getWorkspaceKey(data.workspaceId);

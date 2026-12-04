@@ -134,6 +134,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [filter, setFilter] = useState<TabFilter>('all');
   const [externalLinkPreviews, setExternalLinkPreviews] = useState(false);
 
+  useIsomorphicLayoutEffect(() => {
+    if (typeof initialPayload?.isSharedDevice === 'boolean') {
+      setSharedDeviceMode(initialPayload.isSharedDevice);
+    }
+  }, [initialPayload?.isSharedDevice]);
+
   useEffect(() => {
     setExternalLinkPreviews(getExternalLinkPreviewsEnabled());
     try {
@@ -896,11 +902,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     }
     await clearVideoStreams().catch(() => undefined);
     if (isSharedDeviceMode()) {
-      if (deviceId) {
-        await fetch(`/api/mvp/devices?id=${encodeURIComponent(deviceId)}`, {
-          method: 'DELETE',
-        }).catch(() => undefined);
-      }
       if (workspace?.id) {
         await deleteWorkspaceKey(workspace.id).catch(() => undefined);
       }
@@ -909,7 +910,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
     await fetch('/api/auth/session', { method: 'DELETE' });
     router.replace('/login');
-  }, [deviceId, router, workspace?.id]);
+  }, [router, workspace?.id]);
 
   const storageSummary = useMemo(
     () => `${formatStorageBytes(usedBytes)} / ${formatStorageBytes(workspaceLimits.maxStorageBytes)}`,

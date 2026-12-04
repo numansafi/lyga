@@ -59,10 +59,14 @@ export async function GET(req: Request) {
     }
 
     if (snapshot.status === 'disconnected') {
+      const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
       const res = NextResponse.json({ error: 'Device disconnected.' }, { status: 401 });
       res.cookies.delete(SESSION_COOKIE_NAME);
       res.cookies.delete(AUTH_COOKIE_NAME);
       res.cookies.delete(SHARED_DEVICE_COOKIE_NAME);
+      if (isSharedDevice) {
+        res.cookies.delete(CLIENT_ID_COOKIE_NAME);
+      }
       return res;
     }
 
@@ -111,6 +115,7 @@ export async function GET(req: Request) {
         { status: 403 }
       );
     }
+    const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
     const res = NextResponse.json(
       {
         workspace: sanitizeWorkspace(result.workspace),
@@ -119,11 +124,11 @@ export async function GET(req: Request) {
         usedBytes: result.usedBytes,
         userEmail: auth.email,
         deviceId: result.deviceId,
+        isSharedDevice,
       },
       { headers: { 'Cache-Control': 'private, no-cache' } }
     );
 
-    const isSharedDevice = cookieStore.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
     setSessionCookie(
       res,
       {

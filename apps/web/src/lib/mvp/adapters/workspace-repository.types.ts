@@ -144,7 +144,8 @@ export interface WorkspaceRepository {
   removeWorkspaceDevice(
     workspaceId: string,
     requesterDeviceId: string,
-    targetDeviceId: string
+    targetDeviceId: string,
+    options?: { allowLastDevice?: boolean }
   ): Promise<RemoveDeviceResult>;
   renameWorkspaceDevice(
     workspaceId: string,

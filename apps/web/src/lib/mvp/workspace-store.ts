@@ -130,12 +130,14 @@ export async function updateFeedItem(input: UpdateFeedItemInput): Promise<FeedIt
 export async function removeWorkspaceDevice(
   workspaceId: string,
   requesterDeviceId: string,
-  targetDeviceId: string
+  targetDeviceId: string,
+  options?: { allowLastDevice?: boolean }
 ): Promise<RemoveDeviceResult> {
   return getWorkspaceRepository().removeWorkspaceDevice(
     workspaceId,
     requesterDeviceId,
-    targetDeviceId
+    targetDeviceId,
+    options
   );
 }
 

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@mantine/core';
 import { Check, Eye, EyeOff, Lock, X } from 'lucide-react';
 import { wrapWorkspaceKey } from '@/lib/mvp/crypto';
+import { buildDeviceAttachParams, setStoredDeviceId } from '@/lib/mvp/device-label';
 import { getWorkspaceKey } from '@/lib/mvp/key-store';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import loginStyles from '../login/Login.module.css';
@@ -68,9 +69,14 @@ export default function ResetPasswordPage() {
         return;
       }
       try {
-        const keyRes = await fetch('/api/mvp/workspace/key', { cache: 'no-store' });
+        const keyQuery = buildDeviceAttachParams().toString();
+        const keyUrl = keyQuery ? `/api/mvp/workspace/key?${keyQuery}` : '/api/mvp/workspace/key';
+        const keyRes = await fetch(keyUrl, { cache: 'no-store' });
         if (keyRes.ok) {
-          const data = (await keyRes.json()) as { workspaceId?: string };
+          const data = (await keyRes.json()) as { workspaceId?: string; deviceId?: string };
+          if (data.deviceId) {
+            setStoredDeviceId(data.deviceId);
+          }
           if (data.workspaceId) {
             const localWmk = await getWorkspaceKey(data.workspaceId);
             if (localWmk) {

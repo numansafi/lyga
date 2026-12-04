@@ -119,6 +119,17 @@ export function detectDeviceName(): string {
   return detectDeviceNameFromUserAgent(navigator.userAgent, isStandalonePwa());
 }
 
+/** Build query parameters (`deviceId`, `clientId`, `label`) for attaching or resolving this browser's device row. */
+export function buildDeviceAttachParams(): URLSearchParams {
+  const params = new URLSearchParams();
+  const knownDeviceId = getStoredDeviceId();
+  const clientId = getOrCreateBrowserInstanceId();
+  if (knownDeviceId) params.set('deviceId', knownDeviceId);
+  if (clientId) params.set('clientId', clientId);
+  params.set('label', detectDeviceName());
+  return params;
+}
+
 export function saveDeviceName(deviceId: string, name: string): string {
   const clean = name.trim().slice(0, 32) || detectDeviceName();
   if (typeof window !== 'undefined') {
