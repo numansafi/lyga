@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button, Loader } from '@mantine/core';
 import { Check, Laptop, Lock } from 'lucide-react';
+import { buildDeviceAttachParams, setStoredDeviceId } from '@/lib/mvp/device-label';
 import { getWorkspaceKey } from '@/lib/mvp/key-store';
 import { encryptWmkForQr } from '@/lib/mvp/qr-crypto';
 import styles from '../pair/Pair.module.css';
@@ -55,7 +56,9 @@ export default function QrApprovePage() {
         setChallengeId(id);
         setPublicKeyB64(pk);
 
-        const res = await fetch('/api/mvp/workspace', { cache: 'no-store' });
+        const wsQuery = buildDeviceAttachParams().toString();
+        const wsUrl = wsQuery ? `/api/mvp/workspace?${wsQuery}` : '/api/mvp/workspace';
+        const res = await fetch(wsUrl, { cache: 'no-store' });
         if (!res.ok) {
           if (!active) return;
           setStatus('error');
@@ -67,6 +70,9 @@ export default function QrApprovePage() {
         if (!active) return;
         setWorkspaceId(data.workspace.id);
         setCurrentDeviceId(data.deviceId ?? '');
+        if (data.deviceId) {
+          setStoredDeviceId(data.deviceId);
+        }
         setMaxDevices(data.workspace.max_devices ?? 2);
         setDevices(Array.isArray(data.devices) ? data.devices : []);
         setStatus('ready');

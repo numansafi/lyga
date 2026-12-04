@@ -474,10 +474,12 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
   async removeWorkspaceDevice(
     workspaceId: string,
     requesterDeviceId: string,
-    targetDeviceId: string
+    targetDeviceId: string,
+    options?: { allowLastDevice?: boolean }
   ): Promise<RemoveDeviceResult> {
     return localMvpStore.withLock(async () => {
       const data = await localMvpStore.read();
+      const ws = data.workspaces.find((w) => w.id === workspaceId);
       const wsDevices = data.devices.filter((d) => d.workspace_id === workspaceId);
       if (!wsDevices.some((d) => d.id === requesterDeviceId)) {
         return { ok: false, reason: 'unauthorized' };
@@ -485,7 +487,7 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
       if (!wsDevices.some((d) => d.id === targetDeviceId)) {
         return { ok: false, reason: 'not_found' };
       }
-      if (wsDevices.length <= 1) {
+      if (wsDevices.length <= 1 && !(options?.allowLastDevice === true && Boolean(ws?.user_id))) {
         return { ok: false, reason: 'last_device' };
       }
 
@@ -493,7 +495,6 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
         (d) => !(d.id === targetDeviceId && d.workspace_id === workspaceId)
       );
       const nextPairCode = generatePairCode();
-      const ws = data.workspaces.find((w) => w.id === workspaceId);
       if (ws) {
         ws.pair_code = nextPairCode;
       }

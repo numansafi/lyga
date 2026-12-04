@@ -7,15 +7,16 @@ import {
   getStoredDeviceId,
   setStoredDeviceId,
 } from './device-label';
-import { saveWorkspaceKey } from './key-store';
+import { saveWorkspaceKey, setSharedDeviceMode } from './key-store';
 import { createEphemeralQrKey, decryptWmkFromQr } from './qr-crypto';
 
 export function useQrLoginSession(opts: {
   enabled: boolean;
+  sharedDevice?: boolean;
   onApproved: () => void;
   onError: (msg: string) => void;
 }) {
-  const { enabled, onApproved, onError } = opts;
+  const { enabled, sharedDevice = false, onApproved, onError } = opts;
   const [qrUrl, setQrUrl] = useState('');
   const [qrExpired, setQrExpired] = useState(false);
   const [qrChallenge, setQrChallenge] = useState<{
@@ -24,8 +25,10 @@ export function useQrLoginSession(opts: {
     qrKey: string;
   } | null>(null);
   const sessionSeqRef = useRef(0);
+  const sharedDeviceRef = useRef(sharedDevice);
   const onApprovedRef = useRef(onApproved);
   const onErrorRef = useRef(onError);
+  sharedDeviceRef.current = sharedDevice;
   onApprovedRef.current = onApproved;
   onErrorRef.current = onError;
 
@@ -74,8 +77,9 @@ export function useQrLoginSession(opts: {
         const clientId = getOrCreateBrowserInstanceId();
         const deviceParam = knownDeviceId ? `&deviceId=${encodeURIComponent(knownDeviceId)}` : '';
         const clientParam = clientId ? `&clientId=${encodeURIComponent(clientId)}` : '';
+        const sharedParam = `&sharedDevice=${sharedDeviceRef.current ? '1' : '0'}`;
         const res = await fetch(
-          `/api/mvp/qr-login?id=${encodeURIComponent(qrChallenge.id)}&secret=${encodeURIComponent(qrChallenge.secret)}&label=${label}${deviceParam}${clientParam}`,
+          `/api/mvp/qr-login?id=${encodeURIComponent(qrChallenge.id)}&secret=${encodeURIComponent(qrChallenge.secret)}&label=${label}${deviceParam}${clientParam}${sharedParam}`,
           { cache: 'no-store' }
         );
         const data = (await res.json().catch(() => null)) as
@@ -98,6 +102,7 @@ export function useQrLoginSession(opts: {
           try {
             const wmk = await decryptWmkFromQr(data.encryptedWmk, qrChallenge.qrKey, qrChallenge.id);
             if (!active) return;
+            setSharedDeviceMode(Boolean(sharedDeviceRef.current));
             await saveWorkspaceKey(data.workspaceId, wmk);
             if (!active) return;
             if (data.deviceId) {

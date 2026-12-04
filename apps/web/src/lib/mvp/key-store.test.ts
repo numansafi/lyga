@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  clearSharedDeviceSessionState,
   deleteWorkspaceKey,
   getWorkspaceKey,
   isSharedDeviceMode,
@@ -55,6 +56,82 @@ describe('mvp key-store memory fallback', () => {
         Object.defineProperty(globalThis, 'sessionStorage', prevDesc);
       } else {
         delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+      }
+    }
+  });
+
+  it('clears sessionStorage, memory fallback, device identity, and pins in clearSharedDeviceSessionState()', async () => {
+    const prevSessionDesc = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+    const prevLocalDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const makeMapStorage = () => {
+      const store = new Map<string, string>();
+      return {
+        store,
+        api: {
+          get length() {
+            return store.size;
+          },
+          key: (index: number) => Array.from(store.keys())[index] ?? null,
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => {
+            store.set(k, v);
+          },
+          removeItem: (k: string) => {
+            store.delete(k);
+          },
+          clear: () => {
+            store.clear();
+          },
+        },
+      };
+    };
+
+    const session = makeMapStorage();
+    const local = makeMapStorage();
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      writable: true,
+      value: session.api,
+    });
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      writable: true,
+      value: local.api,
+    });
+
+    try {
+      // No-op when not in shared-device mode
+      setSharedDeviceMode(false);
+      local.api.setItem('lyga_browser_id', 'browser_keep_personal_01');
+      await clearSharedDeviceSessionState();
+      assert.equal(local.store.get('lyga_browser_id'), 'browser_keep_personal_01');
+
+      // Shared mode wipes keys, identity, prefs, and pins cleanly
+      setSharedDeviceMode(true);
+      await saveWorkspaceKey('ws-clear-1', 'wmk-clear-secret');
+      local.api.setItem('lyga_last_device_id', 'dev-clear-1');
+      local.api.setItem('lyga_external_link_previews', '1');
+      local.api.setItem('lyga:pinned:ws-clear-1', '["item-1"]');
+
+      await clearSharedDeviceSessionState();
+
+      assert.equal(isSharedDeviceMode(), false);
+      assert.equal(session.store.size, 0);
+      assert.equal(await getWorkspaceKey('ws-clear-1'), null);
+      assert.equal(local.store.has('lyga_browser_id'), false);
+      assert.equal(local.store.has('lyga_last_device_id'), false);
+      assert.equal(local.store.has('lyga_external_link_previews'), false);
+      assert.equal(local.store.has('lyga:pinned:ws-clear-1'), false);
+    } finally {
+      if (prevSessionDesc) {
+        Object.defineProperty(globalThis, 'sessionStorage', prevSessionDesc);
+      } else {
+        delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+      }
+      if (prevLocalDesc) {
+        Object.defineProperty(globalThis, 'localStorage', prevLocalDesc);
+      } else {
+        delete (globalThis as { localStorage?: unknown }).localStorage;
       }
     }
   });

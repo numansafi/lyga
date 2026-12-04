@@ -759,4 +759,56 @@ describe('mvp session & workspace-store', () => {
     assert.equal(guarded.device.id, first.deviceId);
     assert.equal(guarded.device.client_instance_id, 'fresh_client_id_0003');
   });
+
+  it('allows allowLastDevice removal only on account-backed workspaces so shared sign-out leaves no duplicate', async () => {
+    const {
+      createWorkspaceWithDevice,
+      removeWorkspaceDevice,
+      resolveOrAttachUserWorkspace,
+    } = await import('./workspace-store.ts');
+
+    // Anonymous workspace must still reject allowLastDevice
+    const anon = await createWorkspaceWithDevice('Windows PC · Edge');
+    assert.deepEqual(
+      await removeWorkspaceDevice(anon.workspace.id, anon.device.id, anon.device.id, {
+        allowLastDevice: true,
+      }),
+      { ok: false, reason: 'last_device' }
+    );
+
+    // Account-backed workspace: standard call rejects last_device, allowLastDevice removes cleanly
+    const attached = await resolveOrAttachUserWorkspace(
+      'user-shared-last-1',
+      'Windows PC · Edge',
+      undefined,
+      'shared_client_id_0001'
+    );
+    assert.equal(attached.ok, true);
+    if (!attached.ok) return;
+
+    assert.deepEqual(
+      await removeWorkspaceDevice(attached.workspace.id, attached.deviceId, attached.deviceId),
+      { ok: false, reason: 'last_device' }
+    );
+    const removed = await removeWorkspaceDevice(
+      attached.workspace.id,
+      attached.deviceId,
+      attached.deviceId,
+      { allowLastDevice: true }
+    );
+    assert.equal(removed.ok, true);
+
+    // Re-attaching with a brand-new clientId creates 1 clean device with no (2) suffix
+    const reAttached = await resolveOrAttachUserWorkspace(
+      'user-shared-last-1',
+      'Windows PC · Edge',
+      undefined,
+      'shared_client_id_0002'
+    );
+    assert.equal(reAttached.ok, true);
+    if (!reAttached.ok) return;
+    assert.equal(reAttached.devices.length, 1);
+    assert.equal(reAttached.devices[0]?.label, 'Windows PC · Edge');
+    assert.notEqual(reAttached.deviceId, attached.deviceId);
+  });
 });

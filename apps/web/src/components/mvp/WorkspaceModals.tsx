@@ -601,12 +601,23 @@ export function SecurityModal({
 
     setUpdatingPw(true);
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        setPwError('Sign in with your email and password on this browser to change your password.');
+        return;
+      }
+
       const { error } = await supabase.auth.updateUser({
         password,
         current_password: currentPassword,
       });
       if (error) {
-        setPwError(error.message);
+        const msg = error.message.toLowerCase();
+        if (msg.includes('auth session missing')) {
+          setPwError('Sign in with your email and password on this browser to change your password.');
+        } else {
+          setPwError(error.message);
+        }
         return;
       }
 
