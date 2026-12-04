@@ -27,7 +27,6 @@ export interface WorkspaceAccountMenuProps {
   workspacePlan?: WorkspaceRecord['plan'];
   storageSummary?: string;
   recoveryBackedUp?: boolean;
-  sharedDeviceMode?: boolean;
   deferredInstallPrompt: BeforeInstallPromptLike | null;
   onInstallPwa: () => void;
   pairUrl: string;
@@ -57,7 +56,6 @@ export function WorkspaceAccountMenu({
   workspacePlan,
   storageSummary,
   recoveryBackedUp = false,
-  sharedDeviceMode = false,
   deferredInstallPrompt,
   onInstallPwa,
   pairUrl,
@@ -264,19 +262,14 @@ export function WorkspaceAccountMenu({
           <button
             type="button"
             role="menuitem"
-            className={`${styles.accountPopBtn} ${sharedDeviceMode ? styles.accountPopBtnMultiline : ''}`}
+            className={styles.accountPopBtn}
             onClick={() => {
               setAccountMenuOpen(false);
               onSignOut();
             }}
           >
             <LogOut size={15} className={styles.accountPopIcon} aria-hidden="true" />
-            <span className={styles.accountPopSignOutCol}>
-              <span>Sign out</span>
-              {sharedDeviceMode && (
-                <span className={styles.accountPopSub}>Clears key from this browser</span>
-              )}
-            </span>
+            <span>Sign out</span>
           </button>
         </div>
       )}

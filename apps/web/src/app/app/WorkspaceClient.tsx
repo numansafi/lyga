@@ -896,6 +896,11 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     }
     await clearVideoStreams().catch(() => undefined);
     if (isSharedDeviceMode()) {
+      if (deviceId) {
+        await fetch(`/api/mvp/devices?id=${encodeURIComponent(deviceId)}`, {
+          method: 'DELETE',
+        }).catch(() => undefined);
+      }
       if (workspace?.id) {
         await deleteWorkspaceKey(workspace.id).catch(() => undefined);
       }
@@ -904,7 +909,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
     await fetch('/api/auth/session', { method: 'DELETE' });
     router.replace('/login');
-  }, [router, workspace?.id]);
+  }, [deviceId, router, workspace?.id]);
 
   const storageSummary = useMemo(
     () => `${formatStorageBytes(usedBytes)} / ${formatStorageBytes(workspaceLimits.maxStorageBytes)}`,
@@ -919,7 +924,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       workspacePlan: workspace?.plan,
       storageSummary,
       recoveryBackedUp,
-      sharedDeviceMode: isSharedDeviceMode(),
       deferredInstallPrompt,
       onInstallPwa: () => void latestActionsRef.current.handleInstallPwa(),
       pairUrl,
