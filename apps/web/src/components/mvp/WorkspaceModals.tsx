@@ -538,6 +538,7 @@ export function SecurityModal({
   onCopyRecoveryLink: () => void;
 }) {
   const [pwExpanded, setPwExpanded] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -547,6 +548,7 @@ export function SecurityModal({
 
   const resetPwState = () => {
     setPwExpanded(false);
+    setCurrentPassword('');
     setPassword('');
     setConfirmPassword('');
     setShowPassword(false);
@@ -565,6 +567,10 @@ export function SecurityModal({
     setPwError(null);
     setPwSuccess(null);
 
+    if (!currentPassword) {
+      setPwError('Enter your current password.');
+      return;
+    }
     if (password.length < 8) {
       setPwError('Password must be at least 8 characters.');
       return;
@@ -576,6 +582,10 @@ export function SecurityModal({
       !/[^A-Za-z0-9]/.test(password)
     ) {
       setPwError('Include uppercase, lowercase, a number, and a symbol.');
+      return;
+    }
+    if (password === currentPassword) {
+      setPwError('New password must be different from your current password.');
       return;
     }
     if (confirmPassword !== password) {
@@ -591,7 +601,10 @@ export function SecurityModal({
 
     setUpdatingPw(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password });
+      const { error } = await supabase.auth.updateUser({
+        password,
+        current_password: currentPassword,
+      });
       if (error) {
         setPwError(error.message);
         return;
@@ -662,6 +675,21 @@ export function SecurityModal({
 
           {pwExpanded && (
             <form className={styles.securityPwForm} onSubmit={(e) => void handlePasswordSubmit(e)} noValidate>
+              <div className={styles.securityPwField}>
+                <label htmlFor="security-current-password" className={styles.securityPwLabel}>
+                  Current password
+                </label>
+                <input
+                  id="security-current-password"
+                  type={showPassword ? 'text' : 'password'}
+                  className={styles.modalInput}
+                  placeholder="Enter current password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.currentTarget.value)}
+                />
+              </div>
+
               <div className={styles.securityPwField}>
                 <label htmlFor="security-new-password" className={styles.securityPwLabel}>
                   New password
