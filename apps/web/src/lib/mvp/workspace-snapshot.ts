@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '../supabase-admin.ts';
+import { SHARED_DEVICE_COOKIE_NAME } from './api-context.ts';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from './auth.ts';
 import type { DeviceRecord, FeedItemRecord, WorkspaceRecord } from './constants.ts';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from './session.ts';
@@ -12,6 +13,7 @@ export interface InitialWorkspacePayload {
   usedBytes: number;
   userEmail: string | null;
   deviceId: string;
+  isSharedDevice?: boolean;
 }
 
 export type WorkspaceSnapshotResult =
@@ -83,6 +85,7 @@ export async function loadSessionWorkspaceSnapshot(
           }
         }
       }
+      const isSharedDevice = cookieReader.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
       return {
         status: 'ready',
         payload: {
@@ -92,6 +95,7 @@ export async function loadSessionWorkspaceSnapshot(
           usedBytes: state.usedBytes,
           userEmail,
           deviceId: session.deviceId,
+          isSharedDevice,
         },
       };
     }

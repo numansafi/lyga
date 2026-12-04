@@ -32,6 +32,7 @@ import {
   buildDeviceOptions,
   computeVaultBreakdown,
   countFeedKinds,
+  formatStorageBytes,
   parseTabFilter,
   type DecryptedFeedItem,
   type TabFilter,
@@ -89,6 +90,14 @@ const EditItemModal = dynamic(
   () => import('@/components/mvp/WorkspaceModals').then((m) => m.EditItemModal),
   { ssr: false }
 );
+const SettingsModal = dynamic(
+  () => import('@/components/mvp/WorkspaceModals').then((m) => m.SettingsModal),
+  { ssr: false }
+);
+const SecurityModal = dynamic(
+  () => import('@/components/mvp/WorkspaceModals').then((m) => m.SecurityModal),
+  { ssr: false }
+);
 
 interface WorkspaceClientProps {
   initialPayload?: InitialWorkspacePayload | null;
@@ -124,6 +133,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [pairUrl, setPairUrl] = useState('');
   const [filter, setFilter] = useState<TabFilter>('all');
   const [externalLinkPreviews, setExternalLinkPreviews] = useState(false);
+
+  useIsomorphicLayoutEffect(() => {
+    if (typeof initialPayload?.isSharedDevice === 'boolean') {
+      setSharedDeviceMode(initialPayload.isSharedDevice);
+    }
+  }, [initialPayload?.isSharedDevice]);
 
   useEffect(() => {
     setExternalLinkPreviews(getExternalLinkPreviewsEnabled());
@@ -193,6 +208,9 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   );
   const qrInitializedRef = useRef(Boolean(initialPayload && initialPayload.devices.length >= 2));
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
+  const [recoveryBackedUp, setRecoveryBackedUp] = useState(false);
   const [exportingZip, setExportingZip] = useState(false);
   const [clearFeedOpen, setClearFeedOpen] = useState(false);
   const [clearingFeed, setClearingFeed] = useState(false);
@@ -291,6 +309,15 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       setShowQr(false);
     }
   }, [workspaceId, devices.length]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    try {
+      setRecoveryBackedUp(window.localStorage.getItem(`lyga_recovery_backed_up:${workspaceId}`) === '1');
+    } catch {
+      setRecoveryBackedUp(false);
+    }
+  }, [workspaceId]);
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -885,12 +912,19 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     router.replace('/login');
   }, [router, workspace?.id]);
 
+  const storageSummary = useMemo(
+    () => `${formatStorageBytes(usedBytes)} / ${formatStorageBytes(workspaceLimits.maxStorageBytes)}`,
+    [usedBytes, workspaceLimits.maxStorageBytes]
+  );
+
   const commonMenuProps = useMemo(
     () => ({
       accountMenuOpen,
       setAccountMenuOpen,
       userEmail,
       workspacePlan: workspace?.plan,
+      storageSummary,
+      recoveryBackedUp,
       deferredInstallPrompt,
       onInstallPwa: () => void latestActionsRef.current.handleInstallPwa(),
       pairUrl,
@@ -898,6 +932,14 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onCopyRecoveryLink: () => {
         copyToClipboard(pairUrl, () => {
           setRecoveryCopied(true);
+          setRecoveryBackedUp(true);
+          if (workspace?.id) {
+            try {
+              window.localStorage.setItem(`lyga_recovery_backed_up:${workspace.id}`, '1');
+            } catch {
+              // ignore storage errors
+            }
+          }
           if (recoveryTimerRef.current !== null) window.clearTimeout(recoveryTimerRef.current);
           recoveryTimerRef.current = window.setTimeout(() => setRecoveryCopied(false), 1600);
         });
@@ -905,6 +947,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       itemsCount: summaryItems.length,
       exportingZip,
       onExportZip: () => void latestActionsRef.current.handleExportZip(),
+      onOpenSettings: () => setSettingsModalOpen(true),
+      onOpenSecurity: () => setSecurityModalOpen(true),
       onOpenFeedback: () => setFeedbackOpen(true),
       onManageBilling: () => void latestActionsRef.current.handleManageBilling(),
       onOpenUpgradeModal: () => setUpgradeModalOpen(true),
@@ -926,8 +970,11 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       handleToggleExternalLinkPreviews,
       summaryItems.length,
       pairUrl,
+      recoveryBackedUp,
       recoveryCopied,
+      storageSummary,
       userEmail,
+      workspace?.id,
       workspace?.plan,
     ]
   );
@@ -1464,6 +1511,35 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       </main>
 
       <WorkspaceRailPanel />
+
+      {settingsModalOpen && (
+        <SettingsModal
+          opened={settingsModalOpen}
+          onClose={() => setSettingsModalOpen(false)}
+          userEmail={userEmail}
+          workspacePlan={workspace?.plan}
+          storageSummary={storageSummary}
+          externalLinkPreviews={externalLinkPreviews}
+          onToggleExternalLinkPreviews={handleToggleExternalLinkPreviews}
+          itemsCount={summaryItems.length}
+          exportingZip={exportingZip}
+          onExportZip={() => void latestActionsRef.current.handleExportZip()}
+          onOpenClearFeed={() => setClearFeedOpen(true)}
+          onOpenDeleteAccount={() => setDeleteAccountOpen(true)}
+        />
+      )}
+
+      {securityModalOpen && (
+        <SecurityModal
+          opened={securityModalOpen}
+          onClose={() => setSecurityModalOpen(false)}
+          workspaceId={workspace?.id}
+          pairUrl={pairUrl}
+          recoveryCopied={recoveryCopied}
+          recoveryBackedUp={recoveryBackedUp}
+          onCopyRecoveryLink={commonMenuProps.onCopyRecoveryLink}
+        />
+      )}
 
       {feedbackOpen && (
         <FeedbackModal

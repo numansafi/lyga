@@ -2,18 +2,14 @@
 
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import {
-  Archive,
-  Check,
+  ChevronsUpDown,
+  CreditCard,
   Download,
-  Eraser,
-  Link2,
   LogOut,
   MessageSquare,
+  Settings,
   ShieldCheck,
-  Sparkles,
-  UserX,
 } from 'lucide-react';
-import { PLANS } from '@/lib/pricingplan';
 import { type WorkspaceRecord } from '@/lib/mvp/constants';
 import styles from '@/app/app/Workspace.module.css';
 
@@ -29,6 +25,8 @@ export interface WorkspaceAccountMenuProps {
   setAccountMenuOpen: Dispatch<SetStateAction<boolean>>;
   userEmail: string | null;
   workspacePlan?: WorkspaceRecord['plan'];
+  storageSummary?: string;
+  recoveryBackedUp?: boolean;
   deferredInstallPrompt: BeforeInstallPromptLike | null;
   onInstallPwa: () => void;
   pairUrl: string;
@@ -37,14 +35,16 @@ export interface WorkspaceAccountMenuProps {
   itemsCount: number;
   exportingZip: boolean;
   onExportZip: () => void;
+  onOpenSettings: () => void;
+  onOpenSecurity: () => void;
   onOpenFeedback: () => void;
   onManageBilling: () => void;
   onOpenUpgradeModal: () => void;
   onSignOut: () => void;
-  onOpenClearFeed: () => void;
-  onOpenDeleteAccount: () => void;
-  externalLinkPreviews: boolean;
-  onToggleExternalLinkPreviews: () => void;
+  onOpenClearFeed?: () => void;
+  onOpenDeleteAccount?: () => void;
+  externalLinkPreviews?: boolean;
+  onToggleExternalLinkPreviews?: () => void;
 }
 
 export function WorkspaceAccountMenu({
@@ -54,24 +54,22 @@ export function WorkspaceAccountMenu({
   setAccountMenuOpen,
   userEmail,
   workspacePlan,
+  storageSummary,
+  recoveryBackedUp = false,
   deferredInstallPrompt,
   onInstallPwa,
   pairUrl,
-  recoveryCopied,
-  onCopyRecoveryLink,
-  itemsCount,
-  exportingZip,
-  onExportZip,
+  onOpenSettings,
+  onOpenSecurity,
   onOpenFeedback,
   onManageBilling,
   onOpenUpgradeModal,
   onSignOut,
-  onOpenClearFeed,
-  onOpenDeleteAccount,
-  externalLinkPreviews,
-  onToggleExternalLinkPreviews,
 }: WorkspaceAccountMenuProps) {
   const accountInitial = (userEmail?.trim()?.[0] || 'L').toUpperCase();
+  const accountHandle = userEmail?.split('@')[0] || 'Account';
+  const planLabel = workspacePlan === 'pro' ? 'Pro' : 'Free';
+  const showRecoveryNudge = !recoveryBackedUp && Boolean(pairUrl);
   const triggerBtnRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -102,14 +100,39 @@ export function WorkspaceAccountMenu({
         aria-haspopup="menu"
         onClick={() => setAccountMenuOpen((prev) => !prev)}
       >
-        <span className={showLabel ? styles.avatarSquircleInner : undefined}>{accountInitial}</span>
+        <span className={styles.accountSquircleWrap}>
+          <span className={showLabel ? styles.avatarSquircleInner : undefined}>{accountInitial}</span>
+          {showRecoveryNudge && (
+            <span
+              className={styles.accountRecDot}
+              aria-hidden="true"
+              title="Back up your recovery key"
+            />
+          )}
+        </span>
         {showLabel && (
-          <span className={styles.accountTriggerMeta}>
-            <span className={styles.accountTriggerName}>{userEmail ?? 'Account'}</span>
-            <span className={styles.accountTriggerPlan}>
-              {workspacePlan === 'pro' ? 'Pro plan' : 'Free plan'}
+          <>
+            <span className={styles.accountTriggerMeta}>
+              <span className={styles.accountTriggerTopRow}>
+                <span className={styles.accountTriggerName} title={userEmail ?? undefined}>
+                  {accountHandle}
+                </span>
+                <span
+                  className={`${styles.accountTriggerPlanBadge} ${
+                    workspacePlan === 'pro' ? styles.accountTriggerPlanBadgePro : ''
+                  }`}
+                >
+                  {planLabel}
+                </span>
+              </span>
+              <span className={styles.accountTriggerPlan}>Encrypted workspace</span>
             </span>
-          </span>
+            <ChevronsUpDown
+              size={14}
+              className={styles.accountTriggerChevron}
+              aria-hidden="true"
+            />
+          </>
         )}
       </button>
 
@@ -140,17 +163,14 @@ export function WorkspaceAccountMenu({
             items[nextIdx]?.focus();
           }}
         >
-          {!showLabel && (
-            <>
-              <div className={styles.accountPopHeader}>
-                <span className={styles.accountPopEmail}>{userEmail ?? 'Signed in'}</span>
-                <span className={styles.accountPlanPill}>
-                  {workspacePlan === 'pro' ? 'Pro plan' : 'Free plan'}
-                </span>
-              </div>
-              <div className={styles.railHairline} />
-            </>
-          )}
+          <div className={styles.accountPopMetaHeader}>
+            <span className={styles.accountPopEmail}>{userEmail ?? 'Signed in'}</span>
+            <span className={styles.accountPopMetaSub}>
+              {storageSummary ? `${planLabel} plan — ${storageSummary}` : `${planLabel} plan`}
+            </span>
+          </div>
+          <div className={styles.railHairline} />
+
           {deferredInstallPrompt && (
             <button
               type="button"
@@ -158,60 +178,44 @@ export function WorkspaceAccountMenu({
               className={styles.accountPopBtn}
               onClick={onInstallPwa}
             >
-              <Download size={13} aria-hidden="true" />
+              <Download size={15} className={styles.accountPopIcon} aria-hidden="true" />
               <span>Install Lyga app</span>
             </button>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.accountPopBtn}
-            disabled={!pairUrl}
-            onClick={onCopyRecoveryLink}
-          >
-            {recoveryCopied ? (
-              <Check size={13} aria-hidden="true" />
-            ) : (
-              <ShieldCheck size={13} aria-hidden="true" />
-            )}
-            <span>{recoveryCopied ? 'Recovery link copied' : 'Copy backup recovery link'}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.accountPopBtn}
-            disabled={itemsCount === 0 || exportingZip}
-            onClick={onExportZip}
-          >
-            <Archive size={13} aria-hidden="true" />
-            <span>{exportingZip ? 'Exporting ZIP…' : 'Export all (.zip)'}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={externalLinkPreviews}
-            className={styles.accountPopBtn}
-            onClick={onToggleExternalLinkPreviews}
-          >
-            <Link2 size={13} aria-hidden="true" />
-            <span>Link previews &amp; favicons</span>
-            <span className={styles.accountPopState}>
-              {externalLinkPreviews ? 'On' : 'Off'}
-            </span>
-          </button>
+
           <button
             type="button"
             role="menuitem"
             className={styles.accountPopBtn}
             onClick={() => {
               setAccountMenuOpen(false);
-              onOpenFeedback();
+              onOpenSettings();
             }}
           >
-            <MessageSquare size={13} aria-hidden="true" />
-            <span>Send feedback</span>
+            <Settings size={15} className={styles.accountPopIcon} aria-hidden="true" />
+            <span>Settings</span>
           </button>
-          <div className={styles.railHairline} />
+
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.accountPopBtn}
+            onClick={() => {
+              setAccountMenuOpen(false);
+              onOpenSecurity();
+            }}
+          >
+            <ShieldCheck size={15} className={styles.accountPopIcon} aria-hidden="true" />
+            <span className={styles.accountPopLabel}>Security</span>
+            {showRecoveryNudge && (
+              <span
+                className={styles.accountPopDot}
+                aria-hidden="true"
+                title="Recovery key not backed up"
+              />
+            )}
+          </button>
+
           {workspacePlan === 'pro' ? (
             <button
               type="button"
@@ -222,8 +226,8 @@ export function WorkspaceAccountMenu({
                 onManageBilling();
               }}
             >
-              <Sparkles size={13} aria-hidden="true" />
-              <span>Pro · Manage billing →</span>
+              <CreditCard size={15} className={styles.accountPopIcon} aria-hidden="true" />
+              <span>Manage billing</span>
             </button>
           ) : (
             <button
@@ -235,10 +239,26 @@ export function WorkspaceAccountMenu({
                 onOpenUpgradeModal();
               }}
             >
-              <Sparkles size={13} aria-hidden="true" />
-              <span>Upgrade to Pro · from {PLANS.pro.yearlyMonthlyLabel}/mo →</span>
+              <CreditCard size={15} className={styles.accountPopIcon} aria-hidden="true" />
+              <span>Upgrade to Pro</span>
             </button>
           )}
+
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.accountPopBtn}
+            onClick={() => {
+              setAccountMenuOpen(false);
+              onOpenFeedback();
+            }}
+          >
+            <MessageSquare size={15} className={styles.accountPopIcon} aria-hidden="true" />
+            <span>Send feedback</span>
+          </button>
+
+          <div className={styles.railHairline} />
+
           <button
             type="button"
             role="menuitem"
@@ -248,35 +268,8 @@ export function WorkspaceAccountMenu({
               onSignOut();
             }}
           >
-            <LogOut size={13} aria-hidden="true" />
+            <LogOut size={15} className={styles.accountPopIcon} aria-hidden="true" />
             <span>Sign out</span>
-          </button>
-          <div className={styles.railHairline} />
-          <div className={styles.accountDangerLabel}>Danger zone</div>
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.accountPopBtn}
-            disabled={itemsCount === 0}
-            onClick={() => {
-              setAccountMenuOpen(false);
-              onOpenClearFeed();
-            }}
-          >
-            <Eraser size={13} aria-hidden="true" />
-            <span>Clear all storage</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={`${styles.accountPopBtn} ${styles.accountPopDanger}`}
-            onClick={() => {
-              setAccountMenuOpen(false);
-              onOpenDeleteAccount();
-            }}
-          >
-            <UserX size={13} aria-hidden="true" />
-            <span>Delete account</span>
           </button>
         </div>
       )}

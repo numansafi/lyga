@@ -77,6 +77,7 @@ describe('workspace-snapshot', () => {
 
   it('returns unauthenticated, needs_attach, ready, and disconnected states accurately', async () => {
     const { loadSessionWorkspaceSnapshot } = await import('./workspace-snapshot.ts');
+    const { SHARED_DEVICE_COOKIE_NAME } = await import('./api-context.ts');
     const { createWorkspaceWithDevice, addFeedItem } = await import('./workspace-store.ts');
     const { encodeSessionToken, SESSION_COOKIE_NAME } = await import('./session.ts');
     const { encodeAuthToken, AUTH_COOKIE_NAME } = await import('./auth.ts');
@@ -118,9 +119,22 @@ describe('workspace-snapshot', () => {
       assert.equal(ready.payload.workspace.id, workspace.id);
       assert.equal(ready.payload.deviceId, device.id);
       assert.equal(ready.payload.userEmail, 'snap@lyga.app');
+      assert.equal(ready.payload.isSharedDevice, false);
       assert.equal(ready.payload.items.length, 1);
       assert.equal(ready.payload.usedBytes, 128);
       assert.equal('client_instance_id' in (ready.payload.devices[0] as object), false);
+    }
+
+    const readyShared = await loadSessionWorkspaceSnapshot(
+      makeCookieReader({
+        [AUTH_COOKIE_NAME]: authToken,
+        [SESSION_COOKIE_NAME]: wsToken,
+        [SHARED_DEVICE_COOKIE_NAME]: '1',
+      })
+    );
+    assert.equal(readyShared.status, 'ready');
+    if (readyShared.status === 'ready') {
+      assert.equal(readyShared.payload.isSharedDevice, true);
     }
 
     const staleToken = encodeSessionToken({ workspaceId: workspace.id, deviceId: 'removed-dev' });

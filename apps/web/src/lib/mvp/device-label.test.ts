@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import {
+  buildDeviceAttachParams,
   clearDeviceIdentityStorage,
   detectDeviceName,
   detectDeviceNameFromUserAgent,
@@ -231,5 +232,27 @@ describe('device-label', () => {
 
     g.window = { localStorage: createMemoryStorage(true) };
     assert.equal(saveDeviceName('dev2', '  Work Laptop  '), 'Work Laptop');
+  });
+
+  it('builds device attach query params from deviceId, browser instance ID, and detected label', () => {
+    const storage = createMemoryStorage(false);
+    g.localStorage = storage;
+    g.window = { localStorage: storage };
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { userAgent: 'Mozilla/5.0 (Windows NT 10.0) Edg/130.0.0.0' },
+    });
+
+    const withoutDeviceId = buildDeviceAttachParams();
+    assert.equal(withoutDeviceId.get('deviceId'), null);
+    assert.equal(withoutDeviceId.get('label'), 'Windows PC · Edge');
+    const generatedClientId = withoutDeviceId.get('clientId');
+    assert.ok(generatedClientId && generatedClientId.length >= 16);
+
+    setStoredDeviceId('dev-attach-1');
+    const withDeviceId = buildDeviceAttachParams();
+    assert.equal(withDeviceId.get('deviceId'), 'dev-attach-1');
+    assert.equal(withDeviceId.get('clientId'), generatedClientId);
+    assert.equal(withDeviceId.get('label'), 'Windows PC · Edge');
   });
 });

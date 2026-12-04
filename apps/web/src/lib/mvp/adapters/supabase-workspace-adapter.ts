@@ -673,7 +673,8 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
   async removeWorkspaceDevice(
     workspaceId: string,
     requesterDeviceId: string,
-    targetDeviceId: string
+    targetDeviceId: string,
+    options?: { allowLastDevice?: boolean }
   ): Promise<RemoveDeviceResult> {
     const { data: devs, error: devErr } = await this.supabase
       .from('workspace_devices')
@@ -683,7 +684,20 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
     const devIds = new Set((devs ?? []).map((d) => String(d.id)));
     if (!devIds.has(requesterDeviceId)) return { ok: false, reason: 'unauthorized' };
     if (!devIds.has(targetDeviceId)) return { ok: false, reason: 'not_found' };
-    if (devIds.size <= 1) return { ok: false, reason: 'last_device' };
+    if (devIds.size <= 1) {
+      if (options?.allowLastDevice !== true) {
+        return { ok: false, reason: 'last_device' };
+      }
+      const { data: wsRow, error: wsErr } = await this.supabase
+        .from('workspaces')
+        .select('user_id')
+        .eq('id', workspaceId)
+        .maybeSingle();
+      if (wsErr) throw new Error(`Supabase workspace owner lookup error: ${wsErr.message}`);
+      if (!wsRow || !(wsRow as { user_id?: string | null }).user_id) {
+        return { ok: false, reason: 'last_device' };
+      }
+    }
 
     const nextPairCode = generatePairCode();
     const [{ error }, { error: rotateErr }] = await Promise.all([

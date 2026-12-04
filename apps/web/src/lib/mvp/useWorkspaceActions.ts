@@ -23,10 +23,9 @@ import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import type { WorkspaceDeviceSummary } from '@/lib/mvp/useWorkspaceSync';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import {
+  clearSharedDeviceSessionState,
   deleteWorkspaceKey,
-  isSharedDeviceMode,
   saveWorkspaceKey,
-  setSharedDeviceMode,
 } from '@/lib/mvp/key-store';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
@@ -263,9 +262,7 @@ export function useWorkspaceActions({
       if (workspace?.id) {
         await deleteWorkspaceKey(workspace.id);
       }
-      if (isSharedDeviceMode()) {
-        setSharedDeviceMode(false);
-      }
+      await clearSharedDeviceSessionState().catch(() => undefined);
       await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
       router.replace('/login');
     } catch {

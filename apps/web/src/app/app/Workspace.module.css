@@ -1861,6 +1861,30 @@
   align-items: center;
 }
 
+.railHeaderBar .accountMenuWrap {
+  width: 100%;
+  display: flex;
+}
+
+.accountSquircleWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.accountRecDot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #fbbf24;
+  box-shadow: 0 0 0 2px #0d1312;
+}
+
 .avatarSquircle {
   appearance: none;
   position: relative;
@@ -1889,21 +1913,27 @@
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
-  padding: 3px 8px 3px 3px;
+  padding: 5px 8px 5px 5px;
   border-radius: 12px;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 10px;
-  max-width: 100%;
+  width: 100%;
+  min-width: 0;
   cursor: pointer;
   text-align: left;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 
+.accountTriggerBtn[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .accountTriggerBtn:hover {
-    background: rgba(17, 94, 89, 0.28);
-    border-color: rgba(94, 234, 212, 0.22);
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.08);
   }
 }
 
@@ -1924,24 +1954,55 @@
 .accountTriggerMeta {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
   line-height: 1.2;
 }
 
+.accountTriggerTopRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .accountTriggerName {
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   color: #f0fdfa;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 190px;
+  min-width: 0;
+}
+
+.accountTriggerPlanBadge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1px 6px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.accountTriggerPlanBadgePro {
+  color: #2dd4bf;
+  background: rgba(20, 184, 166, 0.16);
 }
 
 .accountTriggerPlan {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--app-text-muted);
   margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.accountTriggerChevron {
+  color: #94a3b8;
+  flex-shrink: 0;
 }
 
 .accountPopover {
@@ -1952,14 +2013,14 @@
   background: var(--dark-popover);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--dark-border-strong);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 14px;
-  padding: 13px;
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0, 0, 0, 0.35);
+  padding: 6px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(45, 212, 191, 0.05);
   z-index: 40;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 2px;
   transform-origin: top right;
   transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
 }
@@ -2133,16 +2194,17 @@
   cursor: not-allowed;
 }
 
-.accountPopHeader {
+.accountPopMetaHeader {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 6px;
+  min-width: 0;
 }
 
 .accountPopEmail {
   font-size: 12.5px;
-  font-weight: 650;
+  font-weight: 600;
   color: #f0fdfa;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2150,9 +2212,17 @@
   min-width: 0;
 }
 
+.accountPopMetaSub {
+  font-size: 12px;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .accountPlanPill {
-  font-size: 10.5px;
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
   color: #5eead4;
   background: rgba(45, 212, 191, 0.14);
   border: 1px solid rgba(94, 234, 212, 0.28);
@@ -2164,24 +2234,72 @@
 .accountPopBtn {
   appearance: none;
   border: 0;
-  background: rgba(255, 255, 255, 0.04);
+  background: transparent;
   color: #ecfdf5;
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 8px 10px;
-  border-radius: 10px;
-  display: inline-flex;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 9px 10px;
+  border-radius: 8px;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  width: 100%;
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.accountPopIcon {
+  color: #94a3b8;
+  flex-shrink: 0;
+  transition: color 120ms ease;
+}
+
+.accountPopLabel {
+  flex: 1;
+  min-width: 0;
+}
+
+.accountPopDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #fbbf24;
+  flex-shrink: 0;
+}
+
+.accountPopBtnMultiline {
+  align-items: flex-start;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.accountPopBtnMultiline .accountPopIcon {
+  margin-top: 2px;
+}
+
+.accountPopSignOutCol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.accountPopSub {
+  font-size: 12px;
+  font-weight: 400;
+  color: #94a3b8;
+  margin-top: 2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .accountPopBtn:hover:not(:disabled) {
-    background: rgba(45, 212, 191, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .accountPopBtn:hover:not(:disabled) .accountPopIcon {
+    color: #ecfdf5;
   }
 }
 
@@ -2190,23 +2308,9 @@
   cursor: not-allowed;
 }
 
-.accountPopState {
-  margin-left: auto;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: rgba(236, 253, 245, 0.72);
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.accountPopDanger {
-  color: #fca5a5;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .accountPopDanger:hover:not(:disabled) {
-    background: rgba(248, 113, 113, 0.14);
+@media (max-width: 640px) {
+  .accountPopBtn {
+    min-height: 44px;
   }
 }
 
@@ -4716,7 +4820,347 @@
 }
 
 .accountPopAccent {
+  color: #2dd4bf;
+}
+
+.accountPopAccent .accountPopIcon {
+  color: #2dd4bf;
+}
+
+.settingsSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settingsSectionLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: #94a3b8;
+  padding: 0 2px;
+}
+
+.settingsCard {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settingsCardRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.settingsCardHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.settingsAccountIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.settingsTextCol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.settingsCardTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f0fdfa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settingsCardSub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #94a3b8;
+  overflow-wrap: anywhere;
+}
+
+.settingsSwitch {
+  appearance: none;
+  border: 0;
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.settingsSwitch[data-on='true'] {
+  background: #14b8a6;
+}
+
+.settingsSwitchThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settingsSwitch[data-on='true'] .settingsSwitchThumb {
+  transform: translateX(12px);
+}
+
+.settingsActionCard {
+  appearance: none;
+  width: 100%;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settingsActionCard:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.settingsActionCard:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.settingsActionLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2dd4bf;
+  flex-shrink: 0;
+}
+
+.settingsDangerTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fca5a5;
+  padding: 2px 2px 0;
+}
+
+.settingsDangerCard {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.settingsDangerCardStrong {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  background: rgba(239, 68, 68, 0.05);
+}
+
+.settingsDangerItemTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fca5a5;
+}
+
+.settingsBtnQuiet {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: #f0fdfa;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settingsBtnQuiet:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+.settingsBtnQuiet:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.settingsBtnDanger {
+  appearance: none;
+  border: 1px solid rgba(248, 113, 113, 0.32);
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settingsBtnDanger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.26);
+    border-color: rgba(248, 113, 113, 0.52);
+  }
+}
+
+.securityPwForm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.securityPwField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.securityPwLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+.securityPwInputWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.securityPwInputWrap .modalInput {
+  padding-right: 38px;
+}
+
+.securityPwToggle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  position: absolute;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .securityPwToggle:hover {
+    color: #f0fdfa;
+    background: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.securityStatusPill {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.securityStatusPillOk {
+  background: rgba(20, 184, 166, 0.16);
+  color: #2dd4bf;
+}
+
+.securityStatusPillWarn {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+
+.securityFullBtn {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: #14b8a6;
+  color: #042f2e;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: background-color 130ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .securityFullBtn:hover:not(:disabled) {
+    background: #2dd4bf;
+  }
+}
+
+.securityFullBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.securityInlineError {
+  margin: 0;
+  font-size: 12px;
+  color: #fca5a5;
+}
+
+.securityInlineSuccess {
+  margin: 0;
+  font-size: 12px;
   color: #5eead4;
+}
+
+@media (max-width: 640px) {
+  .settingsActionCard,
+  .settingsBtnQuiet,
+  .settingsBtnDanger,
+  .securityFullBtn {
+    min-height: 44px;
+  }
 }
 
 .modalConfirmSuccess {
@@ -4957,7 +5401,13 @@
 .vaultItemBtn:focus-visible,
 .railFooterBtn:focus-visible,
 .railUpgradeCard:focus-visible,
-.attachPopoverItem:focus-visible {
+.attachPopoverItem:focus-visible,
+.settingsSwitch:focus-visible,
+.settingsActionCard:focus-visible,
+.settingsBtnQuiet:focus-visible,
+.settingsBtnDanger:focus-visible,
+.securityPwToggle:focus-visible,
+.securityFullBtn:focus-visible {
   outline: 2px solid #5eead4;
   outline-offset: -2px;
 }
