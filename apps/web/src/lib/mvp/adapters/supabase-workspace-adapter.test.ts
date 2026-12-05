@@ -495,6 +495,21 @@ describe('SupabaseWorkspaceAdapter', () => {
       reason: 'not_found',
     });
 
+    // getItemBlobKeysForDevice
+    assert.deepEqual(
+      await adapter.getItemBlobKeysForDevice(workspace.id, 'bad-dev', ['it-live']),
+      { ok: false, reason: 'unauthorized' }
+    );
+    assert.deepEqual(
+      await adapter.getItemBlobKeysForDevice(workspace.id, device.id, [
+        'it-live',
+        'it-note',
+        'it-exp-2',
+        'it-missing',
+      ]),
+      { ok: true, blobKeys: { 'it-live': liveBlobKey } }
+    );
+
     // getWorkspaceQuotaSummary
     assert.deepEqual(await adapter.getWorkspaceQuotaSummary(workspace.id, 'bad-dev'), {
       ok: false,

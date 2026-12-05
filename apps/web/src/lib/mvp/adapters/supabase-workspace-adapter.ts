@@ -28,6 +28,7 @@ import type {
   AddFeedItemInput,
   AddFeedItemResult,
   ItemBlobKeyResult,
+  ItemBlobKeysBatchResult,
   PairDeviceResult,
   RemoveDeviceResult,
   RenameDeviceResult,
@@ -399,6 +400,48 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
       return { ok: false, reason: 'not_found' };
     }
     return { ok: true, blobKey: row.blob_key };
+  }
+
+  async getItemBlobKeysForDevice(
+    workspaceId: string,
+    deviceId: string,
+    itemIds: readonly string[]
+  ): Promise<ItemBlobKeysBatchResult> {
+    const uniqueIds = Array.from(new Set(itemIds.filter(Boolean)));
+    if (uniqueIds.length === 0) {
+      const ok = await this.verifyWorkspaceDevice(workspaceId, deviceId);
+      return ok ? { ok: true, blobKeys: {} } : { ok: false, reason: 'unauthorized' };
+    }
+
+    const [devRes, itemsRes] = await Promise.all([
+      this.supabase
+        .from('workspace_devices')
+        .select('id')
+        .eq('id', deviceId)
+        .eq('workspace_id', workspaceId)
+        .maybeSingle(),
+      this.supabase
+        .from('feed_items')
+        .select('id, blob_key, expires_at')
+        .eq('workspace_id', workspaceId)
+        .in('id', uniqueIds),
+    ]);
+    if (devRes.error) throw new Error(`Supabase device verify error: ${devRes.error.message}`);
+    if (itemsRes.error) throw new Error(`Supabase batch item blob lookup error: ${itemsRes.error.message}`);
+    if (!devRes.data) return { ok: false, reason: 'unauthorized' };
+
+    const nowMs = Date.now();
+    const blobKeys: Record<string, string> = {};
+    for (const row of (itemsRes.data ?? []) as Array<{
+      id: string;
+      blob_key?: string | null;
+      expires_at?: string | null;
+    }>) {
+      if (!row.blob_key) continue;
+      if (row.expires_at && Date.parse(row.expires_at) <= nowMs) continue;
+      blobKeys[row.id] = row.blob_key;
+    }
+    return { ok: true, blobKeys };
   }
 
   async getWorkspaceQuotaSummary(

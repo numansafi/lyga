@@ -89,6 +89,10 @@ export type ItemBlobKeyResult =
   | { ok: true; blobKey: string }
   | { ok: false; reason: 'unauthorized' | 'not_found' };
 
+export type ItemBlobKeysBatchResult =
+  | { ok: true; blobKeys: Record<string, string> }
+  | { ok: false; reason: 'unauthorized' };
+
 export interface SetWorkspacePlanInput {
   plan: PlanName;
   stripeCustomerId?: string | null;
@@ -126,6 +130,11 @@ export interface WorkspaceRepository {
     deviceId: string,
     itemId: string
   ): Promise<ItemBlobKeyResult>;
+  getItemBlobKeysForDevice(
+    workspaceId: string,
+    deviceId: string,
+    itemIds: readonly string[]
+  ): Promise<ItemBlobKeysBatchResult>;
   getWorkspaceQuotaSummary(workspaceId: string, deviceId: string): Promise<WorkspaceQuotaSummary>;
   pairDeviceByCode(
     pairCode: string,
