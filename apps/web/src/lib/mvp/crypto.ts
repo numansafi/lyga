@@ -63,24 +63,37 @@ export async function importWorkspaceHkdfKey(wmkBase64Url: string): Promise<Cryp
   if (raw.byteLength !== 32) {
     throw new Error('Invalid workspace key length.');
   }
-  return crypto.subtle.importKey('raw', toArrayBuffer(raw), { name: 'HKDF' }, false, ['deriveKey']);
+  return crypto.subtle.importKey('raw', toArrayBuffer(raw), { name: 'HKDF' }, false, [
+    'deriveKey',
+    'deriveBits',
+  ]);
+}
+
+function buildFileHkdfParams(blobKey: string): HkdfParams {
+  const enc = new TextEncoder();
+  return {
+    name: 'HKDF',
+    hash: 'SHA-256',
+    salt: toArrayBuffer(enc.encode(`lyga-v2:${blobKey}`)),
+    info: toArrayBuffer(enc.encode('file-aes-gcm')),
+  };
 }
 
 /** Derive a unique AES-GCM-256 key per blobKey so chunks cannot be swapped across files. */
 export async function deriveFileKey(hkdfKey: CryptoKey, blobKey: string): Promise<CryptoKey> {
-  const enc = new TextEncoder();
   return crypto.subtle.deriveKey(
-    {
-      name: 'HKDF',
-      hash: 'SHA-256',
-      salt: toArrayBuffer(enc.encode(`lyga-v2:${blobKey}`)),
-      info: toArrayBuffer(enc.encode('file-aes-gcm')),
-    },
+    buildFileHkdfParams(blobKey),
     hkdfKey,
     { name: 'AES-GCM', length: 256 },
     false,
     ['encrypt', 'decrypt']
   );
+}
+
+/** Export the raw 32-byte per-file HKDF subkey (e.g. for sharing a single v2 blob via Drop Link). */
+export async function deriveFileKeyBytes(hkdfKey: CryptoKey, blobKey: string): Promise<Uint8Array> {
+  const bits = await crypto.subtle.deriveBits(buildFileHkdfParams(blobKey), hkdfKey, 256);
+  return new Uint8Array(bits);
 }
 
 export function buildItemFieldAad(workspaceId: string, field: 'meta' | 'body'): string {
