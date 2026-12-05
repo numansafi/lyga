@@ -42,6 +42,7 @@ interface WorkspacePreviewModalProps {
   previewIndex: number;
   copiedImageId: string | null;
   downloadingId: string | null;
+  convertingId?: string | null;
   externalLinkPreviews: boolean;
   senderLabel?: string;
   senderDotColor?: string;
@@ -88,6 +89,7 @@ export function WorkspacePreviewModal({
   previewIndex,
   copiedImageId,
   downloadingId,
+  convertingId = null,
   externalLinkPreviews,
   senderLabel,
   senderDotColor,
@@ -800,14 +802,14 @@ export function WorkspacePreviewModal({
                       <button
                         type="button"
                         className={styles.darkroomPillBtn}
-                        disabled={downloadingId === previewItem.raw.id}
+                        disabled={convertingId === previewItem.raw.id}
                         aria-label="Save as JPG"
                         title="Convert and download as JPG"
                         onClick={() => onDownloadAsJpg(previewItem)}
                       >
                         <ArrowDownToLine size={14} aria-hidden="true" />
                         <span>
-                          {downloadingId === previewItem.raw.id ? (
+                          {convertingId === previewItem.raw.id ? (
                             'Converting…'
                           ) : (
                             <>

@@ -70,6 +70,28 @@ export async function fetchDecryptedPlainBlob(
 }
 
 const DEFAULT_JPEG_QUALITY = 0.92;
+const HEIC_DECODE_TIMEOUT_MS = 25_000;
+
+let sharedHeicDecodeChain: Promise<void> = Promise.resolve();
+
+function runHeicDecodeSerialized<T>(fn: () => Promise<T>): Promise<T> {
+  const next = sharedHeicDecodeChain.then(fn, fn);
+  sharedHeicDecodeChain = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== null) clearTimeout(timer);
+  });
+}
 
 async function tryNativeImageToJpeg(blob: Blob, quality: number): Promise<Blob | null> {
   if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return null;
@@ -99,29 +121,39 @@ async function tryNativeImageToJpeg(blob: Blob, quality: number): Promise<Blob |
 export async function convertHeicBlobToJpeg(
   blob: Blob,
   quality: number = DEFAULT_JPEG_QUALITY,
-  fallbackConverter?: (input: Blob, q: number) => Promise<Blob>
+  fallbackConverter?: (input: Blob, q: number) => Promise<Blob>,
+  timeoutMs: number = HEIC_DECODE_TIMEOUT_MS
 ): Promise<Blob> {
   const nativeJpg = await tryNativeImageToJpeg(blob, quality);
   if (nativeJpg && nativeJpg.type === 'image/jpeg' && nativeJpg.size > 0) {
     return nativeJpg;
   }
 
-  let result: Blob | Blob[];
-  if (fallbackConverter) {
-    result = await fallbackConverter(blob, quality);
-  } else {
-    const heic2any = (await import('heic2any')).default;
-    result = await heic2any({
-      blob,
-      toType: 'image/jpeg',
-      quality,
-    });
-  }
-  const single = Array.isArray(result) ? result[0] : result;
-  if (!(single instanceof Blob) || single.size === 0) {
-    throw new Error('HEIC conversion produced an empty file.');
-  }
-  return single.type === 'image/jpeg' ? single : new Blob([single], { type: 'image/jpeg' });
+  return runHeicDecodeSerialized(async () => {
+    let result: Blob;
+    if (fallbackConverter) {
+      result = await withTimeout(
+        fallbackConverter(blob, quality),
+        timeoutMs,
+        'HEIC conversion timed out.'
+      );
+    } else {
+      const { heicTo } = await import('heic-to/csp');
+      result = await withTimeout(
+        heicTo({
+          blob,
+          type: 'image/jpeg',
+          quality,
+        }),
+        timeoutMs,
+        'HEIC conversion timed out.'
+      );
+    }
+    if (!(result instanceof Blob) || result.size === 0) {
+      throw new Error('HEIC conversion produced an empty file.');
+    }
+    return result.type === 'image/jpeg' ? result : new Blob([result], { type: 'image/jpeg' });
+  });
 }
 
 export async function convertHeicIfNeeded(blob: Blob, item: DecryptedFeedItem): Promise<Blob> {
@@ -172,16 +204,6 @@ export async function exportItemsToZip(
     ((item: DecryptedFeedItem) => fetchDecryptedPlainBlob(cryptoKey, item, hkdfKey));
   const convertHeicBlob =
     options.convertHeicBlob ?? ((blob: Blob) => convertHeicBlobToJpeg(blob));
-  // Serialize HEIC decoding to avoid spiking mobile RAM when exporting photo batches.
-  let heicDecodeChain: Promise<void> = Promise.resolve();
-  const runHeicDecode = <T,>(fn: () => Promise<T>): Promise<T> => {
-    const next = heicDecodeChain.then(fn, fn);
-    heicDecodeChain = next.then(
-      () => undefined,
-      () => undefined
-    );
-    return next;
-  };
 
   const fileEntries = await mapWithConcurrency(
     fileItems,
@@ -195,7 +217,7 @@ export async function exportItemsToZip(
 
       if (convertHeic && isHeicItem(item)) {
         try {
-          outputBlob = await runHeicDecode(() => convertHeicBlob(plainBlob));
+          outputBlob = await convertHeicBlob(plainBlob);
           rawFileName = toJpegFileName(rawFileName);
         } catch {
           // Keep original HEIC if a single corrupt image fails to decode

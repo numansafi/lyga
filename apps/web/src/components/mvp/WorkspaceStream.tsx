@@ -57,6 +57,7 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
     selectedBubbleId,
     setSelectedBubbleId,
     downloadingId,
+    convertingId,
     onPreview,
     onDownload,
     onDownloadAsJpg,
@@ -180,6 +181,7 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
                 setSelectedBubbleId={setSelectedBubbleId}
                 isCopied={copiedId === item.raw.id}
                 isDownloading={downloadingId === item.raw.id}
+                isConverting={convertingId === item.raw.id}
                 onCopyText={onCopyText}
                 onPreview={onPreview}
                 onDownload={onDownload}
@@ -211,6 +213,7 @@ interface StreamBubbleRowProps {
   setSelectedBubbleId: Dispatch<SetStateAction<string | null>>;
   isCopied: boolean;
   isDownloading: boolean;
+  isConverting: boolean;
   onCopyText: (id: string, value: string) => void;
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
@@ -234,6 +237,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   setSelectedBubbleId,
   isCopied,
   isDownloading,
+  isConverting,
   onCopyText,
   onPreview,
   onDownload,
@@ -462,10 +466,10 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
           {isHeicItem(item) && (
             <Menu.Item
               leftSection={<ArrowDownToLine size={13} aria-hidden="true" />}
-              disabled={isDownloading}
+              disabled={isConverting}
               onClick={() => onDownloadAsJpg(item)}
             >
-              Save as JPG
+              {isConverting ? 'Converting…' : 'Save as JPG'}
             </Menu.Item>
           )}
           <Menu.Item

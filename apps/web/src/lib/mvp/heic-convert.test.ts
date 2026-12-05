@@ -61,6 +61,37 @@ describe('HEIC conversion & ZIP export', () => {
     );
   });
 
+  it('convertHeicBlobToJpeg times out hanging decoders and serializes concurrent calls', async () => {
+    const input = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/heic' });
+
+    await assert.rejects(
+      () =>
+        convertHeicBlobToJpeg(
+          input,
+          0.92,
+          () => new Promise<Blob>(() => undefined),
+          25
+        ),
+      /timed out/i
+    );
+
+    let active = 0;
+    let maxConcurrent = 0;
+    const mkConverter = () => async () => {
+      active += 1;
+      maxConcurrent = Math.max(maxConcurrent, active);
+      await new Promise((r) => setTimeout(r, 15));
+      active -= 1;
+      return new Blob([new Uint8Array([0xff, 0xd8])], { type: 'image/jpeg' });
+    };
+
+    await Promise.all([
+      convertHeicBlobToJpeg(input, 0.92, mkConverter(), 1000),
+      convertHeicBlobToJpeg(input, 0.92, mkConverter(), 1000),
+    ]);
+    assert.equal(maxConcurrent, 1);
+  });
+
   it('exportItemsToZip converts HEIC items when enabled, deduplicates collisions, and falls back on corrupt HEIC', async () => {
     const dummyKey = {} as CryptoKey;
     const items: DecryptedFeedItem[] = [
