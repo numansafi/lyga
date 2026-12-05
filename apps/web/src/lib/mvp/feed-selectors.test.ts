@@ -25,7 +25,7 @@ function makeItem(overrides: Partial<DecryptedFeedItem['raw']> & { title?: strin
       blob_key: null,
       size_bytes: overrides.size_bytes ?? 0,
       chunk_count: 0,
-      expires_at: null,
+      expires_at: overrides.expires_at ?? null,
       created_at: overrides.created_at ?? '2026-11-27T12:00:00.000Z',
     },
     meta: {
@@ -322,6 +322,71 @@ describe('mvp feed-selectors', () => {
     const withoutMedia = summarizeExportSelection(items, new Set(['text', 'link', 'file']));
     assert.equal(withoutMedia.selectedCount, 4);
     assert.equal(withoutMedia.estimatedFileBytes, 5000);
+    assert.equal(withMedia.exceedsZipLimit, true);
     assert.equal(withoutMedia.exceedsZipLimit, false);
+  });
+
+  it('builds kind-aware preview detail specs with expiry and full name', async () => {
+    const { buildPreviewDetailSpecs } = await import('./feed-selectors.ts');
+    const now = Date.UTC(2026, 0, 1, 0, 0, 0);
+
+    const imgSpec = buildPreviewDetailSpecs({
+      item: makeItem({
+        kind: 'media',
+        title: 'shot.png',
+        mimeType: 'image/png',
+        size_bytes: 62_464,
+        expires_at: null,
+      }),
+      previewKind: 'image',
+      previewText: null,
+      mediaMeta: { width: 520, height: 498 },
+      nowMs: now,
+    });
+    assert.equal(imgSpec.name, 'shot.png');
+    assert.deepEqual(imgSpec.cells[1], { label: 'Dimensions', value: '520 × 498 · 0.3 MP' });
+    assert.deepEqual(imgSpec.cells[3], { label: 'Expires', value: 'Never expires', tone: 'mint' });
+
+    const videoSpec = buildPreviewDetailSpecs({
+      item: makeItem({
+        kind: 'media',
+        title: 'clip.mov',
+        mimeType: 'video/quicktime',
+        size_bytes: 10_000_000,
+        expires_at: new Date(now + 10 * 3_600_000).toISOString(),
+      }),
+      previewKind: 'video',
+      previewText: null,
+      mediaMeta: { width: 3840, height: 2160, durationSec: 84 },
+      nowMs: now,
+    });
+    assert.deepEqual(videoSpec.cells[1], { label: 'Video', value: '3840 × 2160 · 1:24' });
+    assert.deepEqual(videoSpec.cells[3], { label: 'Expires', value: '10h left', tone: 'amber' });
+
+    const textSpec = buildPreviewDetailSpecs({
+      item: makeItem({ kind: 'code', title: 'app.ts', mimeType: 'text/typescript', size_bytes: 120 }),
+      previewKind: 'text',
+      previewText: 'a\nb\nc',
+      mediaMeta: null,
+      nowMs: now,
+    });
+    assert.deepEqual(textSpec.cells[1], { label: 'Length', value: '3 lines · 5 ch' });
+
+    const linkSpec = buildPreviewDetailSpecs({
+      item: makeItem({
+        kind: 'link',
+        body: 'https://github.com/vercel/next.js',
+        expires_at: new Date(now + 2 * 86_400_000).toISOString(),
+      }),
+      previewKind: null,
+      previewText: null,
+      mediaMeta: null,
+      linkHostname: 'github.com',
+      nowMs: now,
+    });
+    assert.equal(linkSpec.name, 'https://github.com/vercel/next.js');
+    assert.deepEqual(linkSpec.cells[0], { label: 'Domain', value: 'github.com' });
+    assert.deepEqual(linkSpec.cells[2], { label: 'Type', value: 'External link' });
+    assert.deepEqual(linkSpec.cells[3], { label: 'Expires', value: '2d left', tone: 'default' });
   });
 });
