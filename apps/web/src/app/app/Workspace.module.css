@@ -8562,6 +8562,9 @@
   border-radius: 7px;
   cursor: pointer;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   transition: background-color 140ms ease, color 140ms ease;
 }
 
@@ -8825,15 +8828,271 @@
     min-height: 44px;
   }
 
-  .shareCustomNumber {
+  .shareCustomNumber,
+  .shareTextInput,
+  .sharePasscodeInput {
     min-height: 44px;
     font-size: 16px;
+  }
+
+  .shareSecurityToggle,
+  .shareSwitchBtn,
+  .sharePasscodeIconBtn,
+  .sharePasscodeCopyBtn,
+  .shareSecondaryActionBtn {
+    min-height: 44px;
   }
 
   .shareStopBtn {
     min-height: 44px;
     padding: 0 4px;
   }
+}
+
+.shareProBadge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.14);
+  color: #2dd4bf;
+  border: 1px solid rgba(45, 212, 191, 0.25);
+}
+
+.shareFieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.shareTextInput,
+.sharePasscodeInput {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #080c0b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f2f5f4;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.shareTextInput:focus,
+.sharePasscodeInput:focus {
+  border-color: rgba(45, 212, 191, 0.45);
+}
+
+.shareFreeLimitBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #080c0b;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.shareFreeLimitTitle {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f2f5f4;
+}
+
+.shareFreeLimitCopy {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #869693;
+}
+
+.shareFreeLimitActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shareSecondaryActionBtn {
+  appearance: none;
+  flex: 1 1 auto;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: #e6ecea;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.shareSecuritySection {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+}
+
+.shareSecurityToggle {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  background: transparent;
+  color: #b8c4c1;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.shareSecurityToggleLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.shareSecurityActiveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #2dd4bf;
+}
+
+.shareChevronOpen {
+  transform: rotate(180deg);
+}
+
+.shareSecurityPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 12px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 10px;
+}
+
+.shareSecurityRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shareSwitchBtn {
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #080c0b;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.shareSwitchBtnOn {
+  background: #2dd4bf;
+  border-color: #2dd4bf;
+}
+
+.shareSwitchThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #f2f5f4;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.shareSwitchBtnOn .shareSwitchThumb {
+  transform: translateX(14px);
+  background: #05201c;
+}
+
+.sharePasscodeWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sharePasscodeRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sharePasscodeIconBtn,
+.sharePasscodeCopyBtn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #080c0b;
+  color: #b8c4c1;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 9px;
+  border-radius: 9px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sharePasscodeReminder {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(45, 212, 191, 0.08);
+  border: 1px solid rgba(45, 212, 191, 0.22);
+  font-size: 12px;
+  color: #2dd4bf;
+}
+
+.shareInlineCopyPassBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #f2f5f4;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.sharedLinkBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.07);
+  color: #b8c4c1;
 }
 
 .dropProgressWrap {
@@ -10040,8 +10299,69 @@
 }
 
 :global([data-workspace-theme='light']) .bubbleIn .fileIconWrap {
-  background: var(--light-ws-spruce-tint);
-  color: var(--light-ws-spruce);
+  background: transparent;
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge {
+  --badge-fg: #115e59;
+  --badge-tint: #e6f4f1;
+  background: #ffffff;
+  border-color: var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .darkFileExt {
+  border-top-color: var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='pdf'] {
+  --badge-fg: #b91c1c;
+  --badge-tint: #fee2e2;
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='video'] {
+  --badge-fg: #1d4ed8;
+  --badge-tint: #dbeafe;
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='audio'] {
+  --badge-fg: #a21caf;
+  --badge-tint: #fae8ff;
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='zip'] {
+  --badge-fg: #b45309;
+  --badge-tint: #fef3c7;
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='doc'] {
+  --badge-fg: #0369a1;
+  --badge-tint: #e0f2fe;
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='sheet'] {
+  --badge-fg: #15803d;
+  --badge-tint: #dcfce7;
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='slides'] {
+  --badge-fg: #c2410c;
+  --badge-tint: #ffedd5;
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='code'] {
+  --badge-fg: #6d28d9;
+  --badge-tint: #ede9fe;
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='design'] {
+  --badge-fg: #be185d;
+  --badge-tint: #fce7f3;
+}
+
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='pkg'],
+:global([data-workspace-theme='light']) .darkFileBadge[data-tone='other'] {
+  --badge-fg: #334155;
+  --badge-tint: #f1f5f9;
 }
 
 :global([data-workspace-theme='light']) .bubbleOut .attachmentSub,
@@ -10086,12 +10406,31 @@
 :global([data-workspace-theme='light']) .emptyActionPrimary,
 :global([data-workspace-theme='light']) .primaryBtn,
 :global([data-workspace-theme='light']) .sendBtn,
-:global([data-workspace-theme='light']) .actionPrimaryBtn,
-:global([data-workspace-theme='light']) .commandUploadBtn {
+:global([data-workspace-theme='light']) .commandUploadBtn,
+:global([data-workspace-theme='light']) .securityFullBtn,
+:global([data-workspace-theme='light']) .proPrimaryFullBtn,
+:global([data-workspace-theme='light']) .sharePrimaryBtn,
+:global([data-workspace-theme='light']) .shareCopyBtn,
+:global([data-workspace-theme='light']) .shareApplyBtn,
+:global([data-workspace-theme='light']) .darkroomSaveBtn {
   background: var(--light-ws-spruce);
   color: #ffffff;
   border-color: var(--light-ws-spruce-hover);
-  box-shadow: 0 2px 8px rgba(17, 94, 89, 0.2);
+  box-shadow: 0 2px 8px rgba(17, 94, 89, 0.18);
+}
+
+:global([data-workspace-theme='light']) .emptyActionPrimary:focus-visible,
+:global([data-workspace-theme='light']) .primaryBtn:focus-visible,
+:global([data-workspace-theme='light']) .sendBtn:focus-visible,
+:global([data-workspace-theme='light']) .commandUploadBtn:focus-visible,
+:global([data-workspace-theme='light']) .securityFullBtn:focus-visible,
+:global([data-workspace-theme='light']) .proPrimaryFullBtn:focus-visible,
+:global([data-workspace-theme='light']) .sharePrimaryBtn:focus-visible,
+:global([data-workspace-theme='light']) .shareCopyBtn:focus-visible,
+:global([data-workspace-theme='light']) .shareApplyBtn:focus-visible,
+:global([data-workspace-theme='light']) .darkroomSaveBtn:focus-visible {
+  outline: 2px solid var(--light-ws-spruce);
+  outline-offset: 2px;
 }
 
 :global([data-workspace-theme='light']) .sendBtn:disabled {
@@ -10104,11 +10443,13 @@
 /* Category Views (Notes, Media, Links, Files) */
 :global([data-workspace-theme='light']) .categorySummary,
 :global([data-workspace-theme='light']) .bulkCount,
-:global([data-workspace-theme='light']) .groupRowDeviceText,
-:global([data-workspace-theme='light']) .groupRowMono,
 :global([data-workspace-theme='light']) .vaultItemSize,
 :global([data-workspace-theme='light']) .categorySearchIcon {
   color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .groupRowActions {
+  opacity: 1;
 }
 
 :global([data-workspace-theme='light']) .dateGroupLabel {
@@ -10136,12 +10477,17 @@
 }
 
 :global([data-workspace-theme='light']) .commandControlBtn,
-:global([data-workspace-theme='light']) .actionIconBtn,
 :global([data-workspace-theme='light']) .filterChip,
 :global([data-workspace-theme='light']) .filterSegmentBtn {
   background: var(--light-ws-surface);
   border-color: var(--light-ws-border);
   color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .actionIconBtn {
+  background: transparent;
+  border-color: transparent;
+  color: var(--light-ws-text);
 }
 
 :global([data-workspace-theme='light']) .actionIconBtn.actionPrimaryBtn {
@@ -10181,14 +10527,16 @@
 
 :global([data-workspace-theme='light']) .groupRowTitle,
 :global([data-workspace-theme='light']) .groupRowTitleBtn,
+:global([data-workspace-theme='light']) .groupRowDeviceText,
+:global([data-workspace-theme='light']) .groupRowMono,
+:global([data-workspace-theme='light']) .groupRowLink,
+:global([data-workspace-theme='light']) .nameExt,
 :global([data-workspace-theme='light']) .mediaTileName,
 :global([data-workspace-theme='light']) .nameStem,
 :global([data-workspace-theme='light']) .bubbleMenuItem {
   color: var(--light-ws-text);
 }
 
-:global([data-workspace-theme='light']) .nameExt,
-:global([data-workspace-theme='light']) .groupRowLink,
 :global([data-workspace-theme='light']) .filterSectionLabel,
 :global([data-workspace-theme='light']) .filterChipCount {
   color: var(--light-ws-text-muted);
@@ -10396,12 +10744,12 @@
 :global([data-workspace-theme='light']) .darkModalBody,
 :global([data-workspace-theme='light']) .mobileQrStagePanel,
 :global([data-workspace-theme='light']) .railBody .mobileQrStagePanel {
-  background: var(--light-ws-well);
-  border-color: var(--light-ws-border-strong);
+  background: var(--light-ws-surface);
+  border-color: var(--light-ws-border);
 }
 
 :global([data-workspace-theme='light']) .mobileQrViewfinder {
-  background: var(--light-ws-spruce-tint);
+  background: transparent;
 }
 
 :global([data-workspace-theme='light']) .mobileQrWhiteCard {
@@ -10688,10 +11036,38 @@
 :global([data-workspace-theme='light']) .deviceInput,
 :global([data-workspace-theme='light']) .sharedSheetSearchInput,
 :global([data-workspace-theme='light']) .shareUrlBar,
-:global([data-workspace-theme='light']) .shareCustomNumber {
+:global([data-workspace-theme='light']) .shareCustomNumber,
+:global([data-workspace-theme='light']) .shareTextInput,
+:global([data-workspace-theme='light']) .sharePasscodeInput,
+:global([data-workspace-theme='light']) .shareFreeLimitBox,
+:global([data-workspace-theme='light']) .shareSecuritySection,
+:global([data-workspace-theme='light']) .sharePasscodeIconBtn,
+:global([data-workspace-theme='light']) .sharePasscodeCopyBtn {
   background: var(--light-ws-well);
   border-color: var(--light-ws-border);
   color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .shareFreeLimitTitle,
+:global([data-workspace-theme='light']) .shareSecurityToggle,
+:global([data-workspace-theme='light']) .shareSecondaryActionBtn {
+  color: var(--light-ws-text);
+  border-color: var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .shareFreeLimitCopy,
+:global([data-workspace-theme='light']) .sharedLinkBadge {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .sharedLinkBadge {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+:global([data-workspace-theme='light']) .shareProBadge {
+  background: #d1fae5;
+  border-color: #a7f3d0;
+  color: #065f46;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -10708,7 +11084,6 @@
   :global([data-workspace-theme='light']) .proCancelBtn:hover,
   :global([data-workspace-theme='light']) .uploadCancelBtn:hover,
   :global([data-workspace-theme='light']) .secondaryBtn:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .railFooterBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .folderPickBtn:hover,
   :global([data-workspace-theme='light']) .folderCancelBtn:hover,
   :global([data-workspace-theme='light']) .mobilePairBtn:hover,
@@ -10724,6 +11099,20 @@
   :global([data-workspace-theme='light']) .bubbleMenuItem[data-active="true"] {
     background: var(--light-ws-hover);
     color: var(--light-ws-text);
+  }
+
+  :global([data-workspace-theme='light']) .railFooterBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .railFooterBtn:active:not(:disabled),
+  :global([data-workspace-theme='light']) .attachBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .attachBtn:active:not(:disabled),
+  :global([data-workspace-theme='light']) .mobilePairCornerBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .mobilePairCornerCopyBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .qrToggleBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .qrCopyLinkBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .settingsBtnQuiet:hover:not(:disabled) {
+    background: var(--light-ws-spruce-tint);
+    border-color: var(--light-ws-border-strong);
+    color: var(--light-ws-spruce);
   }
 
   :global([data-workspace-theme='light']) .attachBtn:hover:not(:disabled),
@@ -10765,11 +11154,28 @@
     background: var(--light-ws-hover);
   }
 
+  :global([data-workspace-theme='light']) .emptyActionPrimary:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .emptyActionPrimary:active:not(:disabled),
   :global([data-workspace-theme='light']) .sendBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .sendBtn:active:not(:disabled),
   :global([data-workspace-theme='light']) .primaryBtn:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .commandUploadBtn:hover,
-  :global([data-workspace-theme='light']) .darkroomSaveBtn:hover {
-    background: var(--light-ws-spruce-hover);
+  :global([data-workspace-theme='light']) .primaryBtn:active:not(:disabled),
+  :global([data-workspace-theme='light']) .commandUploadBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .commandUploadBtn:active:not(:disabled),
+  :global([data-workspace-theme='light']) .securityFullBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .securityFullBtn:active:not(:disabled),
+  :global([data-workspace-theme='light']) .proPrimaryFullBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .proPrimaryFullBtn:active:not(:disabled),
+  :global([data-workspace-theme='light']) .sharePrimaryBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .sharePrimaryBtn:active:not(:disabled),
+  :global([data-workspace-theme='light']) .shareCopyBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .shareCopyBtn:active:not(:disabled),
+  :global([data-workspace-theme='light']) .shareApplyBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .shareApplyBtn:active:not(:disabled),
+  :global([data-workspace-theme='light']) .darkroomSaveBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .darkroomSaveBtn:active:not(:disabled) {
+    background: var(--light-ws-spruce);
+    border-color: var(--light-ws-spruce-hover);
     color: #ffffff;
   }
 
