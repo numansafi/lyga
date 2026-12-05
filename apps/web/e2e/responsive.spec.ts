@@ -197,12 +197,10 @@ test.describe('Cross-device responsive layout invariants', () => {
       await assertResponsiveLayout(page, { checkMobileInputFontSize: true });
       await wsScreen.getByRole('button', { name: 'Cancel rename' }).click();
 
-      // Clean up mode: verify Clear button is not nested inside another button and meets 44px tap target
-      await wsScreen.getByRole('button', { name: 'Clean up' }).click();
+      // 1-column Storage list: verify inline clear icon is not nested inside row button and meets 44px tap target
       const nestedCount = await wsScreen.locator('button button').count();
       expect(nestedCount).toBe(0);
       await assertResponsiveLayout(page, { checkMobileInputFontSize: true });
-      await wsScreen.getByRole('button', { name: 'Done' }).click();
 
       // Check 375px small phone and 768px tablet layouts while integrated Workspace is open
       await page.setViewportSize({ width: 375, height: 667 });
