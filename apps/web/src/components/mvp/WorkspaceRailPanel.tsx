@@ -575,7 +575,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                     <div className={styles.mobileQrCopyTitle}>Scan to connect another device</div>
                     {devices.length >= maxDevices && workspaceLimits.plan !== 'pro' && (
                       <p className={styles.qrLimitHelper}>
-                        At {devices.length}/{maxDevices} Free devices — pairing replaces an old one, or{' '}
+                        {devices.length} of {maxDevices} Free devices used. Pairing a new one swaps
+                        an old device, or{' '}
                         <button
                           type="button"
                           className={styles.qrLimitUpgradeBtn}
@@ -588,8 +589,9 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                             });
                           }}
                         >
-                          Upgrade for {PLANS.pro.maxDevices} devices
+                          upgrade for {PLANS.pro.maxDevices}
                         </button>
+                        .
                       </p>
                     )}
                   </div>

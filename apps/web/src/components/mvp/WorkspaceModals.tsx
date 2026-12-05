@@ -335,94 +335,76 @@ export function ProUpgradeModal({
           <p className={styles.proContextDetail}>{copy.detail}</p>
         </div>
 
-        <div className={styles.proRateRow}>
-          <span className={styles.proFounderBadge}>Founder Rate</span>
-          <span className={styles.proRateText}>
-            <strong className={styles.proRatePrice}>
-              {interval === 'yearly' ? PLANS.pro.yearlyMonthlyLabel : PLANS.pro.priceLabel}/mo
-            </strong>{' '}
-            <span className={styles.proRateStrike}>
-              {interval === 'yearly' ? `${PLANS.pro.priceLabel}/mo` : PLANS.pro.regularPriceLabel}
-            </span>
-            {interval === 'yearly' && (
-              <span className={styles.proRateBilled}> · Billed {PLANS.pro.yearlyTotalLabel}</span>
-            )}
-          </span>
-        </div>
-
-        <div className={styles.feedbackPills} role="group" aria-label="Billing interval">
+        <div className={styles.proPlanGrid} role="radiogroup" aria-label="Billing interval">
           <button
             type="button"
-            aria-pressed={interval === 'yearly'}
-            className={`${styles.feedbackPill} ${
-              interval === 'yearly' ? styles.feedbackPillActive : ''
+            role="radio"
+            aria-checked={interval === 'yearly'}
+            className={`${styles.proPlanCard} ${
+              interval === 'yearly' ? styles.proPlanCardActive : ''
             }`}
             onClick={() => setInterval('yearly')}
           >
-            Yearly · {PLANS.pro.yearlyMonthlyLabel}/mo ({PLANS.pro.yearlySaveLabel})
+            <div className={styles.proPlanTop}>
+              <span className={styles.proPlanName}>Yearly</span>
+              <span className={styles.proPlanBadge}>{PLANS.pro.yearlySaveLabel}</span>
+            </div>
+            <div className={styles.proPlanPriceRow}>
+              <span className={styles.proPlanPrice}>{PLANS.pro.yearlyMonthlyLabel}</span>
+              <span className={styles.proPlanUnit}>/mo</span>
+            </div>
+            <div className={styles.proPlanSub}>Billed {PLANS.pro.yearlyTotalLabel}</div>
           </button>
+
           <button
             type="button"
-            aria-pressed={interval === 'monthly'}
-            className={`${styles.feedbackPill} ${
-              interval === 'monthly' ? styles.feedbackPillActive : ''
+            role="radio"
+            aria-checked={interval === 'monthly'}
+            className={`${styles.proPlanCard} ${
+              interval === 'monthly' ? styles.proPlanCardActive : ''
             }`}
             onClick={() => setInterval('monthly')}
           >
-            Monthly · {PLANS.pro.priceLabel}/mo
+            <div className={styles.proPlanTop}>
+              <span className={styles.proPlanName}>Monthly</span>
+              <span className={styles.proPlanStrike}>{PLANS.pro.regularPriceLabel}</span>
+            </div>
+            <div className={styles.proPlanPriceRow}>
+              <span className={styles.proPlanPrice}>{PLANS.pro.priceLabel}</span>
+              <span className={styles.proPlanUnit}>/mo</span>
+            </div>
+            <div className={styles.proPlanSub}>Founder Rate</div>
           </button>
         </div>
 
-        <ul className={styles.proFeatureList}>
-          <li>
-            <Check size={14} aria-hidden="true" />
-            <span>{PLANS.pro.maxFileLabel} max per file (original quality)</span>
-          </li>
-          <li>
-            <Check size={14} aria-hidden="true" />
-            <span>{PLANS.pro.maxStorageLabel} encrypted storage</span>
-          </li>
-          <li>
-            <Check size={14} aria-hidden="true" />
-            <span>Files never auto-expire</span>
-          </li>
-          <li>
-            <Check size={14} aria-hidden="true" />
-            <span>Up to {PLANS.pro.maxDevices} paired devices</span>
-          </li>
-          <li>
-            <Check size={14} aria-hidden="true" />
-            <span>Share encrypted public Drop Links</span>
-          </li>
-          <li>
-            <Check size={14} aria-hidden="true" />
-            <span>1-click HEIC → JPG photo conversion</span>
-          </li>
-        </ul>
+        <p className={styles.proAnchorNote}>
+          5 GB files, 100 GB permanent vault, 5 devices, Drop Links, and 1-click HEIC → JPG photo conversion.
+        </p>
 
-        <div className={styles.modalActions}>
-          <button type="button" className={styles.secondaryBtn} onClick={handleDismiss}>
+        <button
+          type="button"
+          className={`${styles.primaryBtn} ${styles.proPrimaryFullBtn}`}
+          onClick={() => {
+            trackEvent('pro_checkout_clicked', {
+              reason: copy.analyticsReason,
+              interval,
+            });
+            onClose();
+            onContinue(interval);
+          }}
+        >
+          <Sparkles size={13} className={styles.inlineBtnIcon} aria-hidden="true" />
+          <span>{copy.ctaLabel}</span>
+        </button>
+
+        <div className={styles.proFooterRow}>
+          <button type="button" className={styles.proCancelBtn} onClick={handleDismiss}>
             Cancel
           </button>
-          <button
-            type="button"
-            className={styles.primaryBtn}
-            onClick={() => {
-              trackEvent('pro_checkout_clicked', {
-                reason: copy.analyticsReason,
-                interval,
-              });
-              onClose();
-              onContinue(interval);
-            }}
-          >
-            <Sparkles size={13} className={styles.inlineBtnIcon} aria-hidden="true" />
-            <span>{copy.ctaLabel}</span>
-          </button>
+          <span className={styles.proReassurance}>
+            Cancel anytime in 1 click · Stripe
+          </span>
         </div>
-        <p className={styles.proReassurance}>
-          Cancel anytime in 1 click from Settings. Secure checkout via Stripe.
-        </p>
       </div>
     </Modal>
   );
