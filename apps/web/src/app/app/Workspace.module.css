@@ -9842,6 +9842,13 @@
   color: var(--light-ws-text-soft);
 }
 
+@media (hover: hover) and (pointer: fine) {
+  :global([data-workspace-theme='light']) .accountThemeSegBtn:not(.accountThemeSegBtnActive):hover {
+    color: var(--light-ws-text);
+    background: var(--light-ws-hover);
+  }
+}
+
 :global([data-workspace-theme='light']) .accountThemeSegBtnActive {
   background: var(--light-ws-spruce);
   color: #ffffff;
@@ -10123,9 +10130,15 @@
 }
 
 :global([data-workspace-theme='light']) .actionIconBtn.actionPrimaryBtn {
-  background: var(--light-ws-spruce);
-  border-color: var(--light-ws-spruce-hover);
-  color: #ffffff;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .actionIconBtn.actionPrimaryBtn:hover {
+  background: var(--light-ws-spruce-tint);
+  color: var(--light-ws-spruce);
 }
 
 :global([data-workspace-theme='light']) .commandControlBtnActive,
@@ -10366,6 +10379,21 @@
 :global([data-workspace-theme='light']) .darkModalContent,
 :global([data-workspace-theme='light']) .darkModalHeader,
 :global([data-workspace-theme='light']) .darkModalBody,
+:global([data-workspace-theme='light']) .mobileQrStagePanel,
+:global([data-workspace-theme='light']) .railBody .mobileQrStagePanel {
+  background: var(--light-ws-well);
+  border-color: var(--light-ws-border-strong);
+}
+
+:global([data-workspace-theme='light']) .mobileQrViewfinder {
+  background: var(--light-ws-spruce-tint);
+}
+
+:global([data-workspace-theme='light']) .mobileQrWhiteCard {
+  box-shadow: 0 6px 18px rgba(15, 31, 28, 0.08);
+  border: 1px solid var(--light-ws-border);
+}
+
 :global([data-workspace-theme='light']) .shareModalContent,
 :global([data-workspace-theme='light']) .sharedSheetContent,
 :global([data-workspace-theme='light']) .sharedSheetCard,
@@ -10381,6 +10409,80 @@
   color: var(--light-ws-text);
 }
 
+:global([data-workspace-theme='light']) .shareModalIconBox {
+  background: var(--light-ws-spruce-tint);
+  border-color: var(--light-ws-border-strong);
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .shareEncryptedPill {
+  background: #d1fae5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+:global([data-workspace-theme='light']) .shareSegmentedTrack {
+  background: var(--light-ws-well);
+  border-color: var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .shareSegmentedBtn {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .shareSegmentedBtnActive,
+:global([data-workspace-theme='light']) .sharedSheetTabBtnActive {
+  background: var(--light-ws-spruce);
+  color: #ffffff;
+}
+
+:global([data-workspace-theme='light']) .sharePrimaryBtn,
+:global([data-workspace-theme='light']) .shareCopyBtn,
+:global([data-workspace-theme='light']) .shareApplyBtn {
+  background: var(--light-ws-spruce);
+  border-color: var(--light-ws-spruce-hover);
+  color: #ffffff;
+}
+
+:global([data-workspace-theme='light']) .shareExpiryLabel,
+:global([data-workspace-theme='light']) .shareModalItemSub,
+:global([data-workspace-theme='light']) .shareExpiryHint,
+:global([data-workspace-theme='light']) .shareReadyStats,
+:global([data-workspace-theme='light']) .shareCustomLabel,
+:global([data-workspace-theme='light']) .sharedSheetTimingLabel,
+:global([data-workspace-theme='light']) .sharedSheetTabBtn {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .shareUnitTrigger,
+:global([data-workspace-theme='light']) .shareUnitMenu,
+:global([data-workspace-theme='light']) .dropActiveRow,
+:global([data-workspace-theme='light']) .dropRowActionBtn,
+:global([data-workspace-theme='light']) .sharedSheetUnitSelect,
+:global([data-workspace-theme='light']) .sharedLinkCopyBtn {
+  background: var(--light-ws-well);
+  border-color: var(--light-ws-border);
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .shareUnitItem {
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .shareUnitItemActive,
+:global([data-workspace-theme='light']) .sharedLinkCopyBtnCopied {
+  background: var(--light-ws-spruce-tint);
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .shareUrlBase {
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .shareUrlFragment {
+  color: var(--light-ws-spruce);
+}
+
 :global([data-workspace-theme='light']) .darkModalTitle,
 :global([data-workspace-theme='light']) .sharedSheetTitle,
 :global([data-workspace-theme='light']) .modalConfirmCopy,
@@ -10393,6 +10495,96 @@
 :global([data-workspace-theme='light']) .shareModalItemTitle,
 :global([data-workspace-theme='light']) .uploadStatusName {
   color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .accountPopIcon {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .accountPopAccent .accountPopIcon {
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .darkModalClose {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .darkModalClose:hover {
+  background: var(--light-ws-hover);
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .accountPlanPill,
+:global([data-workspace-theme='light']) .securityStatusPillOk {
+  background: var(--light-ws-spruce-tint);
+  border-color: var(--light-ws-border-strong);
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .settingsSectionLabel,
+:global([data-workspace-theme='light']) .settingsCardSub,
+:global([data-workspace-theme='light']) .exportZipMeta,
+:global([data-workspace-theme='light']) .exportZipSummary,
+:global([data-workspace-theme='light']) .securityPwLabel {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .settingsCard,
+:global([data-workspace-theme='light']) .settingsActionCard,
+:global([data-workspace-theme='light']) .exportZipRow {
+  background: var(--light-ws-well);
+  border-color: var(--light-ws-border);
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .settingsSwitch {
+  background: #cbd8d4;
+  border-color: var(--light-ws-border-strong);
+}
+
+:global([data-workspace-theme='light']) .settingsSwitch[aria-checked='true'] {
+  background: var(--light-ws-spruce);
+  border-color: var(--light-ws-spruce-hover);
+}
+
+:global([data-workspace-theme='light']) .settingsSwitchThumb {
+  background: #ffffff;
+}
+
+:global([data-workspace-theme='light']) .settingsActionLabel,
+:global([data-workspace-theme='light']) .securityPwToggle {
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .settingsBtnQuiet {
+  background: var(--light-ws-spruce-tint);
+  border-color: var(--light-ws-border-strong);
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .settingsDangerTitle,
+:global([data-workspace-theme='light']) .settingsDangerItemTitle {
+  color: #b91c1c;
+}
+
+:global([data-workspace-theme='light']) .settingsDangerCard,
+:global([data-workspace-theme='light']) .settingsDangerCardStrong {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+:global([data-workspace-theme='light']) .settingsBtnDanger,
+:global([data-workspace-theme='light']) .dangerBtn {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+:global([data-workspace-theme='light']) .securityFullBtn,
+:global([data-workspace-theme='light']) .proPrimaryFullBtn {
+  background: var(--light-ws-spruce);
+  border-color: var(--light-ws-spruce-hover);
+  color: #ffffff;
 }
 
 :global([data-workspace-theme='light']) .modalTextarea,

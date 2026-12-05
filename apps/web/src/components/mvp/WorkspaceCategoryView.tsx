@@ -974,7 +974,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                               ) : (
                                 <button
                                   type="button"
-                                  className={styles.actionIconBtn}
+                                  className={`${styles.actionIconBtn} ${styles.actionPrimaryBtn}`}
                                   aria-label={copiedId === item.raw.id ? 'Copied' : 'Copy'}
                                   title={copiedId === item.raw.id ? 'Copied' : 'Copy'}
                                   onClick={() => onCopyText(item.raw.id, copyValue)}
