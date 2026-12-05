@@ -365,13 +365,47 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
         <div className={styles.mobileWsColLeft}>
           <section className={styles.mobileWsSection} aria-labelledby={devicesHeadingId}>
             <div className={styles.mobileWsSectionHead}>
-              <h2 id={devicesHeadingId} className={styles.mobileWsSectionTitle}>
-                Devices
-              </h2>
-              <div className={styles.mobileSectionHeadRight}>
+              <div className={styles.mobileWsSectionTitleStack}>
+                <h2 id={devicesHeadingId} className={styles.mobileWsSectionTitle}>
+                  Devices
+                </h2>
                 <span className={styles.mobileWsSectionMeta}>
                   {devices.length} of {maxDevices} connected
                 </span>
+              </div>
+              <div className={styles.mobileSectionHeadRight}>
+                <div className={styles.mobilePairCornerBar}>
+                  <button
+                    type="button"
+                    aria-expanded={showQr}
+                    aria-label={
+                      devices.length === 1
+                        ? showQr
+                          ? '1 device · Hide QR code'
+                          : '1 device · Add another device'
+                        : showQr
+                          ? 'Hide QR code'
+                          : 'Add another device'
+                    }
+                    className={styles.mobilePairCornerBtn}
+                    onClick={() => setShowQr((prev) => !prev)}
+                  >
+                    <QrCode size={13} aria-hidden="true" />
+                    <span>{showQr ? 'Hide' : 'Add'}</span>
+                  </button>
+                  <span className={styles.mobilePairCornerDivider} aria-hidden="true" />
+                  <button
+                    type="button"
+                    className={styles.mobilePairCornerCopyBtn}
+                    data-copied={pairCopied ? 'true' : undefined}
+                    disabled={!pairUrl}
+                    title={pairCopied ? 'Pairing link copied' : 'Copy pairing link'}
+                    aria-label={pairCopied ? 'Pairing link copied' : 'Copy pairing link'}
+                    onClick={onCopyPairUrl}
+                  >
+                    {pairCopied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                  </button>
+                </div>
                 {devices.length > 0 && (
                   <button
                     type="button"
@@ -520,36 +554,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               </div>
             )}
 
-            <div className={styles.mobilePairActionBar}>
-              <button
-                type="button"
-                aria-expanded={showQr}
-                aria-label={
-                  devices.length === 1
-                    ? showQr
-                      ? '1 device · Hide QR code'
-                      : '1 device · Pair another device'
-                    : undefined
-                }
-                className={styles.mobilePairPrimaryBtn}
-                onClick={() => setShowQr((prev) => !prev)}
-              >
-                <QrCode size={15} aria-hidden="true" />
-                <span>{showQr ? 'Hide QR code' : 'Pair another device'}</span>
-              </button>
-              <button
-                type="button"
-                className={styles.mobilePairLinkQuickBtn}
-                data-copied={pairCopied ? 'true' : undefined}
-                disabled={!pairUrl}
-                aria-label={pairCopied ? 'Pairing link copied' : 'Copy pairing link'}
-                onClick={onCopyPairUrl}
-              >
-                {pairCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                <span>{pairCopied ? 'Copied' : 'Copy link'}</span>
-              </button>
-            </div>
-
             <div
               className={styles.qrCollapse}
               data-open={showQr ? 'true' : 'false'}
@@ -568,22 +572,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                         <LygaQrCode value={pairUrl} size={152} />
                       </div>
                     </div>
-                    <div>
-                      <div className={styles.mobileQrCopyTitle}>Scan with your phone or tablet</div>
-                      <p className={styles.mobileQrCopyNote}>
-                        The encryption key stays inside the link fragment and never reaches our servers.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className={styles.mobileQrFullCopyBtn}
-                      data-copied={pairCopied ? 'true' : undefined}
-                      disabled={!pairUrl}
-                      onClick={onCopyPairUrl}
-                    >
-                      {pairCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                      <span>{pairCopied ? 'Pairing link copied to clipboard' : 'Copy pairing link'}</span>
-                    </button>
+                    <div className={styles.mobileQrCopyTitle}>Scan to connect another device</div>
                   </div>
                 ) : null}
               </div>
@@ -622,18 +611,18 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               </div>
             </div>
 
-            <div className={styles.mobileStorageHeroRow}>
-              <div>
+            <button
+              type="button"
+              className={styles.mobileStorageHeroRow}
+              aria-expanded={categoriesOpen}
+              aria-controls={categoriesListId}
+              onClick={() => setCategoriesOpen((prev) => !prev)}
+            >
+              <span>
                 <span className={styles.mobileStorageHeroNum}>{formatStorageBytes(usedBytes)}</span>
                 <span className={styles.mobileStorageHeroOf}>of {planConfig.maxStorageLabel}</span>
-              </div>
-              <button
-                type="button"
-                className={`${styles.mobileStoragePct} ${styles.mobileStoragePctBtn}`}
-                aria-expanded={categoriesOpen}
-                aria-controls={categoriesListId}
-                onClick={() => setCategoriesOpen((prev) => !prev)}
-              >
+              </span>
+              <span className={`${styles.mobileStoragePct} ${styles.mobileStoragePctBtn}`}>
                 <span>{usedPct < 1 && usedBytes > 0 ? '<1' : Math.round(usedPct)}% used</span>
                 <ChevronDown
                   size={13}
@@ -641,8 +630,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                   className={styles.storageCategoriesChevron}
                   data-open={categoriesOpen ? 'true' : undefined}
                 />
-              </button>
-            </div>
+              </span>
+            </button>
 
             <div
               className={styles.mobileVaultTrack}
@@ -741,7 +730,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
             </div>
           </section>
 
-          <div className={styles.railHairline} />
           {renderSharedLinksCard()}
         </div>
       </div>
