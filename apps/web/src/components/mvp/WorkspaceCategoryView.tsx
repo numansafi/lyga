@@ -31,6 +31,7 @@ import {
   getFileExtension,
   getLinkPreviewInfo,
   getPreviewKind,
+  isHeicItem,
   isOwnFeedItem,
   splitFileNameParts,
   type DecryptedFeedItem,
@@ -63,11 +64,13 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     pinnedIds,
     togglePin,
     downloadingId,
+    convertingId,
     exportingZip,
     copiedId,
     onCopyText,
     onPreview,
     onDownload,
+    onDownloadAsJpg,
     onBulkDownload,
     onBulkExportZip,
     onBulkDelete,
@@ -588,6 +591,16 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                   Preview
                                 </Menu.Item>
                               )}
+                              {isHeicItem(item) && (
+                                <Menu.Item
+                                  className={styles.bubbleMenuItem}
+                                  leftSection={<ArrowDownToLine size={13} />}
+                                  disabled={convertingId === item.raw.id}
+                                  onClick={() => onDownloadAsJpg(item)}
+                                >
+                                  {convertingId === item.raw.id ? 'Converting…' : 'Save as JPG'}
+                                </Menu.Item>
+                              )}
                               <Menu.Item
                                 className={styles.bubbleMenuItem}
                                 leftSection={<Share2 size={13} />}
@@ -887,6 +900,16 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                       onClick={() => onPreview(item)}
                                     >
                                       Preview
+                                    </Menu.Item>
+                                  )}
+                                  {isHeicItem(item) && (
+                                    <Menu.Item
+                                      className={styles.bubbleMenuItem}
+                                      leftSection={<ArrowDownToLine size={13} />}
+                                      disabled={convertingId === item.raw.id}
+                                      onClick={() => onDownloadAsJpg(item)}
+                                    >
+                                      {convertingId === item.raw.id ? 'Converting…' : 'Save as JPG'}
                                     </Menu.Item>
                                   )}
                                   {!isFile && (

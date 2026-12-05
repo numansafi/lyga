@@ -1,7 +1,15 @@
 'use client';
 
 import { decryptFileChunked } from './crypto.ts';
-import { getFileExtension, ZIP32_MAX_BYTES, type DecryptedFeedItem } from './feed-selectors.ts';
+import {
+  deduplicateZipPath,
+  isHeicFile,
+  isHeicItem,
+  isSafeImageThumbDataUrl,
+  toJpegFileName,
+  ZIP32_MAX_BYTES,
+  type DecryptedFeedItem,
+} from './feed-selectors.ts';
 import { downloadV2Streamed } from './multipart-client.ts';
 import { buildZipBlobAsync, sanitizeZipSegment, type ZipEntryInput } from './zip.ts';
 
@@ -62,30 +70,162 @@ export async function fetchDecryptedPlainBlob(
   );
 }
 
+const DEFAULT_JPEG_QUALITY = 0.92;
+const HEIC_DECODE_TIMEOUT_MS = 25_000;
+const MICRO_THUMB_MAX_EDGE = 320;
+
+/**
+ * Generates a small (< 24 KB) JPEG micro-thumbnail data URL using native browser hardware decoding.
+ * Designed for iOS/macOS Safari at upload time so Windows/Edge renders HEIC previews immediately;
+ * returns undefined on browsers without native HEIC decode without blocking upload.
+ */
+export async function generateHeicMicroThumbDataUrl(
+  file: Blob & { name?: string; type?: string }
+): Promise<string | undefined> {
+  if (!isHeicFile(file.name ?? '', file.type ?? '')) return undefined;
+  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
+    return undefined;
+  }
+  let bitmap: ImageBitmap | null = null;
+  try {
+    bitmap = await createImageBitmap(file);
+    const maxDim = Math.max(bitmap.width, bitmap.height);
+    if (maxDim <= 0) return undefined;
+    const scale = maxDim > MICRO_THUMB_MAX_EDGE ? MICRO_THUMB_MAX_EDGE / maxDim : 1;
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+
+    for (const q of [0.72, 0.55]) {
+      const dataUrl = canvas.toDataURL('image/jpeg', q);
+      if (isSafeImageThumbDataUrl(dataUrl)) {
+        return dataUrl;
+      }
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  } finally {
+    bitmap?.close();
+  }
+}
+
+let sharedHeicDecodeChain: Promise<void> = Promise.resolve();
+
+function runHeicDecodeSerialized<T>(fn: () => Promise<T>): Promise<T> {
+  const next = sharedHeicDecodeChain.then(fn, fn);
+  sharedHeicDecodeChain = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== null) clearTimeout(timer);
+  });
+}
+
+async function tryNativeImageToJpeg(blob: Blob, quality: number): Promise<Blob | null> {
+  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return null;
+  let bitmap: ImageBitmap | null = null;
+  try {
+    bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(bitmap, 0, 0);
+    return await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((out) => resolve(out), 'image/jpeg', quality)
+    );
+  } catch {
+    return null;
+  } finally {
+    bitmap?.close();
+  }
+}
+
+/**
+ * Strictly converts a HEIC/HEIF blob to a JPEG blob (throws on failure).
+ * Tries native browser decoding first (Safari/iOS), then falls back to `heic2any`.
+ */
+export async function convertHeicBlobToJpeg(
+  blob: Blob,
+  quality: number = DEFAULT_JPEG_QUALITY,
+  fallbackConverter?: (input: Blob, q: number) => Promise<Blob>,
+  timeoutMs: number = HEIC_DECODE_TIMEOUT_MS
+): Promise<Blob> {
+  const nativeJpg = await tryNativeImageToJpeg(blob, quality);
+  if (nativeJpg && nativeJpg.type === 'image/jpeg' && nativeJpg.size > 0) {
+    return nativeJpg;
+  }
+
+  return runHeicDecodeSerialized(async () => {
+    let result: Blob;
+    if (fallbackConverter) {
+      result = await withTimeout(
+        fallbackConverter(blob, quality),
+        timeoutMs,
+        'HEIC conversion timed out.'
+      );
+    } else {
+      const { heicTo } = await import('heic-to/csp');
+      result = await withTimeout(
+        heicTo({
+          blob,
+          type: 'image/jpeg',
+          quality,
+        }),
+        timeoutMs,
+        'HEIC conversion timed out.'
+      );
+    }
+    if (!(result instanceof Blob) || result.size === 0) {
+      throw new Error('HEIC conversion produced an empty file.');
+    }
+    return result.type === 'image/jpeg' ? result : new Blob([result], { type: 'image/jpeg' });
+  });
+}
+
 export async function convertHeicIfNeeded(blob: Blob, item: DecryptedFeedItem): Promise<Blob> {
-  const ext = getFileExtension(item.meta.fileName || item.meta.title);
-  const mime = (item.meta.mimeType ?? '').toLowerCase();
-  if (ext !== 'heic' && ext !== 'heif' && mime !== 'image/heic' && mime !== 'image/heif') {
+  if (!isHeicFile(item.meta.fileName || item.meta.title, item.meta.mimeType)) {
     return blob;
   }
   try {
-    const heic2any = (await import('heic2any')).default;
-    const converted = await heic2any({
-      blob,
-      toType: 'image/jpeg',
-      quality: 0.9,
-    });
-    return Array.isArray(converted) ? converted[0] : converted;
+    return await convertHeicBlobToJpeg(blob, 0.9);
   } catch {
     // Fall back to raw blob (works natively on Safari)
     return blob;
   }
 }
 
+export interface ExportZipOptions {
+  convertHeicToJpg?: boolean;
+  /** Optional seam for tests to supply decrypted item blobs without network/WebCrypto. */
+  fetchPlainBlob?: (item: DecryptedFeedItem) => Promise<Blob | null>;
+  /** Optional seam for tests to supply a HEIC -> JPG converter. */
+  convertHeicBlob?: (blob: Blob) => Promise<Blob>;
+  /** Optional seam for tests to inspect or capture the generated ZIP blob instead of triggering DOM download. */
+  onZipReady?: (blob: Blob, fileName: string) => void;
+}
+
 export async function exportItemsToZip(
   cryptoKey: CryptoKey,
   items: DecryptedFeedItem[],
-  hkdfKey?: CryptoKey | null
+  hkdfKey?: CryptoKey | null,
+  options: ExportZipOptions = {}
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const entries: ZipEntryInput[] = [];
   const notesLines: string[] = [];
@@ -101,15 +241,34 @@ export async function exportItemsToZip(
     };
   }
 
+  const convertHeic = Boolean(options.convertHeicToJpg);
+  const fetchBlob =
+    options.fetchPlainBlob ??
+    ((item: DecryptedFeedItem) => fetchDecryptedPlainBlob(cryptoKey, item, hkdfKey));
+  const convertHeicBlob =
+    options.convertHeicBlob ?? ((blob: Blob) => convertHeicBlobToJpeg(blob));
+
   const fileEntries = await mapWithConcurrency(
     fileItems,
     ZIP_FETCH_CONCURRENCY,
     async (item): Promise<ZipEntryInput | null> => {
-      const plainBlob = await fetchDecryptedPlainBlob(cryptoKey, item, hkdfKey);
+      const plainBlob = await fetchBlob(item);
       if (!plainBlob) return null;
-      const buf = new Uint8Array(await plainBlob.arrayBuffer());
+
+      let outputBlob = plainBlob;
+      let rawFileName = item.meta.fileName || item.meta.title || `${item.raw.id}.bin`;
+
+      if (convertHeic && isHeicItem(item)) {
+        try {
+          outputBlob = await convertHeicBlob(plainBlob);
+          rawFileName = toJpegFileName(rawFileName);
+        } catch {
+          // Keep original HEIC if a single corrupt image fails to decode
+        }
+      }
+
+      const buf = new Uint8Array(await outputBlob.arrayBuffer());
       const folder = item.raw.kind === 'media' ? 'Media' : 'Files';
-      const rawFileName = item.meta.fileName || item.meta.title || `${item.raw.id}.bin`;
       const sanitized = sanitizeZipSegment(rawFileName.replace(/\//g, '_'));
       const safeFileName =
         sanitized && sanitized !== '.' && sanitized !== '..'
@@ -122,8 +281,13 @@ export async function exportItemsToZip(
     }
   );
 
+  const usedPaths = new Set<string>();
   for (const entry of fileEntries) {
-    if (entry) entries.push(entry);
+    if (!entry) continue;
+    entries.push({
+      ...entry,
+      name: deduplicateZipPath(entry.name, usedPaths),
+    });
   }
   for (const item of items) {
     if (item.raw.kind === 'media' || item.raw.kind === 'file') continue;
@@ -164,10 +328,15 @@ export async function exportItemsToZip(
       error: err instanceof Error ? err.message : 'Unable to build ZIP archive.',
     };
   }
+  const fileName = `lyga-export-${new Date().toISOString().slice(0, 10)}.zip`;
+  if (options.onZipReady) {
+    options.onZipReady(blob, fileName);
+    return { ok: true };
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `lyga-export-${new Date().toISOString().slice(0, 10)}.zip`;
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -33,6 +33,7 @@ import {
   formatTime,
   getFileExtension,
   getLinkPreviewInfo,
+  isHeicItem,
   getPreviewKind,
   isOwnFeedItem,
   type DecryptedFeedItem,
@@ -56,8 +57,10 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
     selectedBubbleId,
     setSelectedBubbleId,
     downloadingId,
+    convertingId,
     onPreview,
     onDownload,
+    onDownloadAsJpg,
     onEditItem,
     onDeleteItem,
     activeDropLinkItemIds,
@@ -178,9 +181,11 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
                 setSelectedBubbleId={setSelectedBubbleId}
                 isCopied={copiedId === item.raw.id}
                 isDownloading={downloadingId === item.raw.id}
+                isConverting={convertingId === item.raw.id}
                 onCopyText={onCopyText}
                 onPreview={onPreview}
                 onDownload={onDownload}
+                onDownloadAsJpg={onDownloadAsJpg}
                 onEditItem={onEditItem}
                 onDeleteItem={onDeleteItem}
                 onShareItem={onShareItem}
@@ -208,9 +213,11 @@ interface StreamBubbleRowProps {
   setSelectedBubbleId: Dispatch<SetStateAction<string | null>>;
   isCopied: boolean;
   isDownloading: boolean;
+  isConverting: boolean;
   onCopyText: (id: string, value: string) => void;
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
+  onDownloadAsJpg: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
   onShareItem: (item: DecryptedFeedItem) => void;
@@ -230,9 +237,11 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   setSelectedBubbleId,
   isCopied,
   isDownloading,
+  isConverting,
   onCopyText,
   onPreview,
   onDownload,
+  onDownloadAsJpg,
   onEditItem,
   onDeleteItem,
   onShareItem,
@@ -452,6 +461,15 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
               onClick={() => onPreview(item)}
             >
               Preview
+            </Menu.Item>
+          )}
+          {isHeicItem(item) && (
+            <Menu.Item
+              leftSection={<ArrowDownToLine size={13} aria-hidden="true" />}
+              disabled={isConverting}
+              onClick={() => onDownloadAsJpg(item)}
+            >
+              {isConverting ? 'Converting…' : 'Save as JPG'}
             </Menu.Item>
           )}
           <Menu.Item

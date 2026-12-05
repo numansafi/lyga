@@ -25,6 +25,7 @@ import {
   getLinkPreviewInfo,
   getPreviewKind,
   getPreviewSizeLimit,
+  isHeicItem,
   isSafeExternalOpenMime,
   type DecryptedFeedItem,
   type PreviewMediaMetadata,
@@ -41,6 +42,7 @@ interface WorkspacePreviewModalProps {
   previewIndex: number;
   copiedImageId: string | null;
   downloadingId: string | null;
+  convertingId?: string | null;
   externalLinkPreviews: boolean;
   senderLabel?: string;
   senderDotColor?: string;
@@ -48,6 +50,7 @@ interface WorkspacePreviewModalProps {
   onStep: (delta: -1 | 1) => void;
   onCopyImage: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
+  onDownloadAsJpg?: (item: DecryptedFeedItem) => void;
   onShare?: (item: DecryptedFeedItem) => void;
   onRetryStream?: (item: DecryptedFeedItem) => void;
 }
@@ -86,6 +89,7 @@ export function WorkspacePreviewModal({
   previewIndex,
   copiedImageId,
   downloadingId,
+  convertingId = null,
   externalLinkPreviews,
   senderLabel,
   senderDotColor,
@@ -93,6 +97,7 @@ export function WorkspacePreviewModal({
   onStep,
   onCopyImage,
   onDownload,
+  onDownloadAsJpg,
   onShare,
   onRetryStream,
 }: WorkspacePreviewModalProps) {
@@ -789,6 +794,28 @@ export function WorkspacePreviewModal({
                         <Share2 size={14} aria-hidden="true" />
                         <span>
                           Share<span className={styles.darkroomBtnLabelDesktop}> link</span>
+                        </span>
+                      </button>
+                    )}
+
+                    {isHeicItem(previewItem) && onDownloadAsJpg && (
+                      <button
+                        type="button"
+                        className={styles.darkroomPillBtn}
+                        disabled={convertingId === previewItem.raw.id}
+                        aria-label="Save as JPG"
+                        title="Convert and download as JPG"
+                        onClick={() => onDownloadAsJpg(previewItem)}
+                      >
+                        <ArrowDownToLine size={14} aria-hidden="true" />
+                        <span>
+                          {convertingId === previewItem.raw.id ? (
+                            'Converting…'
+                          ) : (
+                            <>
+                              <span className={styles.darkroomBtnLabelDesktop}>Save as </span>JPG
+                            </>
+                          )}
                         </span>
                       </button>
                     )}

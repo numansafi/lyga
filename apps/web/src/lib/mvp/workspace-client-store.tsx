@@ -35,11 +35,13 @@ export interface WorkspaceCategorySlice {
   pinnedIds: string[];
   togglePin: (id: string) => void;
   downloadingId: string | null;
+  convertingId: string | null;
   exportingZip: boolean;
   copiedId: string | null;
   onCopyText: (id: string, value: string) => void;
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
+  onDownloadAsJpg: (item: DecryptedFeedItem) => void;
   onBulkDownload: () => void;
   onBulkExportZip: () => void;
   onBulkDelete: () => void;
@@ -66,8 +68,10 @@ export interface WorkspaceStreamSlice {
   selectedBubbleId: string | null;
   setSelectedBubbleId: Dispatch<SetStateAction<string | null>>;
   downloadingId: string | null;
+  convertingId: string | null;
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
+  onDownloadAsJpg: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
   activeDropLinkItemIds: ReadonlySet<string>;

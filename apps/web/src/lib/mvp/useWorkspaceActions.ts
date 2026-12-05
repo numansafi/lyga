@@ -20,7 +20,8 @@ import {
 } from '@/lib/mvp/crypto';
 import { pruneDropLinksForItems } from '@/lib/mvp/drop-client';
 import { downloadV2Streamed } from '@/lib/mvp/multipart-client';
-import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
+import { toJpegFileName, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
+import type { ExportZipOptions } from '@/lib/mvp/workspace-blobs';
 import type { WorkspaceDeviceSummary } from '@/lib/mvp/useWorkspaceSync';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import {
@@ -59,6 +60,7 @@ interface UseWorkspaceActionsArgs {
   setFeedbackSubmitting: Dispatch<SetStateAction<boolean>>;
   setDeletingAccount: Dispatch<SetStateAction<boolean>>;
   setDownloadingId: Dispatch<SetStateAction<string | null>>;
+  setConvertingId?: Dispatch<SetStateAction<string | null>>;
   setCopiedImageId: Dispatch<SetStateAction<string | null>>;
   recoveryDraft: string;
   setRecoveryDraft: Dispatch<SetStateAction<string>>;
@@ -85,6 +87,7 @@ interface UseWorkspaceActionsArgs {
   loadWorkspace: () => Promise<void>;
   notifyPeers?: () => void;
   markLocalMutation?: () => void;
+  onRequirePro?: (reason: 'heic_convert') => void;
 }
 
 export function useWorkspaceActions({
@@ -115,6 +118,7 @@ export function useWorkspaceActions({
   setFeedbackSubmitting,
   setDeletingAccount,
   setDownloadingId,
+  setConvertingId,
   setCopiedImageId,
   recoveryDraft,
   setRecoveryDraft,
@@ -136,6 +140,7 @@ export function useWorkspaceActions({
   loadWorkspace,
   notifyPeers,
   markLocalMutation,
+  onRequirePro,
 }: UseWorkspaceActionsArgs) {
   const copiedTimerRef = useRef<number | null>(null);
 
@@ -178,14 +183,18 @@ export function useWorkspaceActions({
     }
   };
 
-  const handleExportZip = async (targetItems: DecryptedFeedItem[] = items): Promise<boolean> => {
+  const handleExportZip = async (
+    targetItems: DecryptedFeedItem[] = items,
+    options?: ExportZipOptions
+  ): Promise<boolean> => {
     if (!cryptoKey || targetItems.length === 0 || exportingZip) return false;
+    const convertHeicToJpg = Boolean(options?.convertHeicToJpg && workspace?.plan === 'pro');
     setAccountMenuOpen(false);
     setExportingZip(true);
     setErrorMsg(null);
     try {
       const { exportItemsToZip } = await import('@/lib/mvp/workspace-blobs');
-      const result = await exportItemsToZip(cryptoKey, targetItems, hkdfKey);
+      const result = await exportItemsToZip(cryptoKey, targetItems, hkdfKey, { convertHeicToJpg });
       if (!result.ok) {
         setErrorMsg(result.error);
         return false;
@@ -325,6 +334,58 @@ export function useWorkspaceActions({
       setErrorMsg('Failed to decrypt downloaded file.');
     } finally {
       setDownloadingId(null);
+    }
+  };
+
+  const handleDownloadAsJpg = async (item: DecryptedFeedItem) => {
+    if (!cryptoKey || !item.raw.blob_key) return;
+    if (workspace?.plan !== 'pro') {
+      onRequirePro?.('heic_convert');
+      return;
+    }
+    const setBusy = setConvertingId ?? setDownloadingId;
+    setBusy(item.raw.id);
+    setErrorMsg(null);
+    try {
+      let jpgBlob: Blob | null = null;
+      const cachedPreviewUrl = previewUrlsRef.current[item.raw.id];
+      if (cachedPreviewUrl?.startsWith('blob:')) {
+        try {
+          const cachedRes = await fetch(cachedPreviewUrl);
+          const candidate = await cachedRes.blob();
+          if (candidate.type === 'image/jpeg' && candidate.size > 0) {
+            jpgBlob = candidate;
+          }
+        } catch {
+          // Ignore stale preview URL and fall back to fresh decrypt + convert
+        }
+      }
+
+      if (!jpgBlob) {
+        const plainBlob = await fetchDecryptedPlainBlob(item);
+        if (!plainBlob) {
+          setErrorMsg('Failed to decrypt downloaded file.');
+          return;
+        }
+        const { convertHeicBlobToJpeg } = await import('@/lib/mvp/workspace-blobs');
+        jpgBlob = await convertHeicBlobToJpeg(plainBlob);
+      }
+
+      const objectUrl = URL.createObjectURL(jpgBlob);
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = toJpegFileName(item.meta.fileName || item.meta.title);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+      setErrorMsg('Could not convert this HEIC photo to JPG. Try saving the original file.');
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -748,6 +809,7 @@ export function useWorkspaceActions({
     handleSubmitFeedback,
     handleDeleteAccount,
     handleDownload,
+    handleDownloadAsJpg,
     handleCopyImage,
     handleSaveEdit,
     toggleSelect,

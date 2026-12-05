@@ -3,14 +3,18 @@ import { describe, it } from 'node:test';
 import {
   buildCategoryGroups,
   computeVaultBreakdown,
+  deduplicateZipPath,
   formatBytes,
   formatStorageBytes,
   getDateGroupLabel,
   getLinkPreviewInfo,
   getPreviewKind,
   getPreviewSizeLimit,
+  isHeicFile,
+  isHeicItem,
   isSafeExternalOpenMime,
   sanitizePreviewBlobMime,
+  toJpegFileName,
   type DecryptedFeedItem,
 } from './feed-selectors.ts';
 
@@ -22,7 +26,7 @@ function makeItem(overrides: Partial<DecryptedFeedItem['raw']> & { title?: strin
       kind: overrides.kind ?? 'text',
       encrypted_meta: 'm',
       encrypted_body: null,
-      blob_key: null,
+      blob_key: overrides.blob_key ?? null,
       size_bytes: overrides.size_bytes ?? 0,
       chunk_count: 0,
       expires_at: overrides.expires_at ?? null,
@@ -388,5 +392,37 @@ describe('mvp feed-selectors', () => {
     assert.deepEqual(linkSpec.cells[0], { label: 'Domain', value: 'github.com' });
     assert.deepEqual(linkSpec.cells[2], { label: 'Type', value: 'External link' });
     assert.deepEqual(linkSpec.cells[3], { label: 'Expires', value: '2d left', tone: 'default' });
+  });
+
+  it('detects HEIC/HEIF files and formats JPEG filenames', () => {
+    assert.equal(isHeicFile('IMG_1042.HEIC', 'image/heic'), true);
+    assert.equal(isHeicFile('photo.heif', ''), true);
+    assert.equal(isHeicFile('blob-without-ext', 'image/heif-sequence'), true);
+    assert.equal(isHeicFile('photo.jpg', 'image/jpeg'), false);
+    assert.equal(isHeicFile('clip.mov', 'video/quicktime'), false);
+
+    const heicItem = makeItem({
+      kind: 'media',
+      title: 'IMG_1042.HEIC',
+      mimeType: 'image/heic',
+      blob_key: 'ws_1_abc',
+    });
+    assert.equal(isHeicItem(heicItem), true);
+    assert.equal(isHeicItem(makeItem({ kind: 'media', title: 'IMG_1042.HEIC', blob_key: null })), false);
+
+    assert.equal(toJpegFileName('IMG_1042.HEIC'), 'IMG_1042.jpg');
+    assert.equal(toJpegFileName('photo.heif'), 'photo.jpg');
+    assert.equal(toJpegFileName('photo.jpg'), 'photo.jpg');
+    assert.equal(toJpegFileName('untitled'), 'untitled.jpg');
+    assert.equal(toJpegFileName(''), 'lyga-photo.jpg');
+  });
+
+  it('deduplicates ZIP entry paths case-insensitively', () => {
+    const used = new Set<string>();
+    assert.equal(deduplicateZipPath('Media/IMG_1.jpg', used), 'Media/IMG_1.jpg');
+    assert.equal(deduplicateZipPath('Media/IMG_1.JPG', used), 'Media/IMG_1 (2).JPG');
+    assert.equal(deduplicateZipPath('Media/IMG_1.jpg', used), 'Media/IMG_1 (3).jpg');
+    assert.equal(deduplicateZipPath('Files/README', used), 'Files/README');
+    assert.equal(deduplicateZipPath('Files/readme', used), 'Files/readme (2)');
   });
 });
