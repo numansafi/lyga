@@ -70,8 +70,10 @@ function isAbortError(err: unknown): boolean {
   );
 }
 
-function isRawHeicMime(mime?: string | null): boolean {
-  return /^image\/(heic|heif)(-sequence)?$/i.test((mime || '').trim());
+const CONVERTED_HEIC_CACHE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function isConvertedHeicCacheMime(mime?: string | null): boolean {
+  return CONVERTED_HEIC_CACHE_MIMES.has((mime || '').split(';')[0].trim().toLowerCase());
 }
 
 async function predecodeImageUrl(url: string): Promise<void> {
@@ -212,6 +214,7 @@ export function useWorkspacePreview({
         }
       } else {
         const pKind = getPreviewKind(item);
+        const isHeic = isHeicFile(item.meta.fileName || item.meta.title, item.meta.mimeType);
         const wsId = workspaceIdRef.current;
         const capturedKey = cryptoKey;
         const blobKey = item.raw.blob_key;
@@ -238,7 +241,7 @@ export function useWorkspacePreview({
               const cachedBlob = await getCachedPreviewBlob(wsId, blobKey, capturedKey);
               if (!isSessionStillValid()) return null;
               if (cachedBlob && cachedBlob.size > 0) {
-                if (isRawHeicMime(cachedBlob.type)) {
+                if (isHeic && !isConvertedHeicCacheMime(cachedBlob.type)) {
                   void deleteCachedPreviewBlob(blobKey);
                 } else {
                   const safeMime = sanitizePreviewBlobMime(
@@ -278,7 +281,11 @@ export function useWorkspacePreview({
               displayBlob.type === safeMime
                 ? displayBlob
                 : new Blob([displayBlob], { type: safeMime });
-            if (pKind === 'image' && wsId && !isRawHeicMime(safeBlob.type)) {
+            if (
+              pKind === 'image' &&
+              wsId &&
+              (!isHeic || isConvertedHeicCacheMime(safeBlob.type))
+            ) {
               void putCachedPreviewBlob(wsId, blobKey, safeBlob, capturedKey);
             }
 
@@ -483,7 +490,7 @@ export function useWorkspacePreview({
             displayBlob.type === safeMime
               ? displayBlob
               : new Blob([displayBlob], { type: safeMime });
-          if (wsId && !isRawHeicMime(safeBlob.type)) {
+          if (wsId && isConvertedHeicCacheMime(safeBlob.type)) {
             void putCachedPreviewBlob(wsId, blobKey, safeBlob, capturedKey);
           }
           const existing = previewUrlsRef.current[rawItem.id];
