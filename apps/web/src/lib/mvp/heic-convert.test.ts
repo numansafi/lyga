@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { DecryptedFeedItem } from './feed-selectors.ts';
+import { convertHeicBlobToJpeg, exportItemsToZip } from './workspace-blobs.ts';
+
+function makeMediaItem(
+  id: string,
+  fileName: string,
+  mimeType: string,
+  sizeBytes = 64
+): DecryptedFeedItem {
+  return {
+    raw: {
+      id,
+      workspace_id: 'ws-1',
+      kind: 'media',
+      encrypted_meta: 'm',
+      encrypted_body: null,
+      blob_key: `ws_1_${id}`,
+      size_bytes: sizeBytes,
+      chunk_count: 1,
+      expires_at: null,
+      created_at: '2026-12-05T12:00:00.000Z',
+    },
+    meta: {
+      title: fileName,
+      fileName,
+      mimeType,
+      senderDeviceId: 'dev-1',
+    },
+    bodyText: null,
+  };
+}
+
+describe('HEIC conversion & ZIP export', () => {
+  it('convertHeicBlobToJpeg normalizes output MIME type and rejects empty/failing conversions', async () => {
+    const input = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/heic' });
+
+    const jpg = await convertHeicBlobToJpeg(input, 0.92, async () => {
+      return new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], {
+        type: 'application/octet-stream',
+      });
+    });
+    assert.equal(jpg.type, 'image/jpeg');
+    assert.equal(jpg.size, 4);
+
+    await assert.rejects(
+      () =>
+        convertHeicBlobToJpeg(input, 0.92, async () => {
+          return new Blob([], { type: 'image/jpeg' });
+        }),
+      /empty file/i
+    );
+
+    await assert.rejects(
+      () =>
+        convertHeicBlobToJpeg(input, 0.92, async () => {
+          throw new Error('decode error');
+        }),
+      /decode error/i
+    );
+  });
+
+  it('exportItemsToZip converts HEIC items when enabled, deduplicates collisions, and falls back on corrupt HEIC', async () => {
+    const dummyKey = {} as CryptoKey;
+    const items: DecryptedFeedItem[] = [
+      makeMediaItem('1', 'IMG_1001.HEIC', 'image/heic'),
+      makeMediaItem('2', 'IMG_1001.jpg', 'image/jpeg'),
+      makeMediaItem('3', 'CORRUPT.HEIC', 'image/heic'),
+      makeMediaItem('4', 'photo.png', 'image/png'),
+    ];
+
+    const blobs = new Map<string, Blob>([
+      ['1', new Blob([new TextEncoder().encode('heic-1')], { type: 'image/heic' })],
+      ['2', new Blob([new TextEncoder().encode('jpg-existing')], { type: 'image/jpeg' })],
+      ['3', new Blob([new TextEncoder().encode('heic-corrupt')], { type: 'image/heic' })],
+      ['4', new Blob([new TextEncoder().encode('png-raw')], { type: 'image/png' })],
+    ]);
+
+    let capturedZip: Blob | null = null;
+    const res = await exportItemsToZip(dummyKey, items, null, {
+      convertHeicToJpg: true,
+      fetchPlainBlob: async (item) => blobs.get(item.raw.id) ?? null,
+      convertHeicBlob: async (blob) => {
+        const text = await blob.text();
+        if (text === 'heic-corrupt') {
+          throw new Error('corrupt heic');
+        }
+        return new Blob([new TextEncoder().encode(`converted:${text}`)], {
+          type: 'image/jpeg',
+        });
+      },
+      onZipReady: (zipBlob) => {
+        capturedZip = zipBlob;
+      },
+    });
+
+    assert.equal(res.ok, true);
+    assert.ok(capturedZip);
+    const zipText = await (capturedZip as Blob).text();
+    assert.ok(zipText.includes('Media/IMG_1001.jpg'));
+    assert.ok(zipText.includes('Media/IMG_1001 (2).jpg'));
+    assert.ok(zipText.includes('Media/CORRUPT.HEIC'));
+    assert.ok(zipText.includes('Media/photo.png'));
+    assert.ok(zipText.includes('converted:heic-1'));
+    assert.ok(zipText.includes('heic-corrupt'));
+  });
+});

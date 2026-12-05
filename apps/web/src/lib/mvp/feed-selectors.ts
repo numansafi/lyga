@@ -591,3 +591,61 @@ export function buildPreviewDetailSpecs(params: {
     cells: [sizeCell, secondCell, typeCell, expiresCell],
   };
 }
+
+/** Returns true when a filename or MIME type represents an Apple HEIC/HEIF image. */
+export function isHeicFile(fileName?: string | null, mimeType?: string | null): boolean {
+  const ext = getFileExtension(fileName ?? '');
+  const mime = (mimeType ?? '').toLowerCase().trim();
+  return (
+    ext === 'heic' ||
+    ext === 'heif' ||
+    mime === 'image/heic' ||
+    mime === 'image/heif' ||
+    mime === 'image/heic-sequence' ||
+    mime === 'image/heif-sequence'
+  );
+}
+
+/** Returns true when an encrypted feed item has a blob and is a HEIC/HEIF image. */
+export function isHeicItem(item: DecryptedFeedItem | null | undefined): boolean {
+  if (!item || !item.raw.blob_key) return false;
+  return isHeicFile(item.meta.fileName || item.meta.title, item.meta.mimeType);
+}
+
+/** Converts a HEIC/HEIF filename to a `.jpg` filename while preserving the stem. */
+export function toJpegFileName(rawName?: string | null): string {
+  const base = (rawName ?? '').trim();
+  if (!base) return 'lyga-photo.jpg';
+  if (/\.(heic|heif)$/i.test(base)) {
+    return base.replace(/\.(heic|heif)$/i, '.jpg');
+  }
+  if (/\.jpe?g$/i.test(base)) {
+    return base;
+  }
+  return `${base}.jpg`;
+}
+
+/** Ensures unique ZIP entry paths (case-insensitively) when converted files collide with existing names. */
+export function deduplicateZipPath(path: string, usedPaths: Set<string>): string {
+  const lower = path.toLowerCase();
+  if (!usedPaths.has(lower)) {
+    usedPaths.add(lower);
+    return path;
+  }
+  const slashIdx = path.lastIndexOf('/');
+  const dir = slashIdx >= 0 ? path.slice(0, slashIdx + 1) : '';
+  const file = slashIdx >= 0 ? path.slice(slashIdx + 1) : path;
+  const dotIdx = file.lastIndexOf('.');
+  const stem = dotIdx > 0 ? file.slice(0, dotIdx) : file;
+  const ext = dotIdx > 0 ? file.slice(dotIdx) : '';
+
+  let n = 2;
+  while (true) {
+    const candidate = `${dir}${stem} (${n})${ext}`;
+    if (!usedPaths.has(candidate.toLowerCase())) {
+      usedPaths.add(candidate.toLowerCase());
+      return candidate;
+    }
+    n += 1;
+  }
+}
