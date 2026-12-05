@@ -51,6 +51,10 @@
 | 2026-12-03 | Added Service Worker `Content-Disposition: attachment` streaming for non-FSA v2 downloads + Web Worker offloading (`crc32.worker.ts`, `qr-decode.worker.ts`) | Enables multi-GB v2 downloads without buffering RAM in Safari/Firefox and keeps ZIP exports (with 4 GiB ZIP32 cap & concurrency=3 bound) and QR photo scanning off the main UI thread. |
 
 ## Changelog
+- **2026-12-05 (Encrypted Public Drop Links `#key=`):**
+  - **Zero-Knowledge Public Sharing (`0014_drop_links.sql`, `drop-crypto.ts`, `drop-link-store.ts`, `drop-links-service.ts`, `drop-public-service.ts`):** Added Pro-only encrypted Drop Links where per-link keys stay strictly in URL `#key=` fragments (with `token`-bound AES-GCM AAD, `24h` / `7d` / `never` expiry, download counting, `410` revoke/expiry handling, and `Referrer-Policy: no-referrer` + `X-Robots-Tag: noindex, nofollow` headers). Large v2 multipart items reuse HKDF-derived file keys (`deriveFileKeyBytes`) for zero re-encryption/re-upload and Service Worker Range streaming (`registerDropVideoStream` / `registerDropDownloadStream`).
+  - **Workspace UI & Daylight Studio Public Viewer (`CreateDropLinkModal.tsx`, `WorkspaceRailPanel.tsx`, `ProUpgradeModal`, `/drop/[token]`):** Added 1-click `Share link` action across desktop hover/menu and mobile touch swipe tray, `Shared links` right-rail management section with live download counts & revocation, Starter `403 pro_required` + `ProUpgradeModal` paywall callout, and Daylight Studio `/drop/[token]` recipient viewer with active-content XSS blocking (`.svg`/`.html` download-only), inline previews, and streaming downloads.
+  - **Tests (`drop-crypto.test.ts`, `drop-link-store.test.ts`, `drop-links-service.test.ts`, `drop-public-service.test.ts`, `drop-client.test.ts`, `drop-links.spec.ts`):** Verified crypto/AAD isolation, store/service/API enforcement, Pro lifecycle, incognito downloads, revocation `410`, `.svg` XSS guardrails, and `390×844` mobile layout/44px tap targets.
 - **2026-12-03 (Branded Center-Logo QR Restoration, Current-Device-First Ordering & Swipe Snap-Back Fix):**
   - **Branded QR (`qr-svg.ts` + `LygaQrCode.tsx`):** Restored the Mineral branded `LygaQrCode` center L-bracket badge, rounded squircle finder frames, and dark teal accents while preserving 100% scan reliability (`ECC-H`, 4-module ISO quiet zone across rendered sizes, solid `1×1` timing cells, `0.28` outer-corner squircle paths with high cell fill, `#0f766e` accessible accents, and `Math.min(4, Math.max(3, Math.floor(n * 0.085)))` center badge cutout), verified by unit + live browser `jsQR` raster decode E2E tests across `/login` and `/app`.
   - **Device List Ordering (`feed-selectors.ts` + `WorkspaceRailPanel.tsx`):** Added `orderDevicesCurrentFirst` so the current device (`you`) always renders at the top of the desktop rail and mobile `Workspace & devices` modal while preserving peer order.
@@ -113,4 +117,4 @@
 
 ## Open Next Steps
 1. Merge/ship open feature branches via `/ship` (two-stage workflow: `pre-prod` on `dev.uselyga.com` → promote `pre-prod` to `main` for `uselyga.com`).
-2. Plan & build Phase 2 features: Expo mobile app (`apps/mobile`), public Drop Links (`#key=`), and 1-click HEIC → JPG conversion.
+2. Plan & build remaining Phase 2 features: Expo mobile app (`apps/mobile`) and 1-click HEIC → JPG conversion.

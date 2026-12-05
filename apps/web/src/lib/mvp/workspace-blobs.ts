@@ -1,9 +1,9 @@
 'use client';
 
-import { decryptFileChunked } from './crypto';
-import { getFileExtension, ZIP32_MAX_BYTES, type DecryptedFeedItem } from './feed-selectors';
-import { downloadV2Streamed } from './multipart-client';
-import { buildZipBlobAsync, sanitizeZipSegment, type ZipEntryInput } from './zip';
+import { decryptFileChunked } from './crypto.ts';
+import { getFileExtension, ZIP32_MAX_BYTES, type DecryptedFeedItem } from './feed-selectors.ts';
+import { downloadV2Streamed } from './multipart-client.ts';
+import { buildZipBlobAsync, sanitizeZipSegment, type ZipEntryInput } from './zip.ts';
 
 const ZIP_FETCH_CONCURRENCY = 3;
 

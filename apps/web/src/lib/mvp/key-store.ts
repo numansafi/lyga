@@ -146,6 +146,20 @@ export async function deleteWorkspaceKey(workspaceId: string): Promise<void> {
   }
 }
 
+const DROP_KEY_PREFIX = 'drop:';
+
+export async function saveLocalDropKey(token: string, keyBase64Url: string): Promise<void> {
+  return saveWorkspaceKey(`${DROP_KEY_PREFIX}${token}`, keyBase64Url);
+}
+
+export async function getLocalDropKey(token: string): Promise<string | null> {
+  return getWorkspaceKey(`${DROP_KEY_PREFIX}${token}`);
+}
+
+export async function deleteLocalDropKey(token: string): Promise<void> {
+  return deleteWorkspaceKey(`${DROP_KEY_PREFIX}${token}`);
+}
+
 export async function clearSharedDeviceSessionState(): Promise<void> {
   const wasShared = isSharedDeviceMode();
   if (!wasShared) return;

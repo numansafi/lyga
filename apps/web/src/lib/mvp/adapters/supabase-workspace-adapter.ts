@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { deleteBlob, deleteBlobsBatch } from '../blob-store.ts';
+import { collectOwnedDropBlobKeysForSupabase } from '../drop-link-store.ts';
 import {
   getWorkspaceLimits,
   type DeviceRecord,
@@ -334,8 +335,14 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
     const expiredItems = allItems.filter((it) => isExpired(it, nowMs));
     if (expiredItems.length > 0) {
       const expiredIds = expiredItems.map((it) => it.id);
-      const blobKeys = expiredItems.map((it) => it.blob_key).filter((k): k is string => Boolean(k));
+      const itemBlobKeys = expiredItems.map((it) => it.blob_key).filter((k): k is string => Boolean(k));
       runBackground(async () => {
+        const dropBlobKeys = await collectOwnedDropBlobKeysForSupabase(
+          this.supabase,
+          workspaceId,
+          expiredIds
+        ).catch(() => []);
+        const blobKeys = [...itemBlobKeys, ...dropBlobKeys];
         await Promise.all([
           deleteBlobsBatch(blobKeys).catch(() => undefined),
           this.supabase
@@ -575,8 +582,16 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
     if (!devRes.data || !itemRes.data) return false;
 
     const blobKey = (itemRes.data as { blob_key?: string | null }).blob_key;
-    if (blobKey) {
-      await deleteBlob(blobKey).catch(() => undefined);
+    const dropBlobKeys = await collectOwnedDropBlobKeysForSupabase(
+      this.supabase,
+      workspaceId,
+      [itemId]
+    ).catch(() => []);
+    const allBlobKeys = [...(blobKey ? [blobKey] : []), ...dropBlobKeys];
+    if (allBlobKeys.length === 1) {
+      await deleteBlob(allBlobKeys[0]).catch(() => undefined);
+    } else if (allBlobKeys.length > 1) {
+      await deleteBlobsBatch(allBlobKeys).catch(() => undefined);
     }
 
     const { error } = await this.supabase
@@ -616,12 +631,20 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
     const rows = (itemsRes.data ?? []) as Array<{ id: string; blob_key?: string | null }>;
     if (rows.length === 0) return 0;
 
-    const blobKeys = rows.map((r) => r.blob_key).filter((k): k is string => Boolean(k));
+    const foundIds = rows.map((r) => r.id);
+    const dropBlobKeys = await collectOwnedDropBlobKeysForSupabase(
+      this.supabase,
+      workspaceId,
+      foundIds
+    ).catch(() => []);
+    const blobKeys = [
+      ...rows.map((r) => r.blob_key).filter((k): k is string => Boolean(k)),
+      ...dropBlobKeys,
+    ];
     if (blobKeys.length > 0) {
       await deleteBlobsBatch(blobKeys).catch(() => undefined);
     }
 
-    const foundIds = rows.map((r) => r.id);
     const { error } = await this.supabase
       .from('feed_items')
       .delete()
@@ -758,9 +781,16 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
     if (itemsRes.error) throw new Error(`Supabase items lookup error: ${itemsRes.error.message}`);
     if (!devRes.data) return false;
 
-    const clearBlobKeys = (itemsRes.data ?? [])
-      .map((it) => (it as { blob_key?: string | null }).blob_key)
-      .filter((k): k is string => Boolean(k));
+    const dropBlobKeys = await collectOwnedDropBlobKeysForSupabase(
+      this.supabase,
+      workspaceId
+    ).catch(() => []);
+    const clearBlobKeys = [
+      ...(itemsRes.data ?? [])
+        .map((it) => (it as { blob_key?: string | null }).blob_key)
+        .filter((k): k is string => Boolean(k)),
+      ...dropBlobKeys,
+    ];
     if (clearBlobKeys.length > 0) {
       await deleteBlobsBatch(clearBlobKeys).catch(() => undefined);
     }
@@ -799,9 +829,16 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
       return false;
     }
 
-    const blobKeys = (itemsRes.data ?? [])
-      .map((it) => (it as { blob_key?: string | null }).blob_key)
-      .filter((k): k is string => Boolean(k));
+    const dropBlobKeys = await collectOwnedDropBlobKeysForSupabase(
+      this.supabase,
+      workspaceId
+    ).catch(() => []);
+    const blobKeys = [
+      ...(itemsRes.data ?? [])
+        .map((it) => (it as { blob_key?: string | null }).blob_key)
+        .filter((k): k is string => Boolean(k)),
+      ...dropBlobKeys,
+    ];
     if (blobKeys.length > 0) {
       await deleteBlobsBatch(blobKeys).catch(() => undefined);
     }

@@ -1,6 +1,10 @@
 import { createJsonFileStore } from '../../local-json-store.ts';
 import { deleteBlob, deleteBlobsBatch } from '../blob-store.ts';
 import {
+  cleanupLocalDropLinksForItems,
+  cleanupLocalDropLinksForWorkspace,
+} from '../drop-link-store.ts';
+import {
   getWorkspaceLimits,
   type DeviceRecord,
   type FeedItemRecord,
@@ -238,7 +242,14 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
         (it) => it.workspace_id === workspaceId && isExpired(it, nowMs)
       );
       if (expiredItems.length > 0) {
-        const blobKeys = expiredItems.map((e) => e.blob_key).filter((k): k is string => Boolean(k));
+        const expiredIds = expiredItems.map((e) => e.id);
+        const dropBlobKeys = await cleanupLocalDropLinksForItems(workspaceId, expiredIds).catch(
+          () => []
+        );
+        const blobKeys = [
+          ...expiredItems.map((e) => e.blob_key).filter((k): k is string => Boolean(k)),
+          ...dropBlobKeys,
+        ];
         if (blobKeys.length > 0) {
           await deleteBlobsBatch(blobKeys).catch(() => undefined);
         }
@@ -404,8 +415,17 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
       if (!hasDevice) return false;
       const target = data.items.find((it) => it.id === itemId && it.workspace_id === workspaceId);
       if (!target) return false;
-      if (target.blob_key) {
-        await deleteBlob(target.blob_key).catch(() => undefined);
+      const dropBlobKeys = await cleanupLocalDropLinksForItems(workspaceId, [itemId]).catch(
+        () => []
+      );
+      const allBlobKeys = [
+        ...(target.blob_key ? [target.blob_key] : []),
+        ...dropBlobKeys,
+      ];
+      if (allBlobKeys.length === 1) {
+        await deleteBlob(allBlobKeys[0]).catch(() => undefined);
+      } else if (allBlobKeys.length > 1) {
+        await deleteBlobsBatch(allBlobKeys).catch(() => undefined);
       }
       data.items = data.items.filter((it) => !(it.id === itemId && it.workspace_id === workspaceId));
       await localMvpStore.write(data);
@@ -433,7 +453,14 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
       );
       if (targets.length === 0) return 0;
 
-      const blobKeys = targets.map((t) => t.blob_key).filter((k): k is string => Boolean(k));
+      const foundIds = targets.map((t) => t.id);
+      const dropBlobKeys = await cleanupLocalDropLinksForItems(workspaceId, foundIds).catch(
+        () => []
+      );
+      const blobKeys = [
+        ...targets.map((t) => t.blob_key).filter((k): k is string => Boolean(k)),
+        ...dropBlobKeys,
+      ];
       if (blobKeys.length > 0) {
         await deleteBlobsBatch(blobKeys).catch(() => undefined);
       }
@@ -532,9 +559,13 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
         (d) => d.id === deviceId && d.workspace_id === workspaceId
       );
       if (!hasDevice) return false;
-      const clearBlobKeys = data.items
-        .filter((it) => it.workspace_id === workspaceId && Boolean(it.blob_key))
-        .map((it) => it.blob_key as string);
+      const dropBlobKeys = await cleanupLocalDropLinksForWorkspace(workspaceId).catch(() => []);
+      const clearBlobKeys = [
+        ...data.items
+          .filter((it) => it.workspace_id === workspaceId && Boolean(it.blob_key))
+          .map((it) => it.blob_key as string),
+        ...dropBlobKeys,
+      ];
       if (clearBlobKeys.length > 0) {
         await deleteBlobsBatch(clearBlobKeys).catch(() => undefined);
       }
@@ -558,9 +589,13 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
       if (!ws || !hasDevice) return false;
       if (userId && ws.user_id !== userId) return false;
 
-      const blobKeys = data.items
-        .filter((it) => it.workspace_id === workspaceId && Boolean(it.blob_key))
-        .map((it) => it.blob_key as string);
+      const dropBlobKeys = await cleanupLocalDropLinksForWorkspace(workspaceId).catch(() => []);
+      const blobKeys = [
+        ...data.items
+          .filter((it) => it.workspace_id === workspaceId && Boolean(it.blob_key))
+          .map((it) => it.blob_key as string),
+        ...dropBlobKeys,
+      ];
       if (blobKeys.length > 0) {
         await deleteBlobsBatch(blobKeys).catch(() => undefined);
       }
