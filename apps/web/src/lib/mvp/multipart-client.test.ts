@@ -469,4 +469,41 @@ describe('multipart-client upload & download resilience', () => {
       assert.equal(await result.blob.text(), 'C0-C1-C2');
     }
   });
+
+  it('propagates limit error code from upload-multipart/init', async () => {
+    const wmk = generateWorkspaceKey();
+    const cryptoKey = await importWorkspaceKey(wmk);
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const file = new File([new Uint8Array([1, 2, 3])], 'big.mov', { type: 'video/quicktime' });
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/mvp/upload-multipart/init') {
+        return new Response(
+          JSON.stringify({
+            error: 'Free plan supports files up to 250 MB.',
+            code: 'FILE_TOO_LARGE',
+          }),
+          { status: 413, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await uploadFileMultipart(
+      'ws_test',
+      file,
+      cryptoKey,
+      hkdfKey,
+      { title: 'big.mov', fileName: 'big.mov', mimeType: 'video/quicktime', sizeBytes: 3 },
+      'media',
+      { onProgress: () => {} }
+    );
+
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, 'FILE_TOO_LARGE');
+      assert.match(result.error, /250 MB/);
+    }
+  });
 });

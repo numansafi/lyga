@@ -140,7 +140,7 @@ test.describe('1-click HEIC to JPG Pro feature', () => {
     await expect(page.getByText('1-click HEIC → JPG photo conversion')).toBeVisible();
 
     await page.getByRole('button', { name: 'Cancel' }).click();
-    await previewDialog.getByRole('button', { name: 'Close modal' }).click();
+    await expect(previewDialog).toHaveCount(0);
 
     // Open Export to ZIP via Settings and click the Pro-gated HEIC toggle
     const exportDialog = await openExportZipModal(page);

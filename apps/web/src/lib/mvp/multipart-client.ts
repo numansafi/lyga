@@ -197,7 +197,7 @@ export async function uploadFileMultipart(
   callbacks: MultipartUploadCallbacks
 ): Promise<
   | { ok: true; item: FeedItemRecord }
-  | { ok: false; cancelled?: boolean; error: string }
+  | { ok: false; cancelled?: boolean; error: string; code?: string }
 > {
   const totalChunks = Math.max(1, Math.ceil(file.size / MULTIPART_PART_PLAIN_BYTES));
   const fingerprint = fileFingerprint(workspaceId, file);
@@ -273,6 +273,7 @@ export async function uploadFileMultipart(
       return {
         ok: false,
         error: err?.error ?? 'Unable to start multipart upload.',
+        ...(typeof err?.code === 'string' ? { code: err.code } : {}),
       };
     }
 

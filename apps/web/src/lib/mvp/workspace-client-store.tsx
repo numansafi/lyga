@@ -11,6 +11,7 @@ import {
 import type { DropLinkSummary } from '@/lib/mvp/constants';
 import type { DecryptedFeedItem, DeviceOption, TabFilter } from '@/lib/mvp/feed-selectors';
 import type { WorkspaceAccountMenuProps } from '@/components/mvp/WorkspaceRailPanel';
+import type { UpgradeContext } from '@/lib/mvp/upgrade-context';
 
 export interface WorkspaceCategorySlice {
   filter: TabFilter;
@@ -82,6 +83,8 @@ export interface WorkspaceStreamSlice {
   onDeleteItem: (id: string) => void;
   activeDropLinkItemIds: ReadonlySet<string>;
   onShareItem: (item: DecryptedFeedItem) => void;
+  isPro: boolean;
+  onRequireProExpiry?: (item: DecryptedFeedItem) => void;
   onTriggerUpload?: () => void;
   onTriggerPair?: () => void;
   showQr?: boolean;
@@ -155,7 +158,7 @@ export interface WorkspaceRailSlice {
   onCopyDropLink: (dropLink: DropLinkSummary) => Promise<boolean>;
   onUpdatedDropLink: (dropLink: DropLinkSummary) => void;
   onRevokeDropLink: (dropLinkId: string) => Promise<void>;
-  onRequirePro: () => void;
+  onRequirePro: (context?: UpgradeContext) => void;
   isCompactViewport: boolean;
   mobilePairBtnRef: RefObject<HTMLButtonElement | null>;
 }

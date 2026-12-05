@@ -573,6 +573,27 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                       </div>
                     </div>
                     <div className={styles.mobileQrCopyTitle}>Scan to connect another device</div>
+                    {devices.length >= maxDevices && workspaceLimits.plan !== 'pro' && (
+                      <p className={styles.qrLimitHelper}>
+                        {devices.length} of {maxDevices} Free devices used. Pairing a new one swaps
+                        an old device, or{' '}
+                        <button
+                          type="button"
+                          className={styles.qrLimitUpgradeBtn}
+                          onClick={() => {
+                            if (isMobileOverlay) onCloseQrModal();
+                            onRequirePro({
+                              reason: 'devices',
+                              connectedCount: devices.length,
+                              maxDevices,
+                            });
+                          }}
+                        >
+                          upgrade for {PLANS.pro.maxDevices}
+                        </button>
+                        .
+                      </p>
+                    )}
                   </div>
                 ) : null}
               </div>
@@ -665,13 +686,31 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                       : `${Math.round(usedPct)}% full — review ${largestCategory.label.toLowerCase()}`}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  className={styles.storageReviewBtn}
-                  onClick={() => handleSelectFilter(largestCategory.filter)}
-                >
-                  Review {largestCategory.label}
-                </button>
+                <div className={styles.storageWarnActions}>
+                  {workspaceLimits.plan !== 'pro' && (
+                    <button
+                      type="button"
+                      className={styles.storageUpgradeBtn}
+                      onClick={() => {
+                        if (isMobileOverlay) onCloseQrModal();
+                        onRequirePro({
+                          reason: 'storage',
+                          usedBytes,
+                          maxBytes,
+                        });
+                      }}
+                    >
+                      Upgrade ({PLANS.pro.maxStorageLabel})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={styles.storageReviewBtn}
+                    onClick={() => handleSelectFilter(largestCategory.filter)}
+                  >
+                    Review {largestCategory.label}
+                  </button>
+                </div>
               </div>
             )}
 

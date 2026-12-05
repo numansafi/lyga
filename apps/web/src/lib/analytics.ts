@@ -49,7 +49,12 @@ export function initAnalytics(): void {
 }
 
 export function trackEvent(
-  eventName: 'landing_viewed' | 'cta_clicked',
+  eventName:
+    | 'landing_viewed'
+    | 'cta_clicked'
+    | 'pro_modal_opened'
+    | 'pro_checkout_clicked'
+    | 'pro_modal_dismissed',
   properties?: Record<string, string>
 ): void {
   if (typeof window === 'undefined' || !process.env.NEXT_PUBLIC_POSTHOG_KEY) return;

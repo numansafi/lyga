@@ -41,6 +41,7 @@ import {
   type DeviceOption,
 } from '@/lib/mvp/feed-selectors';
 import { useWorkspaceStream } from '@/lib/mvp/workspace-client-store';
+import { isExpiringWithinWindow } from '@/lib/mvp/upgrade-context';
 import styles from '@/app/app/Workspace.module.css';
 
 export const WorkspaceStream = memo(function WorkspaceStream() {
@@ -70,6 +71,8 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
     onDeleteItem,
     activeDropLinkItemIds,
     onShareItem,
+    isPro,
+    onRequireProExpiry,
     onTriggerUpload,
     onTriggerPair,
     showQr = false,
@@ -243,6 +246,8 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
                 onEditItem={onEditItem}
                 onDeleteItem={onDeleteItem}
                 onShareItem={onShareItem}
+                isPro={isPro}
+                onRequireProExpiry={onRequireProExpiry}
                 togglePin={togglePin}
                 externalLinkPreviews={externalLinkPreviews}
               />
@@ -278,6 +283,8 @@ interface StreamBubbleRowProps {
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
   onShareItem: (item: DecryptedFeedItem) => void;
+  isPro: boolean;
+  onRequireProExpiry?: (item: DecryptedFeedItem) => void;
   togglePin: (id: string) => void;
   externalLinkPreviews: boolean;
 }
@@ -305,6 +312,8 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   onEditItem,
   onDeleteItem,
   onShareItem,
+  isPro,
+  onRequireProExpiry,
   togglePin,
   externalLinkPreviews,
 }: StreamBubbleRowProps) {
@@ -814,14 +823,15 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                     </>
                   );
                   return (
-                    <div
-                      className={styles.attachmentCard}
-                      data-stream-image-id={
-                        pKind === 'image' && item.raw.blob_key && !previewUrl
-                          ? item.raw.id
-                          : undefined
-                      }
-                    >
+                    <>
+                      <div
+                        className={styles.attachmentCard}
+                        data-stream-image-id={
+                          pKind === 'image' && item.raw.blob_key && !previewUrl
+                            ? item.raw.id
+                            : undefined
+                        }
+                      >
                       {pKind ? (
                         <button
                           type="button"
@@ -878,6 +888,18 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                         </button>
                       </div>
                     </div>
+                    {!isPro &&
+                      isExpiringWithinWindow(item.raw.expires_at) &&
+                      onRequireProExpiry && (
+                        <button
+                          type="button"
+                          className={styles.expiryKeepBtn}
+                          onClick={() => onRequireProExpiry(item)}
+                        >
+                          {expiry.label} · Keep forever
+                        </button>
+                      )}
+                  </>
                   );
                 })()}
             </div>

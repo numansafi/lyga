@@ -64,7 +64,7 @@ import { WorkspaceComposer } from '@/components/mvp/WorkspaceComposer';
 import { WorkspaceHeader } from '@/components/mvp/WorkspaceHeader';
 import { WorkspaceAccountMenu, WorkspaceRailPanel } from '@/components/mvp/WorkspaceRailPanel';
 import { WorkspaceStream } from '@/components/mvp/WorkspaceStream';
-import type { UpgradeContextReason } from '@/components/mvp/WorkspaceModals';
+import type { UpgradeContext } from '@/lib/mvp/upgrade-context';
 import {
   WorkspaceKeySetupAndApproveBanners,
   WorkspaceKeyUnlockBanner,
@@ -236,9 +236,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
-  const [upgradeContextReason, setUpgradeContextReason] = useState<UpgradeContextReason | null>(
-    null
-  );
+  const [upgradeContext, setUpgradeContext] = useState<UpgradeContext | null>(null);
+  const pinnedExpiryTipShownRef = useRef(false);
+
+  const openProUpgrade = useCallback((ctx: UpgradeContext | null = null) => {
+    setUpgradeContext(ctx);
+    setUpgradeModalOpen(true);
+  }, []);
   const [dropLinks, setDropLinks] = useState<DropLinkSummary[]>([]);
   const [shareItemTarget, setShareItemTarget] = useState<DecryptedFeedItem | null>(null);
   const [allSearchOpen, setAllSearchOpen] = useState(false);
@@ -368,6 +372,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const togglePin = useCallback(
     (id: string) => {
+      const wasPinned = pinnedIds.includes(id);
       setPinnedIds((curr) => {
         const next = curr.includes(id) ? curr.filter((x) => x !== id) : [id, ...curr];
         if (workspaceId) {
@@ -379,8 +384,17 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         }
         return next;
       });
+      if (!wasPinned && workspace?.plan !== 'pro' && !pinnedExpiryTipShownRef.current) {
+        const targetItem = items.find((it) => it.raw.id === id);
+        if (targetItem && (targetItem.raw.kind === 'media' || targetItem.raw.kind === 'file')) {
+          pinnedExpiryTipShownRef.current = true;
+          setInfoMsg(
+            `Pinned — note that files still expire after ${PLANS.free.expiryLabel} on Free.`
+          );
+        }
+      }
     },
-    [workspaceId]
+    [items, pinnedIds, workspace?.plan, workspaceId]
   );
 
   useEffect(() => {
@@ -629,6 +643,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     }
   }, [items, previewUrlsRef, setPreviewUrls]);
 
+  const workspaceLimits = useMemo(() => getWorkspaceLimits(workspace), [workspace]);
+
   const {
     handleSendText,
     handleSendFiles,
@@ -639,6 +655,9 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     hkdfKey,
     deviceId,
     myDeviceName,
+    maxFileBytes: workspaceLimits.maxFileBytes,
+    maxStorageBytes: workspaceLimits.maxStorageBytes,
+    usedBytes,
     sending,
     setSending,
     setUploadStatus,
@@ -651,6 +670,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     notifyPeers,
     markLocalMutation,
     onSeedLocalPreview: seedLocalPreview,
+    onRequirePro: openProUpgrade,
   });
 
   useEffect(() => {
@@ -772,8 +792,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     notifyPeers,
     markLocalMutation,
     onRequirePro: (reason) => {
-      setUpgradeContextReason(reason);
-      setUpgradeModalOpen(true);
+      openProUpgrade({ reason });
     },
   });
 
@@ -850,11 +869,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       if (workspace?.plan === 'pro') {
         setShareItemTarget(item);
       } else {
-        setUpgradeContextReason('drop_link');
-        setUpgradeModalOpen(true);
+        openProUpgrade({
+          reason: 'drop_link',
+          fileName: item.meta.fileName || item.meta.title,
+        });
       }
     },
-    [workspace?.plan]
+    [openProUpgrade, workspace?.plan]
   );
 
   const onRevokeDropLink = useCallback(
@@ -1037,8 +1058,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     [deferredSearchQuery, deviceFilter, deviceId, filter, items, pinnedIds, sortBy]
   );
 
-  const workspaceLimits = useMemo(() => getWorkspaceLimits(workspace), [workspace]);
-
   const vaultBreakdown = useMemo(
     () => computeVaultBreakdown(summaryItems, workspaceLimits.maxStorageBytes),
     [summaryItems, workspaceLimits.maxStorageBytes]
@@ -1105,7 +1124,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onOpenSecurity: () => setSecurityModalOpen(true),
       onOpenFeedback: () => setFeedbackOpen(true),
       onManageBilling: () => void latestActionsRef.current.handleManageBilling(),
-      onOpenUpgradeModal: () => setUpgradeModalOpen(true),
+      onOpenUpgradeModal: () => openProUpgrade(null),
       onSignOut: () => {
         void handleSignOut();
       },
@@ -1214,6 +1233,15 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onDeleteItem: onDeleteItemById,
       activeDropLinkItemIds,
       onShareItem: handleShareItem,
+      isPro: workspace?.plan === 'pro',
+      onRequireProExpiry: (item: DecryptedFeedItem) => {
+        if (!item.raw.expires_at) return;
+        openProUpgrade({
+          reason: 'expiry',
+          fileName: item.meta.fileName || item.meta.title,
+          expiresAt: item.raw.expires_at,
+        });
+      },
       onTriggerUpload,
       uploadDisabled: sending || isOffline,
       externalLinkPreviews,
@@ -1252,6 +1280,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onDeleteItemById,
       activeDropLinkItemIds,
       handleShareItem,
+      workspace?.plan,
+      openProUpgrade,
       onTriggerUpload,
       sending,
       isOffline,
@@ -1286,6 +1316,15 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onDeleteItem: onDeleteItemById,
       activeDropLinkItemIds,
       onShareItem: handleShareItem,
+      isPro: workspace?.plan === 'pro',
+      onRequireProExpiry: (item: DecryptedFeedItem) => {
+        if (!item.raw.expires_at) return;
+        openProUpgrade({
+          reason: 'expiry',
+          fileName: item.meta.fileName || item.meta.title,
+          expiresAt: item.raw.expires_at,
+        });
+      },
       onTriggerUpload,
       onTriggerPair,
       showQr,
@@ -1318,6 +1357,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onDeleteItemById,
       activeDropLinkItemIds,
       handleShareItem,
+      workspace?.plan,
+      openProUpgrade,
       onTriggerUpload,
       onTriggerPair,
       showQr,
@@ -1396,9 +1437,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         notifyPeers();
       },
       onRevokeDropLink,
-      onRequirePro: () => {
-        setUpgradeContextReason('drop_link');
-        setUpgradeModalOpen(true);
+      onRequirePro: (ctx?: UpgradeContext) => {
+        openProUpgrade(ctx ?? { reason: 'drop_link' });
       },
       isCompactViewport,
       mobilePairBtnRef,
@@ -1466,6 +1506,22 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
               </div>
             ))}
           </div>
+          {deviceLimitState.maxDevices < PLANS.pro.maxDevices && (
+            <button
+              type="button"
+              className={styles.deviceLimitUpgradeBtn}
+              disabled={Boolean(replacingDeviceId)}
+              onClick={() =>
+                openProUpgrade({
+                  reason: 'devices',
+                  connectedCount: deviceLimitState.devices.length,
+                  maxDevices: deviceLimitState.maxDevices,
+                })
+              }
+            >
+              Upgrade to Pro ({PLANS.pro.maxDevices} devices)
+            </button>
+          )}
           <button
             type="button"
             className={styles.secondaryBtn}
@@ -1477,6 +1533,17 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
             Sign out
           </button>
         </div>
+        {upgradeModalOpen && (
+          <ProUpgradeModal
+            opened={upgradeModalOpen}
+            context={upgradeContext}
+            onClose={() => {
+              setUpgradeModalOpen(false);
+              setUpgradeContext(null);
+            }}
+            onContinue={(interval) => void handleStartCheckout(interval)}
+          />
+        )}
       </main>
     );
   }
@@ -1787,8 +1854,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           isPro={workspace?.plan === 'pro'}
           onRequirePro={() => {
             setExportZipOpen(false);
-            setUpgradeContextReason('heic_convert');
-            setUpgradeModalOpen(true);
+            openProUpgrade({ reason: 'heic_convert' });
           }}
           onClose={() => setExportZipOpen(false)}
           onExport={(selectedItems, options) =>
@@ -1809,10 +1875,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       {upgradeModalOpen && (
         <ProUpgradeModal
           opened={upgradeModalOpen}
-          contextReason={upgradeContextReason}
+          context={upgradeContext}
           onClose={() => {
             setUpgradeModalOpen(false);
-            setUpgradeContextReason(null);
+            setUpgradeContext(null);
           }}
           onContinue={(interval) => void handleStartCheckout(interval)}
         />
@@ -1839,8 +1905,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           onRevoke={onRevokeDropLink}
           onRequirePro={() => {
             setShareItemTarget(null);
-            setUpgradeContextReason('drop_link');
-            setUpgradeModalOpen(true);
+            openProUpgrade({
+              reason: 'drop_link',
+              fileName: shareItemTarget.meta.fileName || shareItemTarget.meta.title,
+            });
           }}
         />
       )}
@@ -1875,8 +1943,20 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         onStep={stepPreview}
         onCopyImage={(item) => void handleCopyImage(item)}
         onDownload={(item) => void handleDownload(item)}
-        onDownloadAsJpg={(item) => void handleDownloadAsJpg(item)}
-        onShare={handleShareItem}
+        onDownloadAsJpg={(item) => {
+          if (workspace?.plan !== 'pro') {
+            setPreviewItem(null);
+            setPreviewText(null);
+          }
+          void handleDownloadAsJpg(item);
+        }}
+        onShare={(item) => {
+          if (workspace?.plan !== 'pro') {
+            setPreviewItem(null);
+            setPreviewText(null);
+          }
+          handleShareItem(item);
+        }}
         onRetryStream={(item) => void retryVideoStream(item)}
       />
 
