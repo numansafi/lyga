@@ -15,6 +15,7 @@ import {
   Link2,
   Lock,
   Music,
+  Share2,
   X,
 } from 'lucide-react';
 import {
@@ -46,6 +47,7 @@ interface WorkspacePreviewModalProps {
   onStep: (delta: -1 | 1) => void;
   onCopyImage: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
+  onShare?: (item: DecryptedFeedItem) => void;
   onRetryStream?: (item: DecryptedFeedItem) => void;
 }
 
@@ -90,6 +92,7 @@ export function WorkspacePreviewModal({
   onStep,
   onCopyImage,
   onDownload,
+  onShare,
   onRetryStream,
 }: WorkspacePreviewModalProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -437,7 +440,6 @@ export function WorkspacePreviewModal({
                       <ChevronLeft size={18} aria-hidden="true" />
                     </button>
                   )}
-
                   {previewLoading ? (
                     <div className={styles.darkroomStateCard}>
                       <Loader color="#5eead4" size="md" />
@@ -746,6 +748,19 @@ export function WorkspacePreviewModal({
                         <ExternalLink size={14} aria-hidden="true" />
                         <span>Open</span>
                       </a>
+                    )}
+
+                    {onShare && (
+                      <button
+                        type="button"
+                        className={styles.darkroomPillBtn}
+                        onClick={() => onShare(previewItem)}
+                      >
+                        <Share2 size={14} aria-hidden="true" />
+                        <span>
+                          Share<span className={styles.darkroomBtnLabelDesktop}> link</span>
+                        </span>
+                      </button>
                     )}
                   </div>
 

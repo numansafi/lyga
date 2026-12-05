@@ -1,11 +1,18 @@
 'use client';
 
-import { MULTIPART_PART_PLAIN_BYTES } from '@/lib/mvp/constants';
-import { deriveFileKey } from '@/lib/mvp/crypto';
-import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
+import { MULTIPART_PART_PLAIN_BYTES } from './constants.ts';
+import { deriveFileKey } from './crypto.ts';
+import type { DropLinkMeta } from './drop-crypto.ts';
+import type { DecryptedFeedItem } from './feed-selectors.ts';
 
 const SW_SCRIPT_PATH = '/sw-preview.js';
 const SW_READY_TIMEOUT_MS = 1500;
+const SW_DOWNLOAD_ENDPOINT_RE =
+  /^\/api\/(?:mvp\/download-url\?id=[A-Za-z0-9_-]+|drop\/[A-Za-z0-9_-]{16,64}\/download-url(?:\?refresh=1)?)$/;
+
+export function isAllowedSwDownloadEndpoint(endpoint: string): boolean {
+  return typeof endpoint === 'string' && SW_DOWNLOAD_ENDPOINT_RE.test(endpoint);
+}
 
 async function waitForController(timeoutMs: number): Promise<ServiceWorker | null> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
@@ -52,18 +59,69 @@ async function ensurePreviewServiceWorker(): Promise<ServiceWorker | null> {
 async function postSwMessage(worker: ServiceWorker, message: unknown): Promise<boolean> {
   return new Promise((resolve) => {
     const channel = new MessageChannel();
-    const timer = setTimeout(() => resolve(false), 1000);
-    channel.port1.onmessage = () => {
+    const closePorts = () => {
+      try {
+        channel.port1.close();
+        channel.port2.close();
+      } catch {
+        // ignore close errors
+      }
+    };
+    const timer = setTimeout(() => {
+      closePorts();
+      resolve(false);
+    }, 1000);
+    channel.port1.onmessage = (event) => {
       clearTimeout(timer);
-      resolve(true);
+      const ok =
+        event.data && typeof event.data === 'object' && 'ok' in event.data
+          ? Boolean((event.data as { ok?: unknown }).ok)
+          : true;
+      closePorts();
+      resolve(ok);
     };
     try {
       worker.postMessage(message, [channel.port2]);
     } catch {
       clearTimeout(timer);
+      closePorts();
       resolve(false);
     }
   });
+}
+
+async function postRegisterStream(params: {
+  streamId: string;
+  totalPlainBytes: number;
+  totalChunks: number;
+  mimeType: string;
+  disposition: 'inline' | 'attachment';
+  fileName?: string;
+  fileKey: CryptoKey;
+  downloadUrlEndpoint?: string;
+  query?: string;
+}): Promise<string | null> {
+  if (params.downloadUrlEndpoint && !isAllowedSwDownloadEndpoint(params.downloadUrlEndpoint)) {
+    return null;
+  }
+  const worker = await ensurePreviewServiceWorker();
+  if (!worker) return null;
+
+  const ok = await postSwMessage(worker, {
+    type: 'REGISTER_STREAM',
+    itemId: params.streamId,
+    totalPlainBytes: params.totalPlainBytes,
+    totalChunks: Math.max(1, params.totalChunks),
+    mimeType: params.mimeType,
+    disposition: params.disposition,
+    fileName: params.fileName,
+    fileKey: params.fileKey,
+    ...(params.downloadUrlEndpoint ? { downloadUrlEndpoint: params.downloadUrlEndpoint } : {}),
+  });
+
+  return ok
+    ? `/sw-preview/${encodeURIComponent(params.streamId)}${params.query ?? ''}`
+    : null;
 }
 
 async function registerStreamWithOptions(
@@ -77,8 +135,6 @@ async function registerStreamWithOptions(
   }
 ): Promise<string | null> {
   if (item.meta.formatVersion !== 2 || !item.raw.blob_key) return null;
-  const worker = await ensurePreviewServiceWorker();
-  if (!worker) return null;
 
   const fileKey = await deriveFileKey(hkdfKey, item.raw.blob_key);
   const totalChunks =
@@ -86,20 +142,16 @@ async function registerStreamWithOptions(
     item.raw.chunk_count ??
     Math.max(1, Math.ceil(item.raw.size_bytes / MULTIPART_PART_PLAIN_BYTES));
 
-  const ok = await postSwMessage(worker, {
-    type: 'REGISTER_STREAM',
-    itemId: item.raw.id,
+  return postRegisterStream({
+    streamId: item.raw.id,
     totalPlainBytes: item.meta.sizeBytes ?? item.raw.size_bytes,
     totalChunks,
     mimeType: options.mimeType,
     disposition: options.disposition,
     fileName: options.fileName,
     fileKey,
+    query: options.query,
   });
-
-  return ok
-    ? `/sw-preview/${encodeURIComponent(item.raw.id)}${options.query ?? ''}`
-    : null;
 }
 
 export async function registerVideoStream(
@@ -120,6 +172,62 @@ export async function registerV2DownloadStream(
     disposition: 'attachment',
     mimeType: item.meta.mimeType || 'application/octet-stream',
     fileName: item.meta.fileName || item.meta.title || 'lyga-download',
+    query: '?download=1',
+  });
+}
+
+async function registerDropStreamWithOptions(
+  token: string,
+  fileKey: CryptoKey,
+  meta: DropLinkMeta,
+  totalChunks: number,
+  options: {
+    streamPrefix: 'drop-preview' | 'drop-dl';
+    disposition: 'inline' | 'attachment';
+    mimeType: string;
+    fileName?: string;
+    query?: string;
+    downloadUrlQuery?: string;
+  }
+): Promise<string | null> {
+  return postRegisterStream({
+    streamId: `${options.streamPrefix}:${token}`,
+    totalPlainBytes: meta.sizeBytes ?? 0,
+    totalChunks,
+    mimeType: options.mimeType,
+    disposition: options.disposition,
+    fileName: options.fileName,
+    fileKey,
+    downloadUrlEndpoint: `/api/drop/${token}/download-url${options.downloadUrlQuery ?? ''}`,
+    query: options.query,
+  });
+}
+
+export async function registerDropVideoStream(
+  token: string,
+  fileKey: CryptoKey,
+  meta: DropLinkMeta,
+  totalChunks: number
+): Promise<string | null> {
+  return registerDropStreamWithOptions(token, fileKey, meta, totalChunks, {
+    streamPrefix: 'drop-preview',
+    disposition: 'inline',
+    mimeType: meta.mimeType || 'video/mp4',
+    downloadUrlQuery: '?refresh=1',
+  });
+}
+
+export async function registerDropDownloadStream(
+  token: string,
+  fileKey: CryptoKey,
+  meta: DropLinkMeta,
+  totalChunks: number
+): Promise<string | null> {
+  return registerDropStreamWithOptions(token, fileKey, meta, totalChunks, {
+    streamPrefix: 'drop-dl',
+    disposition: 'attachment',
+    mimeType: meta.mimeType || 'application/octet-stream',
+    fileName: meta.fileName || meta.title || 'lyga-download',
     query: '?download=1',
   });
 }

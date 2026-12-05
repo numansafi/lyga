@@ -8,6 +8,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from 'react';
+import type { DropLinkSummary } from '@/lib/mvp/constants';
 import type { DecryptedFeedItem, DeviceOption, TabFilter } from '@/lib/mvp/feed-selectors';
 import type { WorkspaceAccountMenuProps } from '@/components/mvp/WorkspaceRailPanel';
 
@@ -44,6 +45,8 @@ export interface WorkspaceCategorySlice {
   onBulkDelete: () => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
+  activeDropLinkItemIds: ReadonlySet<string>;
+  onShareItem: (item: DecryptedFeedItem) => void;
   onTriggerUpload: () => void;
   uploadDisabled?: boolean;
   externalLinkPreviews: boolean;
@@ -67,6 +70,8 @@ export interface WorkspaceStreamSlice {
   onDownload: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
+  activeDropLinkItemIds: ReadonlySet<string>;
+  onShareItem: (item: DecryptedFeedItem) => void;
   onTriggerUpload?: () => void;
   onTriggerPair?: () => void;
   showQr?: boolean;
@@ -135,6 +140,10 @@ export interface WorkspaceRailSlice {
   onCopyPairUrl: () => void;
   qrModalOpen: boolean;
   onCloseQrModal: () => void;
+  dropLinks: DropLinkSummary[];
+  items: DecryptedFeedItem[];
+  onCopyDropLink: (dropLink: DropLinkSummary) => Promise<boolean>;
+  onRevokeDropLink: (dropLinkId: string) => Promise<void>;
   isCompactViewport: boolean;
   mobilePairBtnRef: RefObject<HTMLButtonElement | null>;
 }

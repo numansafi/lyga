@@ -550,6 +550,22 @@
   flex-shrink: 0;
 }
 
+.sharedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.14);
+  border: 1px solid rgba(45, 212, 191, 0.3);
+  color: #5eead4;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .bubbleHoverActions {
   display: inline-flex;
   align-items: center;
@@ -1189,6 +1205,11 @@
     background: rgba(255, 255, 255, 0.08);
     color: #f0fdfa;
   }
+}
+
+.actionIconBtnActive {
+  color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.12);
 }
 
 .composerDock {
@@ -3691,6 +3712,20 @@
   flex: 1;
 }
 
+.groupRowTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.groupRowTitleRow > :first-child {
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+
 .groupRowTitle,
 .groupRowTitleBtn {
   display: block;
@@ -3840,6 +3875,7 @@
   .accountPopover,
   .swipeForeground,
   .swipeTray,
+  .dropProgressFill,
   .uploadStatusFill {
     transition: none;
   }
@@ -6614,6 +6650,32 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
+}
+
+@media (hover: none), (max-width: 920px) {
+  .mediaTileBar {
+    flex-wrap: wrap;
+  }
+}
+
+.mediaTileSharedPill {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(10, 15, 14, 0.86);
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  color: #5eead4;
+  font-size: 10px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
 }
 
 .mediaTileName {
@@ -7586,6 +7648,9 @@
 .filterChip:focus-visible,
 .activeFilterChip:focus-visible,
 .swipeTrayBtn:focus-visible,
+.dropRowActionBtn:focus-visible,
+.sharedLinksToggle:focus-visible,
+.sharedLinkActionBtn:focus-visible,
 .keyHelpDetails summary:focus-visible {
   outline: 2px solid #5eead4;
   outline-offset: 2px;
@@ -7684,6 +7749,17 @@
 
 .headerSearchBtn:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+.proContextCallout {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(20, 184, 166, 0.12);
+  border: 1px solid rgba(45, 212, 191, 0.3);
+  color: #ccfbf1;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .proFeatureList {
@@ -7822,4 +7898,408 @@
 .inlineBtnIcon {
   margin-right: 4px;
   vertical-align: text-bottom;
+}
+
+/* ── CreateDropLinkModal ── */
+.dropModalSummary {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0d1312;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dropModalSummaryTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f0fdfa;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropModalSummarySub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--app-text-muted);
+  min-width: 0;
+}
+
+.dropModalSummarySub svg {
+  flex-shrink: 0;
+}
+
+.dropModalField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dropModalLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--app-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dropExpiryPill {
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dropExpiryPill:hover:not(:disabled) {
+    border-color: rgba(94, 234, 212, 0.35);
+    color: #f0fdfa;
+  }
+}
+
+@media (hover: none), (max-width: 920px) {
+  .dropExpiryPill {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+}
+
+.dropProgressWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dropProgressTrack {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.dropProgressFill {
+  height: 100%;
+  background: #2dd4bf;
+  transition: width 150ms ease;
+}
+
+.dropGeneratedBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dropGeneratedRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dropUrlInput {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 12.5px;
+}
+
+@media (hover: none), (max-width: 920px) {
+  .dropUrlInput {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .dropGeneratedRow .secondaryBtn,
+  .modalActions .primaryBtn,
+  .modalActions .secondaryBtn {
+    min-height: 44px;
+  }
+}
+
+.dropLiveStatus {
+  min-height: 18px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5eead4;
+}
+
+.dropActiveSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dropActiveList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.dropActiveRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #0d1312;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.dropActiveMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dropActiveExpiry {
+  font-size: 12px;
+  font-weight: 600;
+  color: #e6ecea;
+}
+
+.dropActiveDownloads {
+  font-size: 11px;
+  color: var(--app-text-muted);
+}
+
+.dropActiveActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dropRowActionBtn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #101716;
+  color: #ccfbf1;
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.dropRowActionBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dropRowActionBtn:hover:not(:disabled) {
+    background: rgba(45, 212, 191, 0.14);
+    border-color: rgba(45, 212, 191, 0.4);
+  }
+}
+
+.dropRowRevokeBtn {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.25);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dropRowRevokeBtn:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.16);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+  }
+}
+
+@media (hover: none), (max-width: 920px) {
+  .dropActiveRow {
+    flex-wrap: wrap;
+  }
+
+  .dropRowActionBtn {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+}
+
+/* ── Right Rail: Shared links ── */
+.sharedLinksToggle {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-text-soft);
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sharedLinksToggle:hover {
+    color: #f0fdfa;
+  }
+}
+
+.sharedLinksToggle > svg {
+  flex-shrink: 0;
+  color: var(--app-text-muted);
+  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.sharedLinksToggle[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+@media (hover: none), (max-width: 920px) {
+  .sharedLinksToggle {
+    min-height: 44px;
+  }
+}
+
+.sharedLinksToggleLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sharedLinksCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.14);
+  color: #5eead4;
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.sharedLinksEmpty {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--app-text-muted);
+}
+
+.sharedLinksList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sharedLinkRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #101716;
+  border: 1px solid rgba(240, 253, 250, 0.08);
+  min-width: 0;
+}
+
+.sharedLinkInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sharedLinkTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f0fdfa;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sharedLinkMeta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--app-text-muted);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.sharedLinkActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sharedLinkActionBtn {
+  appearance: none;
+  flex: 1;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0d1312;
+  color: #ccfbf1;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.sharedLinkActionBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sharedLinkActionBtn:hover:not(:disabled) {
+    background: rgba(45, 212, 191, 0.14);
+    border-color: rgba(45, 212, 191, 0.35);
+  }
+}
+
+.sharedLinkRevokeBtn {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.22);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sharedLinkRevokeBtn:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.14);
+    border-color: rgba(248, 113, 113, 0.4);
+    color: #fecaca;
+  }
+}
+
+@media (hover: none), (max-width: 920px) {
+  .sharedLinkActionBtn {
+    min-height: 44px;
+    font-size: 12px;
+  }
 }

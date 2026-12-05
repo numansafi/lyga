@@ -9,7 +9,12 @@ import type { DeviceRecord, FeedItemRecord, WorkspaceRecord } from '../constants
 import { MAX_CONCURRENT_MULTIPART_UPLOADS } from '../workspace-domain.ts';
 import { SupabaseWorkspaceAdapter } from './supabase-workspace-adapter.ts';
 
-type TableName = 'workspaces' | 'workspace_devices' | 'feed_items' | 'upload_sessions';
+type TableName =
+  | 'workspaces'
+  | 'workspace_devices'
+  | 'feed_items'
+  | 'upload_sessions'
+  | 'drop_links';
 type OpName = 'select' | 'insert' | 'update' | 'delete';
 type Row = Record<string, unknown>;
 
@@ -24,6 +29,7 @@ function createFakeSupabase() {
     workspace_devices: [],
     feed_items: [],
     upload_sessions: [],
+    drop_links: [],
   };
   const deletedUserIds: string[] = [];
   let deleteUserError: Error | null = null;
@@ -900,5 +906,63 @@ describe('SupabaseWorkspaceAdapter', () => {
     assert.equal(reAttached.devices.length, 1);
     assert.equal(reAttached.devices[0]?.label, 'Windows PC · Edge');
     assert.notEqual(reAttached.deviceId, attached.deviceId);
+  });
+
+  it('deletes owned drop_links blobs on removeFeedItem and deleteWorkspaceAndAccount', async () => {
+    const db = createFakeSupabase();
+    const adapter = new SupabaseWorkspaceAdapter(db.client);
+    const { workspace, device } = await adapter.createWorkspaceWithDevice('Desktop');
+
+    const item1Res = await adapter.addFeedItem({
+      workspaceId: workspace.id,
+      deviceId: device.id,
+      kind: 'file',
+      encryptedMeta: 'm1',
+      encryptedBody: null,
+      blobKey: makeWorkspaceBlobKey(workspace.id),
+      sizeBytes: 12,
+      chunkCount: 1,
+    });
+    const item2Res = await adapter.addFeedItem({
+      workspaceId: workspace.id,
+      deviceId: device.id,
+      kind: 'file',
+      encryptedMeta: 'm2',
+      encryptedBody: null,
+      blobKey: makeWorkspaceBlobKey(workspace.id),
+      sizeBytes: 12,
+      chunkCount: 1,
+    });
+    assert.equal(item1Res.ok && item2Res.ok, true);
+    if (!item1Res.ok || !item2Res.ok) return;
+
+    const dropKey1 = `drop_${workspace.id}_owned1`;
+    const dropKey2 = `drop_${workspace.id}_owned2`;
+    await saveLocalBlob(dropKey1, new Uint8Array([1, 2, 3]));
+    await saveLocalBlob(dropKey2, new Uint8Array([4, 5, 6]));
+
+    db.tables.drop_links.push(
+      {
+        id: 'dl-1',
+        workspace_id: workspace.id,
+        item_id: item1Res.item.id,
+        blob_key: dropKey1,
+        owns_blob: true,
+      },
+      {
+        id: 'dl-2',
+        workspace_id: workspace.id,
+        item_id: item2Res.item.id,
+        blob_key: dropKey2,
+        owns_blob: true,
+      }
+    );
+
+    assert.equal(await adapter.removeFeedItem(workspace.id, device.id, item1Res.item.id), true);
+    assert.equal(await getBlobByteLength(dropKey1), null);
+    assert.notEqual(await getBlobByteLength(dropKey2), null);
+
+    assert.equal(await adapter.deleteWorkspaceAndAccount(workspace.id, device.id), true);
+    assert.equal(await getBlobByteLength(dropKey2), null);
   });
 });
