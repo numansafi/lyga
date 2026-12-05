@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Eye,
   FileArchive,
+  FolderDown,
   LayoutGrid,
   Link2,
   List,
@@ -73,6 +74,9 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     onPreview,
     onDownload,
     onDownloadAsJpg,
+    connectedFolderName,
+    onSaveToFolder,
+    onBulkSaveToFolder,
     onBulkDownload,
     onBulkExportZip,
     onBulkDelete,
@@ -397,6 +401,20 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
           <div className={styles.bulkBar}>
             <span className={styles.bulkCount}>{selectedIds.length} selected</span>
             <div className={styles.bulkActions}>
+              {connectedFolderName &&
+                onBulkSaveToFolder &&
+                (filter === 'file' || filter === 'media') && (
+                  <button
+                    type="button"
+                    className={styles.previewBtn}
+                    onClick={onBulkSaveToFolder}
+                  >
+                    <FolderDown size={13} />
+                    <span>
+                      Save {selectedIds.length} to {connectedFolderName}
+                    </span>
+                  </button>
+                )}
               {(filter === 'file' || filter === 'media') && selectedIds.length === 1 && (
                 <button
                   type="button"
@@ -614,6 +632,15 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                   onClick={() => onPreview(item)}
                                 >
                                   Preview
+                                </Menu.Item>
+                              )}
+                              {connectedFolderName && onSaveToFolder && (
+                                <Menu.Item
+                                  className={styles.bubbleMenuItem}
+                                  leftSection={<FolderDown size={13} />}
+                                  onClick={() => onSaveToFolder(item)}
+                                >
+                                  Save to {connectedFolderName}
                                 </Menu.Item>
                               )}
                               {isHeicItem(item) && (
@@ -979,6 +1006,15 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                       onClick={() => onPreview(item)}
                                     >
                                       Preview
+                                    </Menu.Item>
+                                  )}
+                                  {isFile && connectedFolderName && onSaveToFolder && (
+                                    <Menu.Item
+                                      className={styles.bubbleMenuItem}
+                                      leftSection={<FolderDown size={13} />}
+                                      onClick={() => onSaveToFolder(item)}
+                                    >
+                                      Save to {connectedFolderName}
                                     </Menu.Item>
                                   )}
                                   {isHeicItem(item) && (

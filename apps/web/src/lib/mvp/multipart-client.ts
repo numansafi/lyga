@@ -524,6 +524,11 @@ export async function downloadV2Streamed(
   item: DecryptedFeedItem,
   options?: {
     saveToDisk?: boolean;
+    writableStream?: {
+      write: (data: Uint8Array) => Promise<void>;
+      close: () => Promise<void>;
+      abort: () => Promise<void>;
+    };
     onProgress?: (pct: number) => void;
     overrideFileKey?: CryptoKey;
     resolveDownloadUrl?: (refresh?: boolean) => Promise<string>;
@@ -540,6 +545,7 @@ export async function downloadV2Streamed(
   }
 
   const canPickFile =
+    !options?.writableStream &&
     Boolean(options?.saveToDisk) &&
     typeof window !== 'undefined' &&
     'showSaveFilePicker' in window;
@@ -548,9 +554,9 @@ export async function downloadV2Streamed(
     write: (data: Uint8Array) => Promise<void>;
     close: () => Promise<void>;
     abort: () => Promise<void>;
-  } | null = null;
+  } | null = options?.writableStream ?? null;
 
-  if (canPickFile) {
+  if (!writable && canPickFile) {
     const picker = (
       window as unknown as {
         showSaveFilePicker: (opts?: { suggestedName?: string }) => Promise<{
@@ -567,7 +573,7 @@ export async function downloadV2Streamed(
       suggestedName: item.meta.fileName || 'lyga-download',
     });
     writable = await handle.createWritable();
-  } else if (options?.saveToDisk && typeof document !== 'undefined') {
+  } else if (!writable && options?.saveToDisk && typeof document !== 'undefined') {
     try {
       let swUrl: string | null = null;
       if (options.streamRegistration) {
@@ -667,13 +673,28 @@ export async function downloadV2Streamed(
     };
 
     if (writable) {
-      for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
-        const plain = await fetchChunkWithRetry(chunkIndex);
-        await writable.write(plain);
-        options?.onProgress?.(Math.round(((chunkIndex + 1) / totalChunks) * 100));
+      let downloadWakeLock: { release: () => Promise<void> } | null = null;
+      if (typeof navigator !== 'undefined') {
+        const nav = navigator as unknown as {
+          wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+        };
+        if (nav.wakeLock) {
+          downloadWakeLock = await nav.wakeLock.request('screen').catch(() => null);
+        }
       }
-      await writable.close();
-      return { streamedToDisk: true };
+      try {
+        for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+          const plain = await fetchChunkWithRetry(chunkIndex);
+          await writable.write(plain);
+          options?.onProgress?.(Math.round(((chunkIndex + 1) / totalChunks) * 100));
+        }
+        await writable.close();
+        return { streamedToDisk: true };
+      } finally {
+        if (downloadWakeLock) {
+          await downloadWakeLock.release().catch(() => undefined);
+        }
+      }
     }
 
     const parts = new Array<BlobPart>(totalChunks);

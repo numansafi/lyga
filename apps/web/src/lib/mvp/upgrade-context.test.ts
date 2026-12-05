@@ -116,4 +116,12 @@ describe('upgrade-context', () => {
       );
     });
   });
+
+  it('formats folder_sync context cleanly', () => {
+    const copy = buildUpgradePromptCopy({ reason: 'folder_sync' });
+    assert.equal(copy.analyticsReason, 'folder_sync');
+    assert.match(copy.headline, /folder/i);
+    assert.match(copy.detail, /local folder/i);
+    assert.match(copy.ctaLabel, /Save to Folder/i);
+  });
 });

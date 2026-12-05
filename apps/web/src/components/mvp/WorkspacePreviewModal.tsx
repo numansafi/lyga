@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FolderDown,
   Info,
   Link2,
   Music,
@@ -51,6 +52,8 @@ interface WorkspacePreviewModalProps {
   onStep: (delta: -1 | 1) => void;
   onCopyImage: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
+  folderName?: string | null;
+  onSaveToFolder?: (item: DecryptedFeedItem) => void;
   onDownloadAsJpg?: (item: DecryptedFeedItem) => void;
   onShare?: (item: DecryptedFeedItem) => void;
   onRetryStream?: (item: DecryptedFeedItem) => void;
@@ -99,6 +102,8 @@ export function WorkspacePreviewModal({
   onStep,
   onCopyImage,
   onDownload,
+  folderName = null,
+  onSaveToFolder,
   onDownloadAsJpg,
   onShare,
   onRetryStream,
@@ -831,6 +836,17 @@ export function WorkspacePreviewModal({
                       </button>
                     )}
                   </div>
+
+                  {!isLink && folderName && onSaveToFolder && (
+                    <button
+                      type="button"
+                      className={styles.darkroomActionBtn}
+                      onClick={() => onSaveToFolder(previewItem)}
+                    >
+                      <FolderDown size={15} aria-hidden="true" />
+                      <span className={styles.darkroomActionLabel}>Save to {folderName}</span>
+                    </button>
+                  )}
 
                   {!isLink && (
                     <button

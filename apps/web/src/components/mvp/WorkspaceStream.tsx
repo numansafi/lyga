@@ -16,6 +16,7 @@ import {
   Check,
   Copy,
   Eye,
+  FolderDown,
   Link2,
   Lock,
   MoreHorizontal,
@@ -67,6 +68,8 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
     onPreview,
     onDownload,
     onDownloadAsJpg,
+    connectedFolderName,
+    onSaveToFolder,
     onEditItem,
     onDeleteItem,
     activeDropLinkItemIds,
@@ -243,6 +246,8 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
                 onCancelPrefetchPreview={onCancelPrefetchPreview}
                 onDownload={onDownload}
                 onDownloadAsJpg={onDownloadAsJpg}
+                connectedFolderName={connectedFolderName}
+                onSaveToFolder={onSaveToFolder}
                 onEditItem={onEditItem}
                 onDeleteItem={onDeleteItem}
                 onShareItem={onShareItem}
@@ -280,6 +285,8 @@ interface StreamBubbleRowProps {
   onCancelPrefetchPreview?: (itemId: string) => void;
   onDownload: (item: DecryptedFeedItem) => void;
   onDownloadAsJpg: (item: DecryptedFeedItem) => void;
+  connectedFolderName?: string | null;
+  onSaveToFolder?: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
   onShareItem: (item: DecryptedFeedItem) => void;
@@ -309,6 +316,8 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   onCancelPrefetchPreview,
   onDownload,
   onDownloadAsJpg,
+  connectedFolderName,
+  onSaveToFolder,
   onEditItem,
   onDeleteItem,
   onShareItem,
@@ -531,6 +540,14 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
               onClick={() => onPreview(item)}
             >
               Preview
+            </Menu.Item>
+          )}
+          {isFile && connectedFolderName && onSaveToFolder && (
+            <Menu.Item
+              leftSection={<FolderDown size={13} aria-hidden="true" />}
+              onClick={() => onSaveToFolder(item)}
+            >
+              Save to {connectedFolderName}
             </Menu.Item>
           )}
           {isHeicItem(item) && (

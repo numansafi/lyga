@@ -506,4 +506,83 @@ describe('multipart-client upload & download resilience', () => {
       assert.match(result.error, /250 MB/);
     }
   });
+
+  it('downloadV2Streamed writes decrypted chunks directly to provided writableStream and closes it', async () => {
+    const wmk = generateWorkspaceKey();
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const blobKey = 'ws_test_writable_01';
+    const fileKey = await deriveFileKey(hkdfKey, blobKey);
+
+    const frames = [
+      await encryptFileFrameV2(fileKey, new TextEncoder().encode('hello '), 0, 2),
+      await encryptFileFrameV2(fileKey, new TextEncoder().encode('folder!'), 1, 2),
+    ];
+
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
+      const match = rangeHeader.match(/bytes=(\d+)-/);
+      const start = match ? Number(match[1]) : 0;
+      const chunkIdx = Math.round(start / (16 * 1024 * 1024 + 32));
+      return new Response(Uint8Array.from(frames[chunkIdx]), { status: 206 });
+    }) as typeof fetch;
+
+    const written: Uint8Array[] = [];
+    let closed = false;
+    let aborted = false;
+
+    const result = await downloadV2Streamed(hkdfKey, makeV2Item(blobKey, 2), {
+      resolveDownloadUrl: async () => 'https://r2.test/direct-writable',
+      writableStream: {
+        write: async (data) => {
+          written.push(data instanceof Uint8Array ? data : new Uint8Array(await new Blob([data]).arrayBuffer()));
+        },
+        close: async () => {
+          closed = true;
+        },
+        abort: async () => {
+          aborted = true;
+        },
+      },
+    });
+
+    assert.equal(result.streamedToDisk, true);
+    assert.equal(closed, true);
+    assert.equal(aborted, false);
+    const combined = new TextDecoder().decode(
+      await new Blob(written as BlobPart[]).arrayBuffer()
+    );
+    assert.equal(combined, 'hello folder!');
+  });
+
+  it('downloadV2Streamed aborts provided writableStream when chunk fetch fails', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const blobKey = 'ws_test_writable_fail';
+
+    globalThis.fetch = (async () => new Response(null, { status: 500 })) as typeof fetch;
+
+    let closed = false;
+    let aborted = false;
+
+    await assert.rejects(
+      () =>
+        downloadV2Streamed(hkdfKey, makeV2Item(blobKey, 1), {
+          resolveDownloadUrl: async () => 'https://r2.test/fail-writable',
+          writableStream: {
+            write: async () => undefined,
+            close: async () => {
+              closed = true;
+            },
+            abort: async () => {
+              aborted = true;
+            },
+          },
+        }),
+      /Failed to fetch chunk/
+    );
+
+    assert.equal(closed, false);
+    assert.equal(aborted, true);
+  });
 });
