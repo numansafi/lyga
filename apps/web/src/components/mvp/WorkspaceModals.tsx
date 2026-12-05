@@ -293,12 +293,23 @@ export function EditItemModal({
   );
 }
 
+export type UpgradeContextReason = 'drop_link' | 'file_size' | 'storage' | 'devices';
+
+const UPGRADE_CONTEXT_COPY: Record<UpgradeContextReason, string> = {
+  drop_link: `Share encrypted public Drop Links up to ${PLANS.pro.maxFileLabel} with Lyga Pro.`,
+  file_size: `Send files up to ${PLANS.pro.maxFileLabel} each at original quality with Lyga Pro.`,
+  storage: `Unlock ${PLANS.pro.maxStorageLabel} of persistent encrypted storage with Lyga Pro.`,
+  devices: `Pair up to ${PLANS.pro.maxDevices} devices with Lyga Pro.`,
+};
+
 export function ProUpgradeModal({
   opened,
+  contextReason = null,
   onClose,
   onContinue,
 }: {
   opened: boolean;
+  contextReason?: UpgradeContextReason | null;
   onClose: () => void;
   onContinue: (interval: 'monthly' | 'yearly') => void;
 }) {
@@ -314,6 +325,11 @@ export function ProUpgradeModal({
       closeButtonProps={{ 'aria-label': 'Close modal' }}
     >
       <div className={styles.modalStack}>
+        {contextReason && (
+          <p className={styles.proContextCallout} role="note">
+            {UPGRADE_CONTEXT_COPY[contextReason]}
+          </p>
+        )}
         <div className={styles.feedbackPills} role="group" aria-label="Billing interval">
           <button
             type="button"
@@ -353,6 +369,10 @@ export function ProUpgradeModal({
           <li>
             <Check size={14} aria-hidden="true" />
             <span>Up to {PLANS.pro.maxDevices} paired devices</span>
+          </li>
+          <li>
+            <Check size={14} aria-hidden="true" />
+            <span>Share encrypted public Drop Links</span>
           </li>
         </ul>
 

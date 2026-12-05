@@ -10,7 +10,7 @@ import {
   importRawAesKey,
   type DropLinkMeta,
 } from './drop-crypto.ts';
-import type { DecryptedFeedItem } from './feed-selectors.ts';
+import { formatExpiryRemaining, type DecryptedFeedItem } from './feed-selectors.ts';
 import { getLocalDropKey, saveLocalDropKey } from './key-store.ts';
 import { fetchDecryptedPlainBlob } from './workspace-blobs.ts';
 
@@ -211,4 +211,29 @@ export async function resolveShareUrlForActiveDropLink(params: {
   }
   const localKey = await getLocalDropKey(dropLink.token);
   return localKey ? buildDropLinkUrl(getClientOrigin(), dropLink.token, localKey) : null;
+}
+
+export function formatDropLinkExpiry(
+  expiresAt: string | null,
+  nowMs = Date.now()
+): { label: string; urgent: boolean } {
+  if (!expiresAt) return { label: "Doesn't expire", urgent: false };
+  return formatExpiryRemaining(expiresAt, nowMs);
+}
+
+export function formatDropDownloadCount(count: number): string {
+  return `${count} download${count === 1 ? '' : 's'}`;
+}
+
+export function getDropLinkItemTitle(item?: Pick<DecryptedFeedItem, 'meta'>): string {
+  return item?.meta.fileName || item?.meta.title || 'Encrypted item';
+}
+
+export function pruneDropLinksForItems(
+  dropLinks: readonly DropLinkSummary[],
+  deletedItemIds: ReadonlySet<string> | readonly string[]
+): DropLinkSummary[] {
+  const idSet = deletedItemIds instanceof Set ? deletedItemIds : new Set(deletedItemIds);
+  if (idSet.size === 0) return [...dropLinks];
+  return dropLinks.filter((dl) => !idSet.has(dl.itemId));
 }

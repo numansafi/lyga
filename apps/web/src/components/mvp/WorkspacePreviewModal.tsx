@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  Share2,
 } from 'lucide-react';
 import {
   formatBytes,
@@ -34,6 +35,7 @@ interface WorkspacePreviewModalProps {
   onStep: (delta: -1 | 1) => void;
   onCopyImage: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
+  onShare?: (item: DecryptedFeedItem) => void;
   onRetryStream?: (item: DecryptedFeedItem) => void;
 }
 
@@ -51,6 +53,7 @@ export function WorkspacePreviewModal({
   onStep,
   onCopyImage,
   onDownload,
+  onShare,
   onRetryStream,
 }: WorkspacePreviewModalProps) {
   const isLink = previewItem?.raw.kind === 'link';
@@ -226,6 +229,16 @@ export function WorkspacePreviewModal({
                   <ExternalLink size={13} aria-hidden="true" />
                   <span>Open</span>
                 </a>
+              )}
+              {onShare && (
+                <button
+                  type="button"
+                  className={styles.previewBtn}
+                  onClick={() => onShare(previewItem)}
+                >
+                  <Share2 size={13} aria-hidden="true" />
+                  <span>Share link</span>
+                </button>
               )}
               {!isLink && (
                 <button

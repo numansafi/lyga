@@ -8,7 +8,14 @@ import {
   importWorkspaceHkdfKey,
   importWorkspaceKey,
 } from './crypto.ts';
-import { createDropLinkForItem, resolveShareUrlForActiveDropLink } from './drop-client.ts';
+import {
+  createDropLinkForItem,
+  formatDropDownloadCount,
+  formatDropLinkExpiry,
+  getDropLinkItemTitle,
+  pruneDropLinksForItems,
+  resolveShareUrlForActiveDropLink,
+} from './drop-client.ts';
 import { decryptDropBody, decryptDropMeta, importRawAesKey } from './drop-crypto.ts';
 import type { DropLinkSummary } from './constants.ts';
 import type { DecryptedFeedItem } from './feed-selectors.ts';
@@ -370,5 +377,67 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
       code: 'pro_required',
       error: 'Upgrade to Lyga Pro to share encrypted Drop Links.',
     });
+  });
+
+  it('formats Drop Link expiry, download counts, item titles, and prunes deleted item links', () => {
+    const now = Date.parse('2026-12-05T12:00:00.000Z');
+    assert.deepEqual(formatDropLinkExpiry(null, now), {
+      label: "Doesn't expire",
+      urgent: false,
+    });
+    assert.deepEqual(formatDropLinkExpiry('2026-12-05T18:00:00.000Z', now), {
+      label: '6h left',
+      urgent: true,
+    });
+    assert.deepEqual(formatDropLinkExpiry('2026-12-10T12:00:00.000Z', now), {
+      label: '5d left',
+      urgent: false,
+    });
+
+    assert.equal(formatDropDownloadCount(0), '0 downloads');
+    assert.equal(formatDropDownloadCount(1), '1 download');
+    assert.equal(formatDropDownloadCount(4), '4 downloads');
+
+    assert.equal(getDropLinkItemTitle(undefined), 'Encrypted item');
+    assert.equal(
+      getDropLinkItemTitle({ meta: { title: 'Note title', fileName: 'video.mov' } }),
+      'video.mov'
+    );
+    assert.equal(getDropLinkItemTitle({ meta: { title: 'Note title' } }), 'Note title');
+
+    const links: DropLinkSummary[] = [
+      {
+        id: 'dl-1',
+        itemId: 'item-1',
+        token: 'tok-1',
+        kind: 'file',
+        formatVersion: 2,
+        encryptedMeta: 'm1',
+        sizeBytes: 100,
+        downloadCount: 0,
+        expiresAt: null,
+        createdAt: '2026-12-05T00:00:00.000Z',
+      },
+      {
+        id: 'dl-2',
+        itemId: 'item-2',
+        token: 'tok-2',
+        kind: 'text',
+        formatVersion: 0,
+        encryptedMeta: 'm2',
+        sizeBytes: 10,
+        downloadCount: 2,
+        expiresAt: null,
+        createdAt: '2026-12-05T00:00:00.000Z',
+      },
+    ];
+    assert.deepEqual(
+      pruneDropLinksForItems(links, ['item-1']).map((d) => d.id),
+      ['dl-2']
+    );
+    assert.deepEqual(
+      pruneDropLinksForItems(links, new Set(['item-1', 'item-2'])),
+      []
+    );
   });
 });

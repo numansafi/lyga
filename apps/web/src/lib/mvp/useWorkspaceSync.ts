@@ -79,6 +79,7 @@ interface UseWorkspaceSyncArgs {
   decryptedCacheRef: MutableRefObject<Map<string, DecryptedFeedItem>>;
   pendingDeleteRef?: MutableRefObject<{ id: string } | null>;
   inFlightDeleteIdsRef?: MutableRefObject<Set<string>>;
+  onWorkspaceHydrated?: () => void;
 }
 
 export function useWorkspaceSync({
@@ -103,6 +104,7 @@ export function useWorkspaceSync({
   decryptedCacheRef,
   pendingDeleteRef,
   inFlightDeleteIdsRef,
+  onWorkspaceHydrated,
 }: UseWorkspaceSyncArgs) {
   const inFlightLoadRef = useRef<Promise<void> | null>(null);
   const queuedLoadRef = useRef<Promise<void> | null>(null);
@@ -241,6 +243,7 @@ export function useWorkspaceSync({
         );
         consecutiveBackgroundFailuresRef.current = 0;
         setErrorMsg(clearWorkspaceSyncError);
+        onWorkspaceHydrated?.();
       } finally {
         setIsDecrypting?.(false);
       }
@@ -263,6 +266,7 @@ export function useWorkspaceSync({
       setUsedBytes,
       setUserEmail,
       setWorkspace,
+      onWorkspaceHydrated,
     ]
   );
 

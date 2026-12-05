@@ -18,8 +18,10 @@ import { PLANS } from '@/lib/pricingplan';
 import {
   getWorkspaceLimits,
   resolveDeviceColorSlot,
+  type DropLinkSummary,
   type WorkspaceRecord,
 } from '@/lib/mvp/constants';
+import { resolveShareUrlForActiveDropLink } from '@/lib/mvp/drop-client';
 import {
   detectDeviceName,
   getExternalLinkPreviewsEnabled,
@@ -60,6 +62,7 @@ import { WorkspaceComposer } from '@/components/mvp/WorkspaceComposer';
 import { WorkspaceHeader } from '@/components/mvp/WorkspaceHeader';
 import { WorkspaceAccountMenu, WorkspaceRailPanel } from '@/components/mvp/WorkspaceRailPanel';
 import { WorkspaceStream } from '@/components/mvp/WorkspaceStream';
+import type { UpgradeContextReason } from '@/components/mvp/WorkspaceModals';
 import {
   WorkspaceKeySetupAndApproveBanners,
   WorkspaceKeyUnlockBanner,
@@ -100,6 +103,10 @@ const SettingsModal = dynamic(
 );
 const SecurityModal = dynamic(
   () => import('@/components/mvp/WorkspaceModals').then((m) => m.SecurityModal),
+  { ssr: false }
+);
+const CreateDropLinkModal = dynamic(
+  () => import('@/components/mvp/CreateDropLinkModal').then((m) => m.CreateDropLinkModal),
   { ssr: false }
 );
 
@@ -224,6 +231,11 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [upgradeContextReason, setUpgradeContextReason] = useState<UpgradeContextReason | null>(
+    null
+  );
+  const [dropLinks, setDropLinks] = useState<DropLinkSummary[]>([]);
+  const [shareItemTarget, setShareItemTarget] = useState<DecryptedFeedItem | null>(null);
   const [allSearchOpen, setAllSearchOpen] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const allSearchInputRef = useRef<HTMLInputElement>(null);
@@ -277,11 +289,25 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     id: string;
     item: DecryptedFeedItem;
     timer: number;
+    removedDropLinks?: DropLinkSummary[];
   } | null>(null);
 
   const workspaceId = workspace?.id;
 
   const inFlightDeleteIdsRef = useRef<Set<string>>(new Set());
+
+  const loadDropLinks = useCallback(async () => {
+    try {
+      const res = await fetch('/api/mvp/drop-links', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as { dropLinks?: DropLinkSummary[] };
+      if (Array.isArray(data.dropLinks)) {
+        setDropLinks(data.dropLinks);
+      }
+    } catch {
+      // ignore transient network errors
+    }
+  }, []);
 
   const { loadWorkspace, notifyPeers, markLocalMutation } = useWorkspaceSync({
     router,
@@ -305,6 +331,9 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     decryptedCacheRef,
     pendingDeleteRef,
     inFlightDeleteIdsRef,
+    onWorkspaceHydrated: () => {
+      void loadDropLinks();
+    },
   });
 
   useEffect(() => {
@@ -656,6 +685,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleUndoDelete,
     handleUnlockWithLink,
     handleRemoveDevice,
+    handleRevokeDropLink,
   } = useWorkspaceActions({
     router,
     workspace,
@@ -698,6 +728,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     decryptedCacheRef,
     pendingDeleteRef,
     inFlightDeleteIdsRef,
+    dropLinks,
+    setDropLinks,
     fetchDecryptedPlainBlob,
     getDecryptedBlobUrl,
     loadWorkspace,
@@ -744,6 +776,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleClearCategory,
     handleDelete,
     handleRemoveDevice,
+    handleRevokeDropLink,
   });
   latestActionsRef.current = {
     handleInstallPwa,
@@ -757,7 +790,59 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleClearCategory,
     handleDelete,
     handleRemoveDevice,
+    handleRevokeDropLink,
   };
+
+  const activeDropLinkItemIds = useMemo(
+    () => new Set(dropLinks.map((d) => d.itemId)),
+    [dropLinks]
+  );
+
+  const handleShareItem = useCallback(
+    (item: DecryptedFeedItem) => {
+      if (workspace?.plan === 'pro') {
+        setShareItemTarget(item);
+      } else {
+        setUpgradeContextReason('drop_link');
+        setUpgradeModalOpen(true);
+      }
+    },
+    [workspace?.plan]
+  );
+
+  const onRevokeDropLink = useCallback(
+    (dropLinkId: string) => latestActionsRef.current.handleRevokeDropLink(dropLinkId),
+    []
+  );
+
+  const onCopyDropLink = useCallback(
+    async (dropLink: DropLinkSummary): Promise<boolean> => {
+      const matchedItem = items.find((it) => it.raw.id === dropLink.itemId);
+      const url = await resolveShareUrlForActiveDropLink({
+        dropLink,
+        item: matchedItem,
+        hkdfKey,
+      }).catch(() => null);
+      if (!url) {
+        setInfoMsg(
+          'This link key is on the device that created it — create a new link to share from here.'
+        );
+        return false;
+      }
+      if (!navigator.clipboard?.writeText) {
+        setErrorMsg('Clipboard access is unavailable in this browser.');
+        return false;
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        return true;
+      } catch {
+        setErrorMsg('Unable to copy to clipboard.');
+        return false;
+      }
+    },
+    [hkdfKey, items]
+  );
 
   const onCopyItemText = useCallback(
     (id: string, value: string) => {
@@ -912,6 +997,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       window.clearTimeout(pendingDeleteRef.current.timer);
       pendingDeleteRef.current = null;
     }
+    setDropLinks([]);
+    setShareItemTarget(null);
     await clearVideoStreams().catch(() => undefined);
     if (isSharedDeviceMode()) {
       if (workspace?.id) {
@@ -1069,6 +1156,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onBulkDelete: onBulkDeleteItems,
       onEditItem: onEditItemModal,
       onDeleteItem: onDeleteItemById,
+      activeDropLinkItemIds,
+      onShareItem: handleShareItem,
       onTriggerUpload,
       uploadDisabled: sending || isOffline,
       externalLinkPreviews,
@@ -1101,6 +1190,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onBulkDeleteItems,
       onEditItemModal,
       onDeleteItemById,
+      activeDropLinkItemIds,
+      handleShareItem,
       onTriggerUpload,
       sending,
       isOffline,
@@ -1127,6 +1218,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onDownload: onDownloadItem,
       onEditItem: onEditItemModal,
       onDeleteItem: onDeleteItemById,
+      activeDropLinkItemIds,
+      onShareItem: handleShareItem,
       onTriggerUpload,
       onTriggerPair,
       showQr,
@@ -1151,6 +1244,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onDownloadItem,
       onEditItemModal,
       onDeleteItemById,
+      activeDropLinkItemIds,
+      handleShareItem,
       onTriggerUpload,
       onTriggerPair,
       showQr,
@@ -1219,6 +1314,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onCopyPairUrl,
       qrModalOpen,
       onCloseQrModal,
+      dropLinks,
+      items,
+      onCopyDropLink,
+      onRevokeDropLink,
     }),
     [
       desktopMenuProps,
@@ -1239,6 +1338,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onCopyPairUrl,
       qrModalOpen,
       onCloseQrModal,
+      dropLinks,
+      items,
+      onCopyDropLink,
+      onRevokeDropLink,
     ]
   );
 
@@ -1493,6 +1596,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
                 setNeedsPasswordSync(false);
                 decryptedCacheRef.current.clear();
                 setItems([]);
+                setDropLinks([]);
+                setShareItemTarget(null);
               }
               await loadWorkspace();
             }}
@@ -1604,8 +1709,33 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       {upgradeModalOpen && (
         <ProUpgradeModal
           opened={upgradeModalOpen}
-          onClose={() => setUpgradeModalOpen(false)}
+          contextReason={upgradeContextReason}
+          onClose={() => {
+            setUpgradeModalOpen(false);
+            setUpgradeContextReason(null);
+          }}
           onContinue={(interval) => void handleStartCheckout(interval)}
+        />
+      )}
+
+      {shareItemTarget && (
+        <CreateDropLinkModal
+          opened={Boolean(shareItemTarget)}
+          item={shareItemTarget}
+          activeDropLinks={dropLinks.filter((dl) => dl.itemId === shareItemTarget.raw.id)}
+          cryptoKey={cryptoKey}
+          hkdfKey={hkdfKey}
+          onClose={() => setShareItemTarget(null)}
+          onCreated={(dropLink) => {
+            setDropLinks((curr) => [dropLink, ...curr.filter((d) => d.id !== dropLink.id)]);
+            notifyPeers();
+          }}
+          onRevoke={onRevokeDropLink}
+          onRequirePro={() => {
+            setShareItemTarget(null);
+            setUpgradeContextReason('drop_link');
+            setUpgradeModalOpen(true);
+          }}
         />
       )}
 
@@ -1627,6 +1757,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           onStep={stepPreview}
           onCopyImage={(item) => void handleCopyImage(item)}
           onDownload={(item) => void handleDownload(item)}
+          onShare={handleShareItem}
           onRetryStream={(item) => void handlePreview(item)}
         />
       )}
