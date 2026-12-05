@@ -5,6 +5,7 @@ import {
   deduplicateZipPath,
   isHeicFile,
   isHeicItem,
+  isSafeImageThumbDataUrl,
   toJpegFileName,
   ZIP32_MAX_BYTES,
   type DecryptedFeedItem,
@@ -71,6 +72,48 @@ export async function fetchDecryptedPlainBlob(
 
 const DEFAULT_JPEG_QUALITY = 0.92;
 const HEIC_DECODE_TIMEOUT_MS = 25_000;
+const MICRO_THUMB_MAX_EDGE = 320;
+
+/**
+ * Generates a small (< 24 KB) JPEG micro-thumbnail data URL using native browser hardware decoding.
+ * Designed for iOS/macOS Safari at upload time so Windows/Edge renders HEIC previews immediately;
+ * returns undefined on browsers without native HEIC decode without blocking upload.
+ */
+export async function generateHeicMicroThumbDataUrl(
+  file: Blob & { name?: string; type?: string }
+): Promise<string | undefined> {
+  if (!isHeicFile(file.name ?? '', file.type ?? '')) return undefined;
+  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
+    return undefined;
+  }
+  let bitmap: ImageBitmap | null = null;
+  try {
+    bitmap = await createImageBitmap(file);
+    const maxDim = Math.max(bitmap.width, bitmap.height);
+    if (maxDim <= 0) return undefined;
+    const scale = maxDim > MICRO_THUMB_MAX_EDGE ? MICRO_THUMB_MAX_EDGE / maxDim : 1;
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+
+    for (const q of [0.72, 0.55]) {
+      const dataUrl = canvas.toDataURL('image/jpeg', q);
+      if (isSafeImageThumbDataUrl(dataUrl)) {
+        return dataUrl;
+      }
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  } finally {
+    bitmap?.close();
+  }
+}
 
 let sharedHeicDecodeChain: Promise<void> = Promise.resolve();
 

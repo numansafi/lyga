@@ -14,6 +14,7 @@ import {
   getLinkPreviewInfo,
   getPreviewKind,
   getPreviewSizeLimit,
+  isSafeImageThumbDataUrl,
   sanitizePreviewBlobMime,
   type DecryptedFeedItem,
 } from '@/lib/mvp/feed-selectors';
@@ -135,7 +136,7 @@ export function useWorkspacePreview({
     async (item: DecryptedFeedItem): Promise<string | null> => {
       if (!cryptoKey || !item.raw.blob_key) return null;
       const existing = previewUrlsRef.current[item.raw.id];
-      if (existing) {
+      if (existing && !existing.startsWith('data:')) {
         if (existing.startsWith('blob:')) {
           touchPreviewLru(item.raw.id);
         }
@@ -212,6 +213,12 @@ export function useWorkspacePreview({
       if (getPreviewKind(item) !== 'image') return;
       if (item.raw.size_bytes > MAX_AUTO_THUMB_BYTES) return;
       if (previewUrlsRef.current[item.raw.id]) return;
+      if (isSafeImageThumbDataUrl(item.meta.thumbDataUrl)) {
+        const thumbUrl = item.meta.thumbDataUrl;
+        previewUrlsRef.current[item.raw.id] = thumbUrl;
+        setPreviewUrls((curr) => (curr[item.raw.id] ? curr : { ...curr, [item.raw.id]: thumbUrl }));
+        return;
+      }
       if (previewInFlightRef.current.has(item.raw.id)) return;
       if (queuedThumbIdsRef.current.has(item.raw.id)) return;
       queuedThumbIdsRef.current.add(item.raw.id);
@@ -315,12 +322,27 @@ export function useWorkspacePreview({
         }
         return;
       }
-      setPreviewLoading(true);
+      const fastThumbUrl =
+        pKind === 'image' && isSafeImageThumbDataUrl(item.meta.thumbDataUrl)
+          ? item.meta.thumbDataUrl
+          : null;
+      if (fastThumbUrl && !previewUrlsRef.current[item.raw.id]) {
+        previewUrlsRef.current[item.raw.id] = fastThumbUrl;
+        setPreviewUrls((curr) =>
+          curr[item.raw.id] ? curr : { ...curr, [item.raw.id]: fastThumbUrl }
+        );
+      }
+      const hasImmediatePreview = Boolean(
+        previewUrlsRef.current[item.raw.id] || fastThumbUrl
+      );
+      setPreviewLoading(!hasImmediatePreview);
       try {
         const url = await getDecryptedBlobUrl(item);
         if (seq !== previewSeqRef.current) return;
         if (!url) {
-          setErrorMsg('Unable to decrypt file preview.');
+          if (!hasImmediatePreview) {
+            setErrorMsg('Unable to decrypt file preview.');
+          }
           return;
         }
         if (pKind === 'text') {

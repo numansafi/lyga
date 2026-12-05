@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { DecryptedFeedItem } from './feed-selectors.ts';
-import { convertHeicBlobToJpeg, exportItemsToZip } from './workspace-blobs.ts';
+import { isSafeImageThumbDataUrl, type DecryptedFeedItem } from './feed-selectors.ts';
+import {
+  convertHeicBlobToJpeg,
+  exportItemsToZip,
+  generateHeicMicroThumbDataUrl,
+} from './workspace-blobs.ts';
 
 function makeMediaItem(
   id: string,
@@ -90,6 +94,21 @@ describe('HEIC conversion & ZIP export', () => {
       convertHeicBlobToJpeg(input, 0.92, mkConverter(), 1000),
     ]);
     assert.equal(maxConcurrent, 1);
+  });
+
+  it('isSafeImageThumbDataUrl allows small JPEG/WebP data URLs and blocks SVG/HTML/oversized URLs', async () => {
+    assert.equal(isSafeImageThumbDataUrl('data:image/jpeg;base64,/9j/4AAQSkZJRg=='), true);
+    assert.equal(isSafeImageThumbDataUrl('data:image/webp;base64,UklGRg=='), true);
+    assert.equal(isSafeImageThumbDataUrl('data:image/svg+xml;base64,PHN2Zz4='), false);
+    assert.equal(isSafeImageThumbDataUrl('data:text/html;base64,PHNjcmlwdD4='), false);
+    assert.equal(isSafeImageThumbDataUrl('javascript:alert(1)'), false);
+    assert.equal(
+      isSafeImageThumbDataUrl(`data:image/jpeg;base64,${'A'.repeat(25_000)}`),
+      false
+    );
+
+    const nonHeic = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+    assert.equal(await generateHeicMicroThumbDataUrl(nonHeic), undefined);
   });
 
   it('exportItemsToZip converts HEIC items when enabled, deduplicates collisions, and falls back on corrupt HEIC', async () => {

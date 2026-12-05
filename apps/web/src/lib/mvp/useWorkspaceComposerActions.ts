@@ -17,7 +17,7 @@ import {
 } from '@/lib/mvp/crypto';
 import { uploadFileMultipart } from '@/lib/mvp/multipart-client';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
-import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
+import { isHeicFile, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 
 export interface UploadStatusState {
   fileName: string;
@@ -88,6 +88,11 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
         });
 
         const kind = classifyFileKind(file.type, file.name);
+        let thumbDataUrl: string | undefined;
+        if (kind === 'media' && isHeicFile(file.name, file.type)) {
+          const { generateHeicMicroThumbDataUrl } = await import('@/lib/mvp/workspace-blobs');
+          thumbDataUrl = await generateHeicMicroThumbDataUrl(file);
+        }
         const meta: DecryptedItemMeta = {
           title: file.name,
           fileName: file.name,
@@ -95,6 +100,7 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
           sizeBytes: file.size,
           senderDeviceId: deviceId ?? undefined,
           senderLabel: myDeviceName,
+          ...(thumbDataUrl ? { thumbDataUrl } : {}),
         };
 
         if (file.size > MULTIPART_THRESHOLD_BYTES && hkdfKey && workspace) {
