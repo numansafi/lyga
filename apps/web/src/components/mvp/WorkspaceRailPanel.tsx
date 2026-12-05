@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Archive,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -87,6 +88,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
   const [confirmClearCategory, setConfirmClearCategory] = useState<'media' | 'file' | 'link' | 'text' | null>(null);
   const [manageDevices, setManageDevices] = useState(false);
   const [manageStorage, setManageStorage] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -107,6 +109,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     if (!qrModalOpen && wasOpen) {
       setManageDevices(false);
       setManageStorage(false);
+      setCategoriesOpen(false);
       setConfirmClearCategory(null);
       setEditingDeviceId(null);
       setConfirmDisconnectId(null);
@@ -304,6 +307,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
 
     const devicesHeadingId = isMobileOverlay ? 'mobileWsDevicesHeading' : 'desktopWsDevicesHeading';
     const storageHeadingId = isMobileOverlay ? 'mobileWsStorageHeading' : 'desktopWsStorageHeading';
+    const categoriesListId = isMobileOverlay ? 'mobileWsStorageCategories' : 'desktopWsStorageCategories';
 
     return (
       <div className={styles.mobileWsGrid}>
@@ -576,7 +580,9 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                     aria-pressed={manageStorage}
                     aria-label={manageStorage ? 'Done managing storage' : 'Manage storage'}
                     onClick={() => {
-                      setManageStorage((prev) => !prev);
+                      const nextManage = !manageStorage;
+                      setManageStorage(nextManage);
+                      if (nextManage) setCategoriesOpen(true);
                       setConfirmClearCategory(null);
                     }}
                   >
@@ -638,52 +644,71 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               </div>
             )}
 
-            <div
-              className={styles.mobileVaultList}
-              data-managing={manageStorage ? 'true' : undefined}
-              role="list"
-              aria-label="Storage by category"
+            <button
+              type="button"
+              className={styles.storageCategoriesToggle}
+              aria-expanded={categoriesOpen}
+              aria-controls={categoriesListId}
+              onClick={() => setCategoriesOpen((prev) => !prev)}
             >
-              {categories.map((cat) => {
-                const isConfirmingClear = confirmClearCategory === cat.filter;
-                return (
-                  <div
-                    key={cat.filter}
-                    className={styles.mobileVaultRow}
-                    data-confirming={isConfirmingClear ? 'true' : undefined}
-                    role="listitem"
-                  >
-                    <div className={styles.mobileVaultRowInfo}>
-                      <span
-                        className={`${styles.mobileVaultTileIcon} ${cat.mobileIconToneClass}`}
-                        aria-hidden="true"
-                      >
-                        <cat.icon size={14} />
-                      </span>
-                      <span className={styles.mobileVaultRowMeta}>
-                        <span className={styles.mobileVaultTileLabel}>{cat.label}</span>
-                        <span className={styles.mobileVaultRowStats}>
-                          {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'} ·{' '}
-                          {formatStorageBytes(cat.bytes)}
+              <span>Categories ({totalItemsCount.toLocaleString()})</span>
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={styles.storageCategoriesChevron}
+                data-open={categoriesOpen ? 'true' : undefined}
+              />
+            </button>
+
+            {categoriesOpen && (
+              <div
+                id={categoriesListId}
+                className={styles.mobileVaultList}
+                data-managing={manageStorage ? 'true' : undefined}
+                role="list"
+                aria-label="Storage by category"
+              >
+                {categories.map((cat) => {
+                  const isConfirmingClear = confirmClearCategory === cat.filter;
+                  return (
+                    <div
+                      key={cat.filter}
+                      className={styles.mobileVaultRow}
+                      data-confirming={isConfirmingClear ? 'true' : undefined}
+                      role="listitem"
+                    >
+                      <div className={styles.mobileVaultRowInfo}>
+                        <span
+                          className={`${styles.mobileVaultTileIcon} ${cat.mobileIconToneClass}`}
+                          aria-hidden="true"
+                        >
+                          <cat.icon size={14} />
                         </span>
-                      </span>
+                        <span className={styles.mobileVaultRowMeta}>
+                          <span className={styles.mobileVaultTileLabel}>{cat.label}</span>
+                          <span className={styles.mobileVaultRowStats}>
+                            {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'} ·{' '}
+                            {formatStorageBytes(cat.bytes)}
+                          </span>
+                        </span>
+                      </div>
+                      {cat.count > 0 && onClearCategory && (
+                        <button
+                          type="button"
+                          className={styles.mobileVaultClearIconBtn}
+                          data-confirm={isConfirmingClear ? 'true' : undefined}
+                          aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
+                          title={isConfirmingClear ? undefined : `Clear ${cat.label}`}
+                          onClick={() => handleClearCategoryClick(cat.filter)}
+                        >
+                          {isConfirmingClear ? 'Confirm?' : <Trash2 size={14} aria-hidden="true" />}
+                        </button>
+                      )}
                     </div>
-                    {cat.count > 0 && onClearCategory && (
-                      <button
-                        type="button"
-                        className={styles.mobileVaultClearIconBtn}
-                        data-confirm={isConfirmingClear ? 'true' : undefined}
-                        aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
-                        title={isConfirmingClear ? undefined : `Clear ${cat.label}`}
-                        onClick={() => handleClearCategoryClick(cat.filter)}
-                      >
-                        {isConfirmingClear ? 'Confirm?' : <Trash2 size={14} aria-hidden="true" />}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
 
             <div className={styles.mobileStorageFoot}>
               <span>Up to {planConfig.maxFileLabel} per file</span>

@@ -5039,6 +5039,45 @@
   border-radius: 8px;
 }
 
+.storageCategoriesToggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  min-height: 34px;
+  border-radius: 9px;
+  background: #0a0f0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(204, 251, 241, 0.78);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.storageCategoriesToggle:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f0fdfa;
+}
+
+@media (max-width: 768px) {
+  .storageCategoriesToggle {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+}
+
+.storageCategoriesChevron {
+  color: rgba(204, 251, 241, 0.56);
+  transition: transform 160ms ease;
+}
+
+.storageCategoriesChevron[data-open='true'] {
+  transform: rotate(180deg);
+}
+
 .mobileVaultList {
   display: flex;
   flex-direction: column;
@@ -6081,6 +6120,61 @@
   color: rgba(204, 251, 241, 0.62);
 }
 
+.darkroomDetailsNameCard {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0a0f0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.darkroomDetailsNameText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.darkroomDetailsNameValue {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f0fdfa;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.darkroomCopyNameBtn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(204, 251, 241, 0.78);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.darkroomCopyNameBtn:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #f0fdfa;
+}
+
+@media (max-width: 768px) {
+  .darkroomCopyNameBtn {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+}
+
 .darkroomSpecGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6118,16 +6212,8 @@
   color: #5eead4;
 }
 
-.darkroomSecurityBadge {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 11px;
-  border-radius: 10px;
-  background: rgba(20, 184, 166, 0.1);
-  border: 1px solid rgba(45, 212, 191, 0.24);
-  font-size: 11.5px;
-  color: #ccfbf1;
+.darkroomSpecAmber {
+  color: #fbbf24;
 }
 
 /* Zone 3: Floating Capsule Action Dock */

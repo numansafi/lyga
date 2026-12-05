@@ -13,11 +13,11 @@ import {
   EyeOff,
   Info,
   Link2,
-  Lock,
   Music,
   X,
 } from 'lucide-react';
 import {
+  buildPreviewDetailSpecs,
   formatBytes,
   formatTime,
   getDateGroupLabel,
@@ -26,6 +26,7 @@ import {
   getPreviewSizeLimit,
   isSafeExternalOpenMime,
   type DecryptedFeedItem,
+  type PreviewMediaMetadata,
 } from '@/lib/mvp/feed-selectors';
 import { PdfPreview } from '@/components/mvp/PdfPreview';
 import styles from '@/app/app/Workspace.module.css';
@@ -94,8 +95,9 @@ export function WorkspacePreviewModal({
 }: WorkspacePreviewModalProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [chromeHidden, setChromeHidden] = useState(false);
-  const [mediaDims, setMediaDims] = useState<string | null>(null);
+  const [mediaMeta, setMediaMeta] = useState<PreviewMediaMetadata | null>(null);
   const [copiedText, setCopiedText] = useState(false);
+  const [copiedName, setCopiedName] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [streamAttempt, setStreamAttempt] = useState(0);
 
@@ -105,6 +107,7 @@ export function WorkspacePreviewModal({
   const closedByPopstateRef = useRef(false);
   const retriedStreamIdsRef = useRef<Set<string>>(new Set());
   const copyTimerRef = useRef<number | null>(null);
+  const copyNameTimerRef = useRef<number | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -141,13 +144,18 @@ export function WorkspacePreviewModal({
 
   // Reset per-item transient state when switching items
   useEffect(() => {
-    setMediaDims(null);
+    setMediaMeta(null);
     setCopiedText(false);
+    setCopiedName(false);
     setMediaError(false);
     setStreamAttempt(0);
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = null;
+    }
+    if (copyNameTimerRef.current !== null) {
+      window.clearTimeout(copyNameTimerRef.current);
+      copyNameTimerRef.current = null;
     }
   }, [itemId]);
 
@@ -164,6 +172,10 @@ export function WorkspacePreviewModal({
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
+      }
+      if (copyNameTimerRef.current !== null) {
+        window.clearTimeout(copyNameTimerRef.current);
+        copyNameTimerRef.current = null;
       }
     };
   }, []);
@@ -314,18 +326,15 @@ export function WorkspacePreviewModal({
     touchStartRef.current = null;
   }, []);
 
-  const computedDims =
-    mediaDims ||
-    (pKind === 'text' && previewText ? `${previewText.split('\n').length} lines` : '—');
-  const encryptionLabel =
-    previewItem?.meta.formatVersion === 2
-      ? 'HKDF v2 Stream · 16 MB frames'
-      : 'AES-256-GCM · Local WMK';
-  const qualityLabel = isSwStream
-    ? 'Streamed original'
-    : isLink
-      ? 'External embed'
-      : 'Original quality';
+  const detailSpecs = previewItem
+    ? buildPreviewDetailSpecs({
+        item: previewItem,
+        previewKind: pKind,
+        previewText,
+        mediaMeta,
+        linkHostname: linkInfo?.hostname ?? null,
+      })
+    : null;
   const createdLabel = previewItem
     ? `${getDateGroupLabel(previewItem.raw.created_at)}, ${formatTime(previewItem.raw.created_at)}`
     : '';
@@ -496,7 +505,7 @@ export function WorkspacePreviewModal({
                         onLoad={(e) => {
                           const img = e.currentTarget;
                           if (img.naturalWidth && img.naturalHeight) {
-                            setMediaDims(`${img.naturalWidth} × ${img.naturalHeight}`);
+                            setMediaMeta({ width: img.naturalWidth, height: img.naturalHeight });
                           }
                         }}
                         onError={() => setMediaError(true)}
@@ -519,9 +528,7 @@ export function WorkspacePreviewModal({
                         onLoadedMetadata={(e) => {
                           const dur = e.currentTarget.duration;
                           if (Number.isFinite(dur) && dur > 0) {
-                            const mins = Math.floor(dur / 60);
-                            const secs = String(Math.floor(dur % 60)).padStart(2, '0');
-                            setMediaDims(`${mins}:${secs}`);
+                            setMediaMeta({ durationSec: dur });
                           }
                         }}
                         onError={() => setMediaError(true)}
@@ -536,8 +543,16 @@ export function WorkspacePreviewModal({
                       className={styles.darkroomVideo}
                       onLoadedMetadata={(e) => {
                         const vid = e.currentTarget;
+                        const nextMeta: PreviewMediaMetadata = {};
                         if (vid.videoWidth && vid.videoHeight) {
-                          setMediaDims(`${vid.videoWidth} × ${vid.videoHeight}`);
+                          nextMeta.width = vid.videoWidth;
+                          nextMeta.height = vid.videoHeight;
+                        }
+                        if (Number.isFinite(vid.duration) && vid.duration > 0) {
+                          nextMeta.durationSec = vid.duration;
+                        }
+                        if (nextMeta.width || nextMeta.durationSec) {
+                          setMediaMeta(nextMeta);
                         }
                       }}
                       onError={() => {
@@ -610,40 +625,55 @@ export function WorkspacePreviewModal({
                       </div>
                     </div>
 
-                    <div className={styles.darkroomSpecGrid}>
-                      <div className={styles.darkroomSpecCell}>
-                        <span className={styles.darkroomSpecLabel}>Size</span>
-                        <span className={styles.darkroomSpecValue}>
-                          {isLink ? '—' : formatBytes(previewItem.raw.size_bytes)}
-                        </span>
-                      </div>
-                      <div className={styles.darkroomSpecCell}>
-                        <span className={styles.darkroomSpecLabel}>
-                          {pKind === 'text' ? 'Length' : pKind === 'audio' ? 'Duration' : 'Dimensions'}
-                        </span>
-                        <span className={styles.darkroomSpecValue}>{computedDims}</span>
-                      </div>
-                      <div className={styles.darkroomSpecCell}>
-                        <span className={styles.darkroomSpecLabel}>Type</span>
-                        <span
-                          className={styles.darkroomSpecValue}
-                          title={previewItem.meta.mimeType || ''}
-                        >
-                          {previewItem.meta.mimeType || previewItem.raw.kind}
-                        </span>
-                      </div>
-                      <div className={styles.darkroomSpecCell}>
-                        <span className={styles.darkroomSpecLabel}>Quality</span>
-                        <span className={`${styles.darkroomSpecValue} ${styles.darkroomSpecMint}`}>
-                          {qualityLabel}
-                        </span>
-                      </div>
-                    </div>
+                    {detailSpecs && (
+                      <>
+                        <div className={styles.darkroomDetailsNameCard}>
+                          <div className={styles.darkroomDetailsNameText}>
+                            <span className={styles.darkroomSpecLabel}>Name</span>
+                            <span className={styles.darkroomDetailsNameValue}>{detailSpecs.name}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className={styles.darkroomCopyNameBtn}
+                            aria-label={copiedName ? 'Copied file name' : 'Copy file name'}
+                            onClick={() => {
+                              navigator.clipboard?.writeText(detailSpecs.name).catch(() => {});
+                              setCopiedName(true);
+                              if (copyNameTimerRef.current !== null) {
+                                window.clearTimeout(copyNameTimerRef.current);
+                              }
+                              copyNameTimerRef.current = window.setTimeout(() => {
+                                setCopiedName(false);
+                                copyNameTimerRef.current = null;
+                              }, 1400);
+                            }}
+                          >
+                            {copiedName ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+                            <span>{copiedName ? 'Copied' : 'Copy'}</span>
+                          </button>
+                        </div>
 
-                    <div className={styles.darkroomSecurityBadge}>
-                      <Lock size={13} aria-hidden="true" />
-                      <span>{encryptionLabel}</span>
-                    </div>
+                        <div className={styles.darkroomSpecGrid}>
+                          {detailSpecs.cells.map((cell) => (
+                            <div key={cell.label} className={styles.darkroomSpecCell}>
+                              <span className={styles.darkroomSpecLabel}>{cell.label}</span>
+                              <span
+                                className={`${styles.darkroomSpecValue} ${
+                                  cell.tone === 'mint'
+                                    ? styles.darkroomSpecMint
+                                    : cell.tone === 'amber'
+                                      ? styles.darkroomSpecAmber
+                                      : ''
+                                }`}
+                                title={cell.value}
+                              >
+                                {cell.value}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
                   </aside>
                 )}
               </div>
