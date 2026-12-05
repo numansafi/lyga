@@ -51,7 +51,6 @@ export interface FolderSyncApi {
   reconnectFolder: () => Promise<void>;
   disconnectFolder: () => Promise<void>;
   setAutoSaveIncoming: (enabled: boolean) => Promise<void>;
-  setAutoConvertHeicToJpg: (enabled: boolean) => Promise<void>;
   cancelActiveSave: () => void;
   saveItemToFolder: (item: DecryptedFeedItem) => Promise<boolean>;
   saveItemsToFolder: (items: readonly DecryptedFeedItem[]) => Promise<void>;
@@ -247,20 +246,6 @@ export function useFolderAutoSave({
     [adapter, onRequirePro, refreshConfig]
   );
 
-  const setAutoConvertHeicToJpg = useCallback(
-    async (enabled: boolean) => {
-      if (planRef.current !== 'pro') {
-        onRequirePro({ reason: 'folder_sync' });
-        return;
-      }
-      if (!adapter) return;
-      setConfig((prev) => (prev ? { ...prev, autoConvertHeicToJpg: enabled } : prev));
-      await adapter.updatePreferences({ autoConvertHeicToJpg: enabled });
-      await refreshConfig();
-    },
-    [adapter, onRequirePro, refreshConfig]
-  );
-
   const cancelActiveSave = useCallback(() => {
     controllerRef.current?.cancelCurrent();
   }, []);
@@ -315,7 +300,6 @@ export function useFolderAutoSave({
       reconnectFolder,
       disconnectFolder,
       setAutoSaveIncoming,
-      setAutoConvertHeicToJpg,
       cancelActiveSave,
       saveItemToFolder,
       saveItemsToFolder,
@@ -328,7 +312,6 @@ export function useFolderAutoSave({
       reconnectFolder,
       disconnectFolder,
       setAutoSaveIncoming,
-      setAutoConvertHeicToJpg,
       cancelActiveSave,
       saveItemToFolder,
       saveItemsToFolder,

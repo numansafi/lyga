@@ -112,13 +112,10 @@ export function createFolderAutoSaveController(
     queuedAutoIds.clear();
   };
 
-  const processJob = async (
-    job: QueuedSaveJob,
-    autoConvertHeicToJpg: boolean
-  ): Promise<'ok' | 'stop' | 'skip'> => {
+  const processJob = async (job: QueuedSaveJob): Promise<'ok' | 'stop' | 'skip'> => {
     const { item, mode, quietToast } = job;
     const rawName = item.meta.fileName || item.meta.title || `lyga-${item.raw.id.slice(0, 8)}`;
-    const shouldConvertHeic = autoConvertHeicToJpg && isHeicItem(item);
+    const shouldConvertHeic = isHeicItem(item);
     const targetFileName = shouldConvertHeic ? toJpegFileName(rawName) : rawName;
 
     const controller = new AbortController();
@@ -227,7 +224,7 @@ export function createFolderAutoSaveController(
           inFlightAutoId = nextJob.item.raw.id;
         }
 
-        const outcome = await processJob(nextJob, status.autoConvertHeicToJpg);
+        const outcome = await processJob(nextJob);
         inFlightAutoId = null;
 
         if (outcome === 'stop') {

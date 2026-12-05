@@ -109,20 +109,6 @@ export const DesktopFolderSyncCard = memo(function DesktopFolderSyncCard({
             />
           </div>
 
-          {config.autoSaveIncoming && (
-            <div className={styles.folderSwitchRow}>
-              <span className={styles.folderToggleLabel}>Save HEIC photos as JPG</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={config.autoConvertHeicToJpg}
-                aria-label="Save HEIC photos as JPG"
-                className={styles.folderSwitch}
-                onClick={() => void folderSync.setAutoConvertHeicToJpg(!config.autoConvertHeicToJpg)}
-              />
-            </div>
-          )}
-
           {autoSaveState.status === 'saving' && autoSaveState.activeFileName && (
             <>
               <div className={styles.folderProgressRow}>
