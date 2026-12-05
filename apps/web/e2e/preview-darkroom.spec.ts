@@ -63,21 +63,14 @@ test.describe('Darkroom Loupe Media Preview', () => {
     await expect(dialog).toBeVisible();
     expect(await page.evaluate(() => window.location.hash)).toBe(initialHash);
 
-    // 2. Toggle Details ('I') and 1:1 Zoom ('Z')
+    // 2. Toggle Details ('I') and confirm 1:1 zoom button is removed
     await page.keyboard.press('i');
     await expect(dialog.getByText('File details')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Toggle file details' })).toHaveAttribute(
       'aria-expanded',
       'true'
     );
-
-    const zoomBtn = dialog.getByRole('button', { name: /Zoom image 1:1/i });
-    await expect(zoomBtn).toBeVisible();
-    await page.keyboard.press('z');
-    await expect(dialog.getByRole('button', { name: /Fit image to screen/i })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    await expect(dialog.getByRole('button', { name: /1:1/i })).toHaveCount(0);
 
     // 3. Step with ArrowRight to notes.txt and close via browser Back button
     await page.keyboard.press('ArrowRight');

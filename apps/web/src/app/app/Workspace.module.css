@@ -4190,7 +4190,7 @@
   border-radius: 0;
   border: 0;
   box-shadow: none;
-  background: rgba(5, 8, 7, 0.92);
+  background: rgba(5, 8, 7, 0.94);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   color: #f0fdfa;
@@ -4211,7 +4211,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 42%, rgba(13, 19, 18, 0.35) 0%, rgba(5, 8, 7, 0.9) 85%);
+  background: transparent;
 }
 
 .darkroomTopBar {
@@ -4222,7 +4222,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: calc(12px + env(safe-area-inset-top)) 20px 10px;
-  background: linear-gradient(180deg, rgba(5, 8, 7, 0.72) 0%, rgba(5, 8, 7, 0) 100%);
+  background: transparent;
   transition: opacity 180ms ease;
 }
 
@@ -4471,14 +4471,6 @@
   overflow: hidden;
 }
 
-.darkroomImageScrollZoomed {
-  display: block;
-  overflow: auto;
-  text-align: center;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
-}
-
 .darkroomImage {
   max-width: 100%;
   max-height: 100%;
@@ -4487,17 +4479,60 @@
   object-fit: contain;
   border-radius: 12px;
   background: #041412;
-  cursor: zoom-in;
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
 }
 
-.darkroomImageZoomed {
-  max-width: none;
-  max-height: none;
-  width: auto;
-  height: auto;
-  cursor: zoom-out;
-  margin: auto;
+.darkroomAudioCard {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0d1312;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+}
+
+.darkroomAudioIcon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(20, 184, 166, 0.14);
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  color: #5eead4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.darkroomAudioTitle {
+  width: 100%;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f0fdfa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.darkroomAudioMeta {
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+  color: rgba(204, 251, 241, 0.68);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.darkroomAudio {
+  width: 100%;
+  margin-top: 6px;
 }
 
 .darkroomVideo {
