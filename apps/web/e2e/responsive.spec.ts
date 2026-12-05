@@ -7,25 +7,33 @@ async function assertResponsiveLayout(page: Page, options?: { checkMobileInputFo
     const horizontalOverflow = doc.scrollWidth > viewportWidth;
 
     const clippedControls: string[] = [];
+    const smallTapTargets: string[] = [];
     const smallFontInputs: string[] = [];
 
     const controls = document.querySelectorAll<HTMLElement>(
-      'header button, header a, nav button, nav a, [role="tablist"] [role="tab"]'
+      'header button, header a, nav button, nav a, [role="tablist"] [role="tab"], [role="dialog"][data-open="true"] button'
     );
     for (const el of controls) {
+      if (el.closest('[aria-hidden="true"], [inert]')) continue;
       const style = window.getComputedStyle(el);
       if (style.display === 'none' || style.visibility === 'hidden') continue;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) continue;
+      const label = (el.getAttribute('aria-label') || el.textContent || el.tagName).trim();
       if (rect.left < -1 || rect.right > viewportWidth + 1) {
-        const label = (el.getAttribute('aria-label') || el.textContent || el.tagName).trim();
         clippedControls.push(`${label} (${Math.round(rect.left)}..${Math.round(rect.right)} > ${viewportWidth})`);
+      }
+      if (opts?.checkMobileInputFontSize && viewportWidth <= 768 && el.closest('[role="dialog"][data-open="true"]')) {
+        if (rect.height < 43.5) {
+          smallTapTargets.push(`${label} (${Math.round(rect.height)}px)`);
+        }
       }
     }
 
     if (opts?.checkMobileInputFontSize && viewportWidth <= 768) {
       const inputs = document.querySelectorAll<HTMLElement>('input, textarea');
       for (const el of inputs) {
+        if (el.closest('[aria-hidden="true"], [inert]')) continue;
         const style = window.getComputedStyle(el);
         if (style.display === 'none' || style.visibility === 'hidden') continue;
         const rect = el.getBoundingClientRect();
@@ -43,6 +51,7 @@ async function assertResponsiveLayout(page: Page, options?: { checkMobileInputFo
       scrollWidth: doc.scrollWidth,
       viewportWidth,
       clippedControls,
+      smallTapTargets,
       smallFontInputs,
     };
   }, options);
@@ -52,6 +61,7 @@ async function assertResponsiveLayout(page: Page, options?: { checkMobileInputFo
     `Horizontal overflow detected: scrollWidth=${result.scrollWidth} > clientWidth=${result.viewportWidth}`
   ).toBe(false);
   expect(result.clippedControls, `Clipped controls: ${result.clippedControls.join(', ')}`).toEqual([]);
+  expect(result.smallTapTargets, `Mobile tap targets below 44px: ${result.smallTapTargets.join(', ')}`).toEqual([]);
   expect(
     result.smallFontInputs,
     `Mobile inputs below 16px (causes iOS Safari auto-zoom): ${result.smallFontInputs.join(', ')}`
@@ -102,6 +112,11 @@ test.describe('Cross-device responsive layout invariants', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'My Lyga' })).toBeVisible();
 
     await assertResponsiveLayout(page, { checkMobileInputFontSize: isMobile });
+
+    if (!isMobile) {
+      // Desktop (> 920px) must not mount the compact mobile workspace dialog
+      await expect(page.getByRole('dialog', { name: 'Workspace and devices' })).toHaveCount(0);
+    }
 
     // Composer and send button remain visible and functional
     const composer = page.getByLabel('Send a note, link, or file');
@@ -162,6 +177,47 @@ test.describe('Cross-device responsive layout invariants', () => {
       await page.waitForTimeout(260);
       expect(await getTrayStyle()).toEqual({ visibility: 'hidden', opacity: '0', pointerEvents: 'none' });
       expect(Math.abs(await getFgTranslateX())).toBeLessThan(1);
+
+      // 4) Integrated mobile Workspace screen: open, verify inert/a11y/tap targets/inputs across 390, 375, and 768, then close
+      const wsTrigger = page.getByRole('button', { name: 'Open workspace devices and storage' });
+      const wsScreen = page.getByRole('dialog', { name: 'Workspace and devices', includeHidden: true });
+      const chatPane = page.getByRole('main', { name: 'Personal encrypted chat', includeHidden: true });
+
+      await expect(wsScreen).toHaveAttribute('aria-hidden', 'true');
+      await wsTrigger.click();
+      await expect(wsScreen).toHaveAttribute('data-open', 'true');
+      await expect(wsScreen).toHaveAttribute('aria-hidden', 'false');
+      await expect(chatPane).toHaveAttribute('aria-hidden', 'true');
+      await expect(chatPane).toHaveAttribute('inert', '');
+      await expect.poll(async () => Math.abs((await wsScreen.boundingBox())?.x ?? 999)).toBeLessThan(1);
+      await assertResponsiveLayout(page, { checkMobileInputFontSize: true });
+
+      // Inline device rename (verifies 16px mobile input font size) & cancel
+      await wsScreen.getByRole('button', { name: /Rename /i }).first().click();
+      await assertResponsiveLayout(page, { checkMobileInputFontSize: true });
+      await wsScreen.getByRole('button', { name: 'Cancel rename' }).click();
+
+      // Clean up mode: verify Clear button is not nested inside another button and meets 44px tap target
+      await wsScreen.getByRole('button', { name: 'Clean up' }).click();
+      const nestedCount = await wsScreen.locator('button button').count();
+      expect(nestedCount).toBe(0);
+      await assertResponsiveLayout(page, { checkMobileInputFontSize: true });
+      await wsScreen.getByRole('button', { name: 'Done' }).click();
+
+      // Check 375px small phone and 768px tablet layouts while integrated Workspace is open
+      await page.setViewportSize({ width: 375, height: 667 });
+      await assertResponsiveLayout(page, { checkMobileInputFontSize: true });
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await assertResponsiveLayout(page, { checkMobileInputFontSize: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+
+      // Escape dismisses Workspace and restores background feed interactivity + trigger focus
+      await page.keyboard.press('Escape');
+      await expect(wsScreen).toHaveAttribute('data-open', 'false');
+      await expect(wsScreen).toHaveAttribute('aria-hidden', 'true');
+      await expect(chatPane).not.toHaveAttribute('inert', '');
+      await page.waitForTimeout(60);
+      await expect(wsTrigger).toBeFocused();
     }
 
     await assertResponsiveLayout(page, { checkMobileInputFontSize: isMobile });

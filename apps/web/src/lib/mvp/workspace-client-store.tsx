@@ -135,6 +135,8 @@ export interface WorkspaceRailSlice {
   onCopyPairUrl: () => void;
   qrModalOpen: boolean;
   onCloseQrModal: () => void;
+  isCompactViewport: boolean;
+  mobilePairBtnRef: RefObject<HTMLButtonElement | null>;
 }
 
 const CategoryContext = createContext<WorkspaceCategorySlice | null>(null);

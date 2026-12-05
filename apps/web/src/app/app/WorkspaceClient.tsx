@@ -198,6 +198,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     return () => window.clearTimeout(timer);
   }, [infoMsg]);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+  const mobilePairBtnRef = useRef<HTMLButtonElement | null>(null);
   const [copiedImageId, setCopiedImageId] = useState<string | null>(null);
   const [recoveryCopied, setRecoveryCopied] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
@@ -497,8 +499,25 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     };
   }, [accountMenuOpen]);
 
+  useIsomorphicLayoutEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 920px)');
+    const sync = () => {
+      setIsCompactViewport(mq.matches);
+      if (!mq.matches) {
+        setQrModalOpen(false);
+      }
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  const isMobileWorkspaceOpen = qrModalOpen && isCompactViewport;
+
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
+      if (isMobileWorkspaceOpen) return;
       if (e.key === 'Escape' && allSearchOpen) {
         setAllSearchOpen(false);
         setSearchQuery('');
@@ -523,7 +542,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
-  }, [allSearchOpen]);
+  }, [allSearchOpen, isMobileWorkspaceOpen]);
 
   const {
     previewUrls,
@@ -842,7 +861,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const onOpenDevicesModal = useCallback(() => {
     setAccountMenuOpen(false);
-    setShowQr(true);
     setQrModalOpen(true);
   }, []);
 
@@ -1219,8 +1237,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       pairUrl,
       pairCopied,
       onCopyPairUrl,
-      qrModalOpen,
+      qrModalOpen: isMobileWorkspaceOpen,
       onCloseQrModal,
+      isCompactViewport,
+      mobilePairBtnRef,
     }),
     [
       desktopMenuProps,
@@ -1239,8 +1259,9 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       pairUrl,
       pairCopied,
       onCopyPairUrl,
-      qrModalOpen,
+      isMobileWorkspaceOpen,
       onCloseQrModal,
+      isCompactViewport,
     ]
   );
 
@@ -1377,11 +1398,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     >
       <div
         className={styles.appShell}
-        data-workspace-open={qrModalOpen ? 'true' : undefined}
+        data-workspace-open={isMobileWorkspaceOpen ? 'true' : undefined}
       >
       <main
         className={styles.chatPane}
         aria-label="Personal encrypted chat"
+        aria-hidden={isMobileWorkspaceOpen}
+        inert={isMobileWorkspaceOpen}
         onDragOver={(e) => {
           if (missingKey) return;
           e.preventDefault();
