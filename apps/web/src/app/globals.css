@@ -32,6 +32,20 @@
   --dark-accent: #14b8a6;
   --dark-mint: #2dd4bf;
 
+  /* Daylight Spruce (workspace /app light mode) */
+  --light-ws-canvas: #f2f6f5;
+  --light-ws-surface: #ffffff;
+  --light-ws-well: #f6f9f8;
+  --light-ws-hover: #ebf2f0;
+  --light-ws-border: #dce5e2;
+  --light-ws-border-strong: #99c2ba;
+  --light-ws-text: #0f1f1c;
+  --light-ws-text-soft: #3d544f;
+  --light-ws-text-muted: #58706b;
+  --light-ws-spruce: #115e59;
+  --light-ws-spruce-hover: #0d4743;
+  --light-ws-spruce-tint: #e6f4f1;
+
   /* Emil Kowalski Motion Curves */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
