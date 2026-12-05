@@ -10256,10 +10256,37 @@
 }
 
 :global([data-workspace-theme='light']) .bubbleOut {
-  background: var(--light-ws-spruce);
-  color: #ffffff;
-  border-color: var(--light-ws-spruce-hover);
-  box-shadow: 0 2px 8px rgba(17, 94, 89, 0.18);
+  background: var(--light-ws-spruce-tint);
+  color: var(--light-ws-text);
+  border-color: var(--light-ws-border-strong);
+  box-shadow: 0 1px 3px rgba(17, 94, 89, 0.08);
+}
+
+:global([data-workspace-theme='light']) .bubbleOut .attachmentSub,
+:global([data-workspace-theme='light']) .bubbleOut .bubbleTime {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .bubbleOut .attachmentName,
+:global([data-workspace-theme='light']) .bubbleOut .linkPreviewUrl,
+:global([data-workspace-theme='light']) .bubbleOut .linkPreviewMeta {
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .bubbleOut .linkPreviewHostRow,
+:global([data-workspace-theme='light']) .bubbleOut .bubbleIconBtnPrimary {
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .bubbleOut .bubbleIconBtn {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .bubbleIn .bubbleCode,
+:global([data-workspace-theme='light']) .bubbleOut .bubbleCode {
+  background: var(--light-ws-well);
+  color: var(--light-ws-text);
+  border-color: var(--light-ws-border);
 }
 
 :global([data-workspace-theme='light']) .bubbleIn .attachmentSub,
@@ -10364,21 +10391,11 @@
   --badge-tint: #f1f5f9;
 }
 
-:global([data-workspace-theme='light']) .bubbleOut .attachmentSub,
-:global([data-workspace-theme='light']) .bubbleOut .bubbleTime {
-  color: #ccfbf1;
-}
-
-:global([data-workspace-theme='light']) .bubbleIn .bubbleCode {
+:global([data-workspace-theme='light']) .bubbleIn .bubbleCode,
+:global([data-workspace-theme='light']) .bubbleOut .bubbleCode {
   background: var(--light-ws-well);
   color: var(--light-ws-text);
   border-color: var(--light-ws-border);
-}
-
-:global([data-workspace-theme='light']) .bubbleOut .bubbleCode {
-  background: rgba(5, 46, 43, 0.45);
-  color: #f0fdfa;
-  border-color: rgba(204, 251, 241, 0.25);
 }
 
 :global([data-workspace-theme='light']) .emptyThread,
@@ -11017,6 +11034,30 @@
   border-color: #fecaca;
 }
 
+:global([data-workspace-theme='light']) .bulkDeleteBtn {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+:global([data-workspace-theme='light']) .bulkDeleteBtn.removeDevConfirm {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+:global([data-workspace-theme='light']) .feedbackPill {
+  background: var(--light-ws-well);
+  border-color: var(--light-ws-border);
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .feedbackPillActive {
+  background: var(--light-ws-spruce);
+  border-color: var(--light-ws-spruce-hover);
+  color: #ffffff;
+}
+
 :global([data-workspace-theme='light']) .settingsBtnDanger,
 :global([data-workspace-theme='light']) .dangerBtn {
   background: #dc2626;
@@ -11080,6 +11121,7 @@
   :global([data-workspace-theme='light']) .commandControlBtn:hover,
   :global([data-workspace-theme='light']) .actionIconBtn:hover,
   :global([data-workspace-theme='light']) .emptyActionBtn:hover,
+  :global([data-workspace-theme='light']) .feedbackPill:not(.feedbackPillActive):hover,
   :global([data-workspace-theme='light']) .previewBtn:hover,
   :global([data-workspace-theme='light']) .proCancelBtn:hover,
   :global([data-workspace-theme='light']) .uploadCancelBtn:hover,
