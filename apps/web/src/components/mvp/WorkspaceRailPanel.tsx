@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   FileText,
   Image as ImageIcon,
   Link2,
@@ -36,6 +37,7 @@ import {
   WorkspaceAccountMenu,
   type WorkspaceAccountMenuProps,
 } from '@/components/mvp/WorkspaceAccountMenu';
+import { SharedLinksSheet } from '@/components/mvp/SharedLinksSheet';
 import { PLANS } from '@/lib/pricingplan';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { saveDeviceName } from '@/lib/mvp/device-label';
@@ -86,7 +88,9 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     dropLinks,
     items,
     onCopyDropLink,
+    onUpdatedDropLink,
     onRevokeDropLink,
+    onRequirePro,
     isCompactViewport,
     mobilePairBtnRef,
   } = useWorkspaceRail();
@@ -109,8 +113,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
   const [manageStorage, setManageStorage] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [sharedLinksExpanded, setSharedLinksExpanded] = useState<boolean | null>(null);
+  const [sharedSheetOpen, setSharedSheetOpen] = useState(false);
   const [copiedDropLinkId, setCopiedDropLinkId] = useState<string | null>(null);
-  const [revokingDropLinkId, setRevokingDropLinkId] = useState<string | null>(null);
 
   const itemById = useMemo(() => new Map(items.map((it) => [it.raw.id, it])), [items]);
   const isSharedLinksOpen = sharedLinksExpanded ?? dropLinks.length > 0;
@@ -787,70 +791,94 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     </div>
   );
 
-  const renderSharedLinksCard = () => (
-    <div className={styles.railSection}>
-      <button
-        type="button"
-        className={styles.sharedLinksToggle}
-        aria-expanded={isSharedLinksOpen}
-        onClick={() => setSharedLinksExpanded(!isSharedLinksOpen)}
-      >
-        <span className={styles.sharedLinksToggleLeft}>
-          <Share2 size={13} aria-hidden="true" />
-          <span>Shared links</span>
-          <span className={styles.sharedLinksCount}>{dropLinks.length}</span>
-        </span>
-        <ChevronDown size={13} aria-hidden="true" />
-      </button>
+  const renderSharedLinksCard = () => {
+    const visibleLinks = dropLinks.slice(0, 3);
+    const triggerCopy = (dl: (typeof dropLinks)[number]) => {
+      void onCopyDropLink(dl).then((ok) => {
+        if (!ok) return;
+        setCopiedDropLinkId(dl.id);
+        if (copyDropTimerRef.current !== null) {
+          window.clearTimeout(copyDropTimerRef.current);
+        }
+        copyDropTimerRef.current = window.setTimeout(
+          () => setCopiedDropLinkId((curr) => (curr === dl.id ? null : curr)),
+          1600
+        );
+      });
+    };
 
-      {isSharedLinksOpen && (
-        dropLinks.length === 0 ? (
-          <p className={styles.sharedLinksEmpty}>
-            No active links yet. Use Share link on any item.
-          </p>
-        ) : (
-          <div className={styles.sharedLinksList}>
-            {dropLinks.map((dl) => {
-              const matchedItem = itemById.get(dl.itemId);
-              const title = getDropLinkItemTitle(matchedItem);
-              const expiryInfo = formatDropLinkExpiry(dl.expiresAt);
-              const downloadsLabel = formatDropDownloadCount(dl.downloadCount);
-              const isCopied = copiedDropLinkId === dl.id;
-              const isRevoking = revokingDropLinkId === dl.id;
+    return (
+      <div className={styles.railSection}>
+        <div className={styles.sharedLinksHeaderRow}>
+          <button
+            type="button"
+            className={styles.sharedLinksToggle}
+            aria-expanded={isSharedLinksOpen}
+            onClick={() => setSharedLinksExpanded(!isSharedLinksOpen)}
+          >
+            <span className={styles.sharedLinksToggleLeft}>
+              <Share2 size={13} aria-hidden="true" />
+              <span>Shared links</span>
+              <span className={styles.sharedLinksCount}>{dropLinks.length}</span>
+            </span>
+            <ChevronDown size={13} aria-hidden="true" />
+          </button>
 
-              return (
-                <div key={dl.id} className={styles.sharedLinkRow}>
-                  <div className={styles.sharedLinkInfo}>
-                    <div className={styles.sharedLinkTitle} title={title}>
-                      {title}
+          {dropLinks.length > 0 && (
+            <button
+              type="button"
+              className={styles.sharedLinksAllBtn}
+              aria-label={`View all ${dropLinks.length} shared links`}
+              onClick={() => setSharedSheetOpen(true)}
+            >
+              All ({dropLinks.length}) →
+            </button>
+          )}
+        </div>
+
+        {isSharedLinksOpen && (
+          dropLinks.length === 0 ? (
+            <p className={styles.sharedLinksEmpty}>
+              No active links yet. Use Share link on any item.
+            </p>
+          ) : (
+            <div className={styles.sharedLinksList}>
+              {visibleLinks.map((dl) => {
+                const matchedItem = itemById.get(dl.itemId);
+                const title = getDropLinkItemTitle(matchedItem);
+                const expiryInfo = formatDropLinkExpiry(dl.expiresAt);
+                const downloadsLabel = formatDropDownloadCount(dl.downloadCount);
+                const isCopied = copiedDropLinkId === dl.id;
+
+                return (
+                  <div key={dl.id} className={styles.sharedLinkRow}>
+                    <div className={styles.sharedLinkInfo}>
+                      <div className={styles.sharedLinkTitle} title={title}>
+                        {title}
+                      </div>
+                      <div className={styles.sharedLinkMeta}>
+                        <span className={expiryInfo.urgent ? styles.expiryUrgent : undefined}>
+                          {expiryInfo.label}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={styles.sharedDownloadStat}
+                          aria-label={downloadsLabel}
+                          title={downloadsLabel}
+                        >
+                          <Download size={11} aria-hidden="true" />
+                          <span>{dl.downloadCount}</span>
+                        </span>
+                      </div>
                     </div>
-                    <div className={styles.sharedLinkMeta}>
-                      <span className={expiryInfo.urgent ? styles.expiryUrgent : undefined}>
-                        {expiryInfo.label}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{downloadsLabel}</span>
-                    </div>
-                  </div>
-                  <div className={styles.sharedLinkActions}>
                     <button
                       type="button"
-                      className={styles.sharedLinkActionBtn}
+                      className={`${styles.sharedLinkCopyBtn} ${
+                        isCopied ? styles.sharedLinkCopyBtnCopied : ''
+                      }`}
                       aria-label={isCopied ? `Copied link for ${title}` : `Copy link for ${title}`}
                       title={isCopied ? 'Copied' : 'Copy link'}
-                      onClick={() => {
-                        void onCopyDropLink(dl).then((ok) => {
-                          if (!ok) return;
-                          setCopiedDropLinkId(dl.id);
-                          if (copyDropTimerRef.current !== null) {
-                            window.clearTimeout(copyDropTimerRef.current);
-                          }
-                          copyDropTimerRef.current = window.setTimeout(
-                            () => setCopiedDropLinkId((curr) => (curr === dl.id ? null : curr)),
-                            1600
-                          );
-                        });
-                      }}
+                      onClick={() => triggerCopy(dl)}
                     >
                       {isCopied ? (
                         <Check size={12} aria-hidden="true" />
@@ -859,31 +887,15 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                       )}
                       <span>{isCopied ? 'Copied' : 'Copy'}</span>
                     </button>
-                    <button
-                      type="button"
-                      className={`${styles.sharedLinkActionBtn} ${styles.sharedLinkRevokeBtn}`}
-                      aria-label={`Revoke link for ${title}`}
-                      title="Revoke link"
-                      disabled={Boolean(revokingDropLinkId)}
-                      onClick={() => {
-                        setRevokingDropLinkId(dl.id);
-                        void onRevokeDropLink(dl.id).finally(() => {
-                          setRevokingDropLinkId((curr) => (curr === dl.id ? null : curr));
-                        });
-                      }}
-                    >
-                      <Trash2 size={12} aria-hidden="true" />
-                      <span>{isRevoking ? 'Revoking…' : 'Revoke'}</span>
-                    </button>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )
-      )}
-    </div>
-  );
+                );
+              })}
+            </div>
+          )
+        )}
+      </div>
+    );
+  };
 
   const renderMobileWorkspace = () => {
     if (!isCompactViewport) return null;
@@ -943,6 +955,17 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
       </aside>
 
       {renderMobileWorkspace()}
+
+      <SharedLinksSheet
+        opened={sharedSheetOpen}
+        dropLinks={dropLinks}
+        itemById={itemById}
+        onClose={() => setSharedSheetOpen(false)}
+        onCopy={onCopyDropLink}
+        onUpdated={onUpdatedDropLink}
+        onRevoke={onRevokeDropLink}
+        onRequirePro={onRequirePro}
+      />
     </>
   );
 });

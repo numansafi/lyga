@@ -359,15 +359,32 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     ]);
     await expect(page.getByRole('heading', { level: 1, name: 'My Lyga' })).toBeVisible();
 
-    const sharedLinksToggle = page.getByRole('button', { name: /Shared links/i });
+    const sharedLinksToggle = page.getByRole('button', { name: /^Shared links/i });
     await expect(sharedLinksToggle).toBeVisible();
     if ((await sharedLinksToggle.getAttribute('aria-expanded')) !== 'true') {
       await sharedLinksToggle.click();
     }
     await expect(sharedLinksToggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByText('1 download')).toBeVisible();
+    await expect(page.getByLabel('1 download')).toBeVisible();
 
-    const revokeBtn = page.getByRole('button', { name: 'Revoke link for deliverable.txt' });
+    // Open All shared links slide-over sheet, adjust timing, search, and revoke
+    await page.getByRole('button', { name: /View all 2 shared links/i }).click();
+    const sheetDialog = page
+      .getByRole('dialog')
+      .filter({ has: page.getByRole('heading', { name: 'All shared links' }) });
+    await expect(sheetDialog).toBeVisible();
+
+    await sheetDialog.getByRole('button', { name: /Adjust timing for deliverable\.txt/i }).click();
+    const [patchRes] = await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/api/mvp/drop-links/') && res.request().method() === 'PATCH'
+      ),
+      sheetDialog.getByRole('button', { name: '1h', exact: true }).click(),
+    ]);
+    expect(patchRes.status()).toBe(200);
+
+    await sheetDialog.getByLabel('Search shared links').fill('deliverable');
+    const revokeBtn = sheetDialog.getByRole('button', { name: 'Revoke link for deliverable.txt' });
     await expect(revokeBtn).toBeVisible();
     const [revokeRes] = await Promise.all([
       page.waitForResponse(
@@ -376,7 +393,11 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
       revokeBtn.click(),
     ]);
     expect(revokeRes.status()).toBe(200);
-    await expect(page.getByRole('button', { name: 'Revoke link for deliverable.txt' })).toHaveCount(0);
+    await expect(
+      sheetDialog.getByRole('button', { name: 'Revoke link for deliverable.txt' })
+    ).toHaveCount(0);
+    await sheetDialog.getByRole('button', { name: 'Close shared links' }).click();
+    await expect(sheetDialog).toHaveCount(0);
 
     // 7. Reload /drop/[token]#key=... in incognito and verify 410 expired/revoked state
     incogGuards.setAllowExpected410(true);
