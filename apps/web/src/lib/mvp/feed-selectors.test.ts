@@ -291,4 +291,33 @@ describe('mvp feed-selectors', () => {
     assert.deepEqual(countFeedKinds(rawItems), countFeedKinds(decryptedItems));
     assert.deepEqual(computeVaultBreakdown(rawItems), computeVaultBreakdown(decryptedItems));
   });
+
+  it('summarizes selective ZIP export categories and flags >4 GiB media/file selections', async () => {
+    const { getExportZipCategory, summarizeExportSelection, ZIP32_MAX_BYTES } = await import(
+      './feed-selectors.ts'
+    );
+    assert.equal(getExportZipCategory('code'), 'text');
+    assert.equal(getExportZipCategory('link'), 'link');
+
+    const items = [
+      makeItem({ id: 'n1', kind: 'text', title: 'note', size_bytes: 120 }),
+      makeItem({ id: 'c1', kind: 'code', title: 'code', size_bytes: 240 }),
+      makeItem({ id: 'l1', kind: 'link', title: 'https://uselyga.com', size_bytes: 64 }),
+      makeItem({ id: 'm1', kind: 'media', title: 'video.mov', size_bytes: ZIP32_MAX_BYTES + 10 }),
+      makeItem({ id: 'f1', kind: 'file', title: 'doc.pdf', size_bytes: 5000 }),
+    ];
+
+    const withMedia = summarizeExportSelection(items, new Set(['text', 'media', 'link', 'file']));
+    assert.equal(withMedia.byCategory.text.count, 2);
+    assert.equal(withMedia.byCategory.link.count, 1);
+    assert.equal(withMedia.byCategory.media.count, 1);
+    assert.equal(withMedia.byCategory.file.count, 1);
+    assert.equal(withMedia.selectedCount, 5);
+    assert.equal(withMedia.exceedsZipLimit, true);
+
+    const withoutMedia = summarizeExportSelection(items, new Set(['text', 'link', 'file']));
+    assert.equal(withoutMedia.selectedCount, 4);
+    assert.equal(withoutMedia.estimatedFileBytes, 5000);
+    assert.equal(withoutMedia.exceedsZipLimit, false);
+  });
 });

@@ -10,6 +10,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  FileArchive,
   LayoutGrid,
   Link2,
   List,
@@ -61,11 +62,13 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     pinnedIds,
     togglePin,
     downloadingId,
+    exportingZip,
     copiedId,
     onCopyText,
     onPreview,
     onDownload,
     onBulkDownload,
+    onBulkExportZip,
     onBulkDelete,
     onEditItem,
     onDeleteItem,
@@ -386,7 +389,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
           <div className={styles.bulkBar}>
             <span className={styles.bulkCount}>{selectedIds.length} selected</span>
             <div className={styles.bulkActions}>
-              {(filter === 'file' || filter === 'media') && (
+              {(filter === 'file' || filter === 'media') && selectedIds.length === 1 && (
                 <button
                   type="button"
                   className={styles.previewBtn}
@@ -394,6 +397,17 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                 >
                   <ArrowDownToLine size={13} />
                   <span>Save</span>
+                </button>
+              )}
+              {(selectedIds.length > 1 || (filter !== 'file' && filter !== 'media')) && (
+                <button
+                  type="button"
+                  className={styles.previewBtn}
+                  onClick={onBulkExportZip}
+                  disabled={exportingZip}
+                >
+                  <FileArchive size={13} />
+                  <span>{exportingZip ? 'Zipping…' : 'Save ZIP'}</span>
                 </button>
               )}
               <button

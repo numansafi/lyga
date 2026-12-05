@@ -452,3 +452,56 @@ export function formatExpiryRemaining(
   }
   return { label: `${Math.ceil(diffMs / 86_400_000)}d left`, urgent: false };
 }
+
+export type ExportZipCategory = 'text' | 'media' | 'link' | 'file';
+
+export const EXPORT_ZIP_CATEGORIES: ReadonlyArray<{
+  key: ExportZipCategory;
+  label: string;
+}> = [
+  { key: 'text', label: 'Notes' },
+  { key: 'media', label: 'Media' },
+  { key: 'link', label: 'Links' },
+  { key: 'file', label: 'Files' },
+];
+
+export const ZIP32_MAX_BYTES = 0xffffffff;
+
+export function getExportZipCategory(kind: FeedItemKind): ExportZipCategory {
+  if (kind === 'media' || kind === 'link' || kind === 'file') return kind;
+  return 'text';
+}
+
+export function summarizeExportSelection<
+  T extends { raw: Pick<FeedItemRecord, 'kind' | 'size_bytes'> }
+>(items: readonly T[], selectedCategories: ReadonlySet<ExportZipCategory>) {
+  const byCategory: Record<ExportZipCategory, { count: number; bytes: number }> = {
+    text: { count: 0, bytes: 0 },
+    media: { count: 0, bytes: 0 },
+    link: { count: 0, bytes: 0 },
+    file: { count: 0, bytes: 0 },
+  };
+  const selectedItems: T[] = [];
+  let estimatedFileBytes = 0;
+
+  for (const item of items) {
+    const cat = getExportZipCategory(item.raw.kind);
+    const size = Number(item.raw.size_bytes || 0);
+    byCategory[cat].count += 1;
+    byCategory[cat].bytes += size;
+    if (selectedCategories.has(cat)) {
+      selectedItems.push(item);
+      if (item.raw.kind === 'media' || item.raw.kind === 'file') {
+        estimatedFileBytes += size;
+      }
+    }
+  }
+
+  return {
+    byCategory,
+    selectedItems,
+    selectedCount: selectedItems.length,
+    estimatedFileBytes,
+    exceedsZipLimit: estimatedFileBytes > ZIP32_MAX_BYTES,
+  };
+}
