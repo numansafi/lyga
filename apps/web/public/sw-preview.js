@@ -7,8 +7,14 @@ const OPEN_END_WINDOW_BYTES = 2 * 1024 * 1024;
 const MAX_RANGE_WINDOW_BYTES = 8 * 1024 * 1024;
 const MAX_CACHED_CHUNKS = 2;
 const URL_TTL_MS = 4 * 60 * 1000;
+const SW_DOWNLOAD_ENDPOINT_RE =
+  /^\/api\/(?:mvp\/download-url\?id=[A-Za-z0-9_-]+|drop\/[A-Za-z0-9_-]{16,64}\/download-url)$/;
 
-/** @type {Map<string, { itemId: string; totalPlainBytes: number; totalChunks: number; mimeType: string; fileKey: CryptoKey; downloadUrl: string | null; urlFetchedAt: number }>} */
+function isAllowedSwDownloadEndpoint(endpoint) {
+  return typeof endpoint === 'string' && SW_DOWNLOAD_ENDPOINT_RE.test(endpoint);
+}
+
+/** @type {Map<string, { itemId: string; totalPlainBytes: number; totalChunks: number; mimeType: string; disposition: string; fileName: string; fileKey: CryptoKey; downloadUrlEndpoint: string; downloadUrl: string | null; urlFetchedAt: number }>} */
 const streams = new Map();
 
 /** @type {Map<string, Uint8Array>} */
@@ -79,6 +85,25 @@ self.addEventListener('message', (event) => {
   if (!data || typeof data !== 'object') return;
 
   if (data.type === 'REGISTER_STREAM' && data.itemId && data.fileKey) {
+    const rawEndpoint = data.downloadUrlEndpoint;
+    if (rawEndpoint !== undefined && rawEndpoint !== null && !isAllowedSwDownloadEndpoint(rawEndpoint)) {
+      if (event.ports && event.ports[0]) {
+        event.ports[0].postMessage({ ok: false });
+      }
+      return;
+    }
+    const downloadUrlEndpoint =
+      typeof rawEndpoint === 'string'
+        ? rawEndpoint
+        : `/api/mvp/download-url?id=${encodeURIComponent(data.itemId)}`;
+    const existing = streams.get(data.itemId);
+    const keepCachedUrl = Boolean(
+      existing &&
+      downloadUrlEndpoint.startsWith('/api/drop/') &&
+      existing.downloadUrlEndpoint === downloadUrlEndpoint &&
+      existing.downloadUrl &&
+      Date.now() - existing.urlFetchedAt < URL_TTL_MS
+    );
     const disposition = data.disposition === 'attachment' ? 'attachment' : 'inline';
     const safeMime = resolveStreamMimeType(data.mimeType, disposition);
     streams.set(data.itemId, {
@@ -89,8 +114,9 @@ self.addEventListener('message', (event) => {
       disposition,
       fileName: sanitizeAttachmentName(data.fileName),
       fileKey: data.fileKey,
-      downloadUrl: null,
-      urlFetchedAt: 0,
+      downloadUrlEndpoint,
+      downloadUrl: keepCachedUrl ? existing.downloadUrl : null,
+      urlFetchedAt: keepCachedUrl ? existing.urlFetchedAt : 0,
     });
   } else if (data.type === 'UNREGISTER_STREAM' && data.itemId) {
     streams.delete(data.itemId);
@@ -145,7 +171,12 @@ async function getDownloadUrl(stream, forceRefresh = false) {
   if (!forceRefresh && stream.downloadUrl && Date.now() - stream.urlFetchedAt < URL_TTL_MS) {
     return stream.downloadUrl;
   }
-  const res = await fetch(`/api/mvp/download-url?id=${encodeURIComponent(stream.itemId)}`, {
+  const baseEndpoint =
+    stream.downloadUrlEndpoint || `/api/mvp/download-url?id=${encodeURIComponent(stream.itemId)}`;
+  const isDropEndpoint = baseEndpoint.startsWith('/api/drop/');
+  const useRefresh = isDropEndpoint && (forceRefresh || stream.urlFetchedAt > 0);
+  const requestUrl = useRefresh ? `${baseEndpoint}?refresh=1` : baseEndpoint;
+  const res = await fetch(requestUrl, {
     credentials: 'same-origin',
   });
   if (!res.ok) {

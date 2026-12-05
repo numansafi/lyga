@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   clearSharedDeviceSessionState,
+  deleteLocalDropKey,
   deleteWorkspaceKey,
+  getLocalDropKey,
   getWorkspaceKey,
   isSharedDeviceMode,
+  saveLocalDropKey,
   saveWorkspaceKey,
   setSharedDeviceMode,
 } from './key-store.ts';
@@ -16,6 +19,21 @@ describe('mvp key-store memory fallback', () => {
 
     await deleteWorkspaceKey('ws-key-test');
     assert.equal(await getWorkspaceKey('ws-key-test'), null);
+  });
+
+  it('saves, retrieves, and deletes local drop keys under drop: prefix without colliding with workspace keys', async () => {
+    await saveWorkspaceKey('token_1234567890abcdef', 'wmk-ws-key');
+    await saveLocalDropKey('token_1234567890abcdef', 'drop-secret-xyz');
+
+    assert.equal(await getWorkspaceKey('token_1234567890abcdef'), 'wmk-ws-key');
+    assert.equal(await getLocalDropKey('token_1234567890abcdef'), 'drop-secret-xyz');
+    assert.equal(await getWorkspaceKey('drop:token_1234567890abcdef'), 'drop-secret-xyz');
+
+    await deleteLocalDropKey('token_1234567890abcdef');
+    assert.equal(await getLocalDropKey('token_1234567890abcdef'), null);
+    assert.equal(await getWorkspaceKey('token_1234567890abcdef'), 'wmk-ws-key');
+
+    await deleteWorkspaceKey('token_1234567890abcdef');
   });
 
   it('keeps keys out of persistent storage and uses sessionStorage in shared-device mode', async () => {
