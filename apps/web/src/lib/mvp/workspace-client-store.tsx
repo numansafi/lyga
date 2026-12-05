@@ -32,6 +32,8 @@ export interface WorkspaceCategorySlice {
   myDeviceName: string;
   previewUrls: Record<string, string>;
   onRequestThumbnail: (item: DecryptedFeedItem) => void;
+  onPrefetchPreview?: (item: DecryptedFeedItem, options?: { immediate?: boolean }) => void;
+  onCancelPrefetchPreview?: (itemId: string) => void;
   pinnedIds: string[];
   togglePin: (id: string) => void;
   downloadingId: string | null;
@@ -61,6 +63,10 @@ export interface WorkspaceStreamSlice {
   myDeviceName: string;
   deviceOptionMap: Map<string, DeviceOption>;
   peerColorMap: Map<string, string>;
+  previewUrls: Record<string, string>;
+  onPrefetchPreview?: (item: DecryptedFeedItem, options?: { immediate?: boolean }) => void;
+  onCancelPrefetchPreview?: (itemId: string) => void;
+  onPrefetchDownloadUrls?: (itemIds: readonly string[]) => void;
   pinnedIds: string[];
   togglePin: (id: string) => void;
   copiedId: string | null;

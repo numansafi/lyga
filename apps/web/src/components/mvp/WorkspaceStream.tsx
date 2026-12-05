@@ -36,6 +36,7 @@ import {
   isHeicItem,
   getPreviewKind,
   isOwnFeedItem,
+  isSafeImageThumbDataUrl,
   type DecryptedFeedItem,
   type DeviceOption,
 } from '@/lib/mvp/feed-selectors';
@@ -50,6 +51,10 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
     myDeviceName,
     deviceOptionMap,
     peerColorMap,
+    previewUrls,
+    onPrefetchPreview,
+    onCancelPrefetchPreview,
+    onPrefetchDownloadUrls,
     pinnedIds,
     togglePin,
     copiedId,
@@ -73,6 +78,52 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
     bottomRef,
   } = useWorkspaceStream();
   const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
+  const streamWrapRef = useRef<HTMLDivElement | null>(null);
+  const prefetchedUrlIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!onPrefetchDownloadUrls) return;
+    const container = streamWrapRef.current;
+    if (!container) return;
+    const targets = container.querySelectorAll<HTMLElement>('[data-stream-image-id]');
+    if (targets.length === 0) return;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      const ids: string[] = [];
+      targets.forEach((el) => {
+        const id = el.dataset.streamImageId;
+        if (id && !prefetchedUrlIdsRef.current.has(id)) {
+          prefetchedUrlIdsRef.current.add(id);
+          ids.push(id);
+        }
+      });
+      if (ids.length >= 2) onPrefetchDownloadUrls(ids);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const batch: string[] = [];
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const el = entry.target as HTMLElement;
+          const id = el.dataset.streamImageId;
+          if (id && !prefetchedUrlIdsRef.current.has(id)) {
+            prefetchedUrlIdsRef.current.add(id);
+            batch.push(id);
+          }
+          observer.unobserve(el);
+        }
+        if (batch.length >= 2) {
+          onPrefetchDownloadUrls(batch);
+        }
+      },
+      { rootMargin: '200px 0px' }
+    );
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [chronologicalItems, onPrefetchDownloadUrls]);
+
   return (
     <>
       {chronologicalItems.length === 0 && isDecrypting ? (
@@ -129,7 +180,7 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
           </div>
         </>
       ) : (
-        <div className={styles.streamFadeIn}>
+        <div ref={streamWrapRef} className={styles.streamFadeIn}>
           <div className={styles.dayPillWrap}>
             <span className={styles.dayPill}>
               <Lock size={11} aria-hidden="true" />
@@ -184,6 +235,9 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
                 isConverting={convertingId === item.raw.id}
                 onCopyText={onCopyText}
                 onPreview={onPreview}
+                previewUrl={previewUrls[item.raw.id]}
+                onPrefetchPreview={onPrefetchPreview}
+                onCancelPrefetchPreview={onCancelPrefetchPreview}
                 onDownload={onDownload}
                 onDownloadAsJpg={onDownloadAsJpg}
                 onEditItem={onEditItem}
@@ -216,6 +270,9 @@ interface StreamBubbleRowProps {
   isConverting: boolean;
   onCopyText: (id: string, value: string) => void;
   onPreview: (item: DecryptedFeedItem) => void;
+  previewUrl?: string;
+  onPrefetchPreview?: (item: DecryptedFeedItem, options?: { immediate?: boolean }) => void;
+  onCancelPrefetchPreview?: (itemId: string) => void;
   onDownload: (item: DecryptedFeedItem) => void;
   onDownloadAsJpg: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
@@ -240,6 +297,9 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   isConverting,
   onCopyText,
   onPreview,
+  previewUrl,
+  onPrefetchPreview,
+  onCancelPrefetchPreview,
   onDownload,
   onDownloadAsJpg,
   onEditItem,
@@ -713,10 +773,27 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                   const fileName = item.meta.fileName || item.meta.title;
                   const ext = getFileExtension(fileName);
                   const expiry = formatExpiryRemaining(item.raw.expires_at);
+                  const streamThumbUrl =
+                    pKind === 'image'
+                      ? previewUrl ||
+                        (isSafeImageThumbDataUrl(item.meta.thumbDataUrl)
+                          ? item.meta.thumbDataUrl
+                          : undefined)
+                      : undefined;
                   const fileInfo = (
                     <>
                       <div className={styles.fileIconWrap} aria-hidden="true">
-                        <DarkFileBadge ext={ext} />
+                        {streamThumbUrl ? (
+                          <img
+                            src={streamThumbUrl}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className={styles.streamThumbImg}
+                          />
+                        ) : (
+                          <DarkFileBadge ext={ext} />
+                        )}
                       </div>
                       <div className={styles.attachmentMeta}>
                         <div className={styles.attachmentName} title={fileName}>
@@ -732,12 +809,38 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                     </>
                   );
                   return (
-                    <div className={styles.attachmentCard}>
+                    <div
+                      className={styles.attachmentCard}
+                      data-stream-image-id={
+                        pKind === 'image' && item.raw.blob_key && !previewUrl
+                          ? item.raw.id
+                          : undefined
+                      }
+                    >
                       {pKind ? (
                         <button
                           type="button"
                           className={styles.attachmentPreviewBtn}
                           aria-label={`Preview ${fileName}`}
+                          onPointerEnter={
+                            pKind === 'image' ? () => onPrefetchPreview?.(item) : undefined
+                          }
+                          onPointerLeave={
+                            pKind === 'image'
+                              ? () => onCancelPrefetchPreview?.(item.raw.id)
+                              : undefined
+                          }
+                          onFocus={pKind === 'image' ? () => onPrefetchPreview?.(item) : undefined}
+                          onBlur={
+                            pKind === 'image'
+                              ? () => onCancelPrefetchPreview?.(item.raw.id)
+                              : undefined
+                          }
+                          onPointerDown={
+                            pKind === 'image'
+                              ? () => onPrefetchPreview?.(item, { immediate: true })
+                              : undefined
+                          }
                           onClick={() => onPreview(item)}
                         >
                           {fileInfo}

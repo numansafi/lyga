@@ -30,6 +30,10 @@ import {
   deleteWorkspaceKey,
   saveWorkspaceKey,
 } from '@/lib/mvp/key-store';
+import {
+  clearWorkspacePreviewCache,
+  deleteCachedPreviewBlob,
+} from '@/lib/mvp/preview-blob-cache';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
 interface UseWorkspaceActionsArgs {
@@ -227,6 +231,7 @@ export function useWorkspaceActions({
       }
       previewUrlsRef.current = {};
       decryptedCacheRef.current.clear();
+      void clearWorkspacePreviewCache(workspace?.id);
       markLocalMutation?.();
       setPreviewUrls({});
       setItems([]);
@@ -284,6 +289,7 @@ export function useWorkspaceActions({
       }
       if (workspace?.id) {
         await deleteWorkspaceKey(workspace.id);
+        await clearWorkspacePreviewCache(workspace.id).catch(() => undefined);
       }
       for (const dl of dropLinks) {
         await deleteLocalDropKey(dl.token).catch(() => undefined);
@@ -504,6 +510,9 @@ export function useWorkspaceActions({
     try {
       const res = await workspaceFetch(`/api/mvp/items?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (res.status === 404) {
+        if (target?.raw.blob_key) {
+          void deleteCachedPreviewBlob(target.raw.blob_key);
+        }
         for (const dl of removedDropLinks) {
           void deleteLocalDropKey(dl.token).catch(() => undefined);
         }
@@ -514,6 +523,9 @@ export function useWorkspaceActions({
         const err = (await res.json().catch(() => null)) as { error?: string } | null;
         if (err?.error) errorMessage = err.error;
         throw new Error(errorMessage);
+      }
+      if (target?.raw.blob_key) {
+        void deleteCachedPreviewBlob(target.raw.blob_key);
       }
       for (const dl of removedDropLinks) {
         void deleteLocalDropKey(dl.token).catch(() => undefined);
@@ -585,6 +597,11 @@ export function useWorkspaceActions({
       });
       if (!res.ok) {
         throw new Error('Unable to delete selected items.');
+      }
+      for (const item of targetItems) {
+        if (item.raw.blob_key) {
+          void deleteCachedPreviewBlob(item.raw.blob_key);
+        }
       }
       for (const dl of removedDropLinks) {
         void deleteLocalDropKey(dl.token).catch(() => undefined);

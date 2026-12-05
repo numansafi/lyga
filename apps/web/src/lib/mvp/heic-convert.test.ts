@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { isSafeImageThumbDataUrl, type DecryptedFeedItem } from './feed-selectors.ts';
+import {
+  isRasterImageFile,
+  isSafeImageThumbDataUrl,
+  type DecryptedFeedItem,
+} from './feed-selectors.ts';
 import {
   convertHeicBlobToJpeg,
   exportItemsToZip,
   generateHeicMicroThumbDataUrl,
+  generateImageMicroThumbDataUrl,
 } from './workspace-blobs.ts';
 
 function makeMediaItem(
@@ -109,6 +114,64 @@ describe('HEIC conversion & ZIP export', () => {
 
     const nonHeic = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
     assert.equal(await generateHeicMicroThumbDataUrl(nonHeic), undefined);
+
+    assert.equal(isRasterImageFile('photo.jpg', 'image/jpeg'), true);
+    assert.equal(isRasterImageFile('shot.HEIC', 'image/heic'), true);
+    assert.equal(isRasterImageFile('vector.svg', 'image/svg+xml'), false);
+    assert.equal(isRasterImageFile('icon.svg', 'image/png'), false);
+
+    const svgBlob = new Blob([new TextEncoder().encode('<svg/>')], { type: 'image/svg+xml' });
+    assert.equal(await generateImageMicroThumbDataUrl(svgBlob), undefined);
+  });
+
+  it('convertHeicBlobToJpeg executes high-priority jobs ahead of queued low-priority jobs', async () => {
+    const input = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/heic' });
+    const order: string[] = [];
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+
+    const p1 = convertHeicBlobToJpeg(
+      input,
+      0.92,
+      async () => {
+        order.push('low-1');
+        await firstGate;
+        return new Blob([new Uint8Array([0xff, 0xd8])], { type: 'image/jpeg' });
+      },
+      1000,
+      'low'
+    );
+
+    // Allow p1 to enter active slot before queueing p2 and p3
+    await new Promise((r) => setTimeout(r, 5));
+
+    const p2 = convertHeicBlobToJpeg(
+      input,
+      0.92,
+      async () => {
+        order.push('low-2');
+        return new Blob([new Uint8Array([0xff, 0xd8])], { type: 'image/jpeg' });
+      },
+      1000,
+      'low'
+    );
+
+    const p3 = convertHeicBlobToJpeg(
+      input,
+      0.92,
+      async () => {
+        order.push('high-1');
+        return new Blob([new Uint8Array([0xff, 0xd8])], { type: 'image/jpeg' });
+      },
+      1000,
+      'high'
+    );
+
+    releaseFirst();
+    await Promise.all([p1, p2, p3]);
+    assert.deepEqual(order, ['low-1', 'high-1', 'low-2']);
   });
 
   it('exportItemsToZip converts HEIC items when enabled, deduplicates collisions, and falls back on corrupt HEIC', async () => {

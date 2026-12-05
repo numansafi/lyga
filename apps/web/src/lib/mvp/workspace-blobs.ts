@@ -5,6 +5,7 @@ import {
   deduplicateZipPath,
   isHeicFile,
   isHeicItem,
+  isRasterImageFile,
   isSafeImageThumbDataUrl,
   toJpegFileName,
   ZIP32_MAX_BYTES,
@@ -38,13 +39,14 @@ export async function fetchDecryptedPlainBlob(
   cryptoKey: CryptoKey,
   item: DecryptedFeedItem,
   hkdfKey?: CryptoKey | null,
-  options?: { resolveDownloadUrl?: (forceRefresh?: boolean) => Promise<string> }
+  options?: { resolveDownloadUrl?: (forceRefresh?: boolean) => Promise<string>; signal?: AbortSignal }
 ): Promise<Blob | null> {
   if (!item.raw.blob_key) return null;
   if (item.meta.formatVersion === 2 && hkdfKey) {
     const res = await downloadV2Streamed(hkdfKey, item, {
       saveToDisk: false,
       resolveDownloadUrl: options?.resolveDownloadUrl,
+      signal: options?.signal,
     });
     return res.streamedToDisk ? null : res.blob;
   }
@@ -56,11 +58,13 @@ export async function fetchDecryptedPlainBlob(
       return null;
     }
   } else {
-    const urlRes = await fetch(`/api/mvp/download-url?id=${encodeURIComponent(item.raw.id)}`);
+    const urlRes = await fetch(`/api/mvp/download-url?id=${encodeURIComponent(item.raw.id)}`, {
+      signal: options?.signal,
+    });
     if (!urlRes.ok) return null;
     ({ downloadUrl } = (await urlRes.json()) as { downloadUrl: string });
   }
-  const blobRes = await fetch(downloadUrl);
+  const blobRes = await fetch(downloadUrl, { signal: options?.signal });
   if (!blobRes.ok) return null;
   const encBuf = await blobRes.arrayBuffer();
   return decryptFileChunked(
@@ -72,17 +76,24 @@ export async function fetchDecryptedPlainBlob(
 
 const DEFAULT_JPEG_QUALITY = 0.92;
 const HEIC_DECODE_TIMEOUT_MS = 25_000;
-const MICRO_THUMB_MAX_EDGE = 320;
+const MICRO_THUMB_MAX_EDGE = 256;
+
+const MICRO_THUMB_ENCODINGS: ReadonlyArray<readonly ['image/webp' | 'image/jpeg', number]> = [
+  ['image/webp', 0.68],
+  ['image/webp', 0.52],
+  ['image/jpeg', 0.68],
+  ['image/jpeg', 0.52],
+];
 
 /**
- * Generates a small (< 24 KB) JPEG micro-thumbnail data URL using native browser hardware decoding.
- * Designed for iOS/macOS Safari at upload time so Windows/Edge renders HEIC previews immediately;
- * returns undefined on browsers without native HEIC decode without blocking upload.
+ * Generates a small (< 24 KB) WebP/JPEG micro-thumbnail data URL using native browser decoding.
+ * Supports all raster images (JPEG, PNG, WebP, GIF, AVIF, and HEIC on Safari/iOS) while
+ * rejecting SVG and returning undefined without blocking if native decode fails.
  */
-export async function generateHeicMicroThumbDataUrl(
+export async function generateImageMicroThumbDataUrl(
   file: Blob & { name?: string; type?: string }
 ): Promise<string | undefined> {
-  if (!isHeicFile(file.name ?? '', file.type ?? '')) return undefined;
+  if (!isRasterImageFile(file.name ?? '', file.type ?? '')) return undefined;
   if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
     return undefined;
   }
@@ -101,8 +112,8 @@ export async function generateHeicMicroThumbDataUrl(
     if (!ctx) return undefined;
     ctx.drawImage(bitmap, 0, 0, width, height);
 
-    for (const q of [0.72, 0.55]) {
-      const dataUrl = canvas.toDataURL('image/jpeg', q);
+    for (const [mime, quality] of MICRO_THUMB_ENCODINGS) {
+      const dataUrl = canvas.toDataURL(mime, quality);
       if (isSafeImageThumbDataUrl(dataUrl)) {
         return dataUrl;
       }
@@ -115,15 +126,58 @@ export async function generateHeicMicroThumbDataUrl(
   }
 }
 
-let sharedHeicDecodeChain: Promise<void> = Promise.resolve();
+/**
+ * Backwards-compatible wrapper for HEIC micro-thumbnail generation.
+ */
+export async function generateHeicMicroThumbDataUrl(
+  file: Blob & { name?: string; type?: string }
+): Promise<string | undefined> {
+  if (!isHeicFile(file.name ?? '', file.type ?? '')) return undefined;
+  return generateImageMicroThumbDataUrl(file);
+}
 
-function runHeicDecodeSerialized<T>(fn: () => Promise<T>): Promise<T> {
-  const next = sharedHeicDecodeChain.then(fn, fn);
-  sharedHeicDecodeChain = next.then(
-    () => undefined,
-    () => undefined
-  );
-  return next;
+export type HeicDecodePriority = 'high' | 'low';
+
+interface QueuedHeicTask {
+  run: () => Promise<void>;
+}
+
+const highHeicQueue: QueuedHeicTask[] = [];
+const lowHeicQueue: QueuedHeicTask[] = [];
+let heicDecodeActive = false;
+
+function drainHeicQueue(): void {
+  if (heicDecodeActive) return;
+  const next = highHeicQueue.shift() ?? lowHeicQueue.shift();
+  if (!next) return;
+  heicDecodeActive = true;
+  void next.run().finally(() => {
+    heicDecodeActive = false;
+    drainHeicQueue();
+  });
+}
+
+function runHeicDecodeWithPriority<T>(
+  priority: HeicDecodePriority,
+  fn: () => Promise<T>
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const task: QueuedHeicTask = {
+      run: async () => {
+        try {
+          resolve(await fn());
+        } catch (err) {
+          reject(err);
+        }
+      },
+    };
+    if (priority === 'high') {
+      highHeicQueue.push(task);
+    } else {
+      lowHeicQueue.push(task);
+    }
+    drainHeicQueue();
+  });
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -134,6 +188,86 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
   return Promise.race([promise, timeout]).finally(() => {
     if (timer !== null) clearTimeout(timer);
   });
+}
+
+let sharedHeicWorker: Worker | null = null;
+let heicWorkerSeq = 0;
+
+function resetHeicWorker(): void {
+  if (sharedHeicWorker) {
+    sharedHeicWorker.terminate();
+    sharedHeicWorker = null;
+  }
+}
+
+async function decodeHeicInWorkerOrMainThread(
+  blob: Blob,
+  quality: number,
+  timeoutMs: number
+): Promise<Blob> {
+  if (typeof Worker !== 'undefined') {
+    try {
+      const worker =
+        sharedHeicWorker ??
+        (sharedHeicWorker = new Worker(new URL('./heic-decode.worker.ts', import.meta.url)));
+      const requestId = ++heicWorkerSeq;
+      const inputBuffer = await blob.arrayBuffer();
+
+      const workerPromise = new Promise<Blob>((resolve, reject) => {
+        const onMessage = (
+          event: MessageEvent<{ id: number; ok: boolean; buffer?: ArrayBuffer; error?: string }>
+        ) => {
+          if (event.data?.id !== requestId) return;
+          cleanup();
+          if (event.data.ok && event.data.buffer && event.data.buffer.byteLength > 0) {
+            resolve(new Blob([event.data.buffer], { type: 'image/jpeg' }));
+          } else {
+            reject(new Error(event.data?.error || 'HEIC conversion failed.'));
+          }
+        };
+        const onError = () => {
+          cleanup();
+          resetHeicWorker();
+          reject(new Error('HEIC worker error.'));
+        };
+        const cleanup = () => {
+          worker.removeEventListener('message', onMessage);
+          worker.removeEventListener('error', onError);
+        };
+        worker.addEventListener('message', onMessage);
+        worker.addEventListener('error', onError);
+        worker.postMessage(
+          {
+            id: requestId,
+            buffer: inputBuffer,
+            mimeType: blob.type || 'image/heic',
+            quality,
+          },
+          [inputBuffer]
+        );
+      });
+
+      return await withTimeout(workerPromise, timeoutMs, 'HEIC conversion timed out.');
+    } catch (err) {
+      if (err instanceof Error && /timed out/i.test(err.message)) {
+        resetHeicWorker();
+        throw err;
+      }
+      // Fall through to main-thread decoder when Worker creation fails
+      resetHeicWorker();
+    }
+  }
+
+  const { heicTo } = await import('heic-to/csp');
+  return withTimeout(
+    heicTo({
+      blob,
+      type: 'image/jpeg',
+      quality,
+    }),
+    timeoutMs,
+    'HEIC conversion timed out.'
+  );
 }
 
 async function tryNativeImageToJpeg(blob: Blob, quality: number): Promise<Blob | null> {
@@ -159,20 +293,21 @@ async function tryNativeImageToJpeg(blob: Blob, quality: number): Promise<Blob |
 
 /**
  * Strictly converts a HEIC/HEIF blob to a JPEG blob (throws on failure).
- * Tries native browser decoding first (Safari/iOS), then falls back to `heic2any`.
+ * Tries native browser decoding first (Safari/iOS), then falls back to Web Worker / `heic-to/csp`.
  */
 export async function convertHeicBlobToJpeg(
   blob: Blob,
   quality: number = DEFAULT_JPEG_QUALITY,
   fallbackConverter?: (input: Blob, q: number) => Promise<Blob>,
-  timeoutMs: number = HEIC_DECODE_TIMEOUT_MS
+  timeoutMs: number = HEIC_DECODE_TIMEOUT_MS,
+  priority: HeicDecodePriority = 'high'
 ): Promise<Blob> {
   const nativeJpg = await tryNativeImageToJpeg(blob, quality);
   if (nativeJpg && nativeJpg.type === 'image/jpeg' && nativeJpg.size > 0) {
     return nativeJpg;
   }
 
-  return runHeicDecodeSerialized(async () => {
+  return runHeicDecodeWithPriority(priority, async () => {
     let result: Blob;
     if (fallbackConverter) {
       result = await withTimeout(
@@ -181,16 +316,7 @@ export async function convertHeicBlobToJpeg(
         'HEIC conversion timed out.'
       );
     } else {
-      const { heicTo } = await import('heic-to/csp');
-      result = await withTimeout(
-        heicTo({
-          blob,
-          type: 'image/jpeg',
-          quality,
-        }),
-        timeoutMs,
-        'HEIC conversion timed out.'
-      );
+      result = await decodeHeicInWorkerOrMainThread(blob, quality, timeoutMs);
     }
     if (!(result instanceof Blob) || result.size === 0) {
       throw new Error('HEIC conversion produced an empty file.');
@@ -199,12 +325,22 @@ export async function convertHeicBlobToJpeg(
   });
 }
 
-export async function convertHeicIfNeeded(blob: Blob, item: DecryptedFeedItem): Promise<Blob> {
+export async function convertHeicIfNeeded(
+  blob: Blob,
+  item: DecryptedFeedItem,
+  options?: { priority?: HeicDecodePriority }
+): Promise<Blob> {
   if (!isHeicFile(item.meta.fileName || item.meta.title, item.meta.mimeType)) {
     return blob;
   }
   try {
-    return await convertHeicBlobToJpeg(blob, 0.9);
+    return await convertHeicBlobToJpeg(
+      blob,
+      0.9,
+      undefined,
+      HEIC_DECODE_TIMEOUT_MS,
+      options?.priority ?? 'high'
+    );
   } catch {
     // Fall back to raw blob (works natively on Safari)
     return blob;

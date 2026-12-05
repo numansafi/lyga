@@ -61,6 +61,8 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     myDeviceName,
     previewUrls,
     onRequestThumbnail,
+    onPrefetchPreview,
+    onCancelPrefetchPreview,
     pinnedIds,
     togglePin,
     downloadingId,
@@ -531,6 +533,25 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                         type="button"
                         className={styles.mediaTilePreview}
                         aria-label={`Preview ${item.meta.fileName || item.meta.title}`}
+                        onPointerEnter={
+                          pKind === 'image' ? () => onPrefetchPreview?.(item) : undefined
+                        }
+                        onPointerLeave={
+                          pKind === 'image'
+                            ? () => onCancelPrefetchPreview?.(item.raw.id)
+                            : undefined
+                        }
+                        onFocus={pKind === 'image' ? () => onPrefetchPreview?.(item) : undefined}
+                        onBlur={
+                          pKind === 'image'
+                            ? () => onCancelPrefetchPreview?.(item.raw.id)
+                            : undefined
+                        }
+                        onPointerDown={
+                          pKind === 'image'
+                            ? () => onPrefetchPreview?.(item, { immediate: true })
+                            : undefined
+                        }
                         onClick={() => onPreview(item)}
                       >
                         {thumbUrl ? (
@@ -705,6 +726,27 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                     type="button"
                                     className={styles.thumbBtn}
                                     aria-label={`Preview ${item.meta.fileName || item.meta.title}`}
+                                    onPointerEnter={
+                                      pKind === 'image' ? () => onPrefetchPreview?.(item) : undefined
+                                    }
+                                    onPointerLeave={
+                                      pKind === 'image'
+                                        ? () => onCancelPrefetchPreview?.(item.raw.id)
+                                        : undefined
+                                    }
+                                    onFocus={
+                                      pKind === 'image' ? () => onPrefetchPreview?.(item) : undefined
+                                    }
+                                    onBlur={
+                                      pKind === 'image'
+                                        ? () => onCancelPrefetchPreview?.(item.raw.id)
+                                        : undefined
+                                    }
+                                    onPointerDown={
+                                      pKind === 'image'
+                                        ? () => onPrefetchPreview?.(item, { immediate: true })
+                                        : undefined
+                                    }
                                     onClick={() => onPreview(item)}
                                   >
                                     <img
@@ -799,6 +841,31 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                         type="button"
                                         className={styles.groupRowTitleBtn}
                                         title={displayTitle}
+                                        onPointerEnter={
+                                          pKind === 'image'
+                                            ? () => onPrefetchPreview?.(item)
+                                            : undefined
+                                        }
+                                        onPointerLeave={
+                                          pKind === 'image'
+                                            ? () => onCancelPrefetchPreview?.(item.raw.id)
+                                            : undefined
+                                        }
+                                        onFocus={
+                                          pKind === 'image'
+                                            ? () => onPrefetchPreview?.(item)
+                                            : undefined
+                                        }
+                                        onBlur={
+                                          pKind === 'image'
+                                            ? () => onCancelPrefetchPreview?.(item.raw.id)
+                                            : undefined
+                                        }
+                                        onPointerDown={
+                                          pKind === 'image'
+                                            ? () => onPrefetchPreview?.(item, { immediate: true })
+                                            : undefined
+                                        }
                                         onClick={() => onPreview(item)}
                                       >
                                         {nameContent}

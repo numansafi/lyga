@@ -17,7 +17,7 @@ import {
 } from '@/lib/mvp/crypto';
 import { uploadFileMultipart } from '@/lib/mvp/multipart-client';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
-import { isHeicFile, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
+import { isRasterImageFile, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 
 export interface UploadStatusState {
   fileName: string;
@@ -43,6 +43,7 @@ interface UseWorkspaceComposerActionsArgs {
   loadWorkspace: () => Promise<void>;
   notifyPeers?: () => void;
   markLocalMutation?: () => void;
+  onSeedLocalPreview?: (item: FeedItemRecord, file: File, meta: DecryptedItemMeta) => void;
 }
 
 export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArgs) {
@@ -70,6 +71,7 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
       loadWorkspace,
       notifyPeers,
       markLocalMutation,
+      onSeedLocalPreview,
     } = argsRef.current;
     if (!cryptoKey || !fileList || fileList.length === 0 || sending || uploadingRef.current) return;
     setErrorMsg(null);
@@ -89,9 +91,9 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
 
         const kind = classifyFileKind(file.type, file.name);
         let thumbDataUrl: string | undefined;
-        if (kind === 'media' && isHeicFile(file.name, file.type)) {
-          const { generateHeicMicroThumbDataUrl } = await import('@/lib/mvp/workspace-blobs');
-          thumbDataUrl = await generateHeicMicroThumbDataUrl(file);
+        if (kind === 'media' && isRasterImageFile(file.name, file.type)) {
+          const { generateImageMicroThumbDataUrl } = await import('@/lib/mvp/workspace-blobs');
+          thumbDataUrl = await generateImageMicroThumbDataUrl(file);
         }
         const meta: DecryptedItemMeta = {
           title: file.name,
@@ -134,6 +136,7 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
           );
           uploadAbortRef.current = null;
           if (mpResult.ok) {
+            onSeedLocalPreview?.(mpResult.item, file, meta);
             uploadedAny = true;
             continue;
           }
@@ -257,6 +260,13 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
           const err = (await saveRes.json().catch(() => null)) as { error?: string } | null;
           setErrorMsg(err?.error ?? 'Unable to save file.');
           break;
+        }
+
+        const savePayload = (await saveRes.json().catch(() => null)) as {
+          item?: FeedItemRecord;
+        } | null;
+        if (savePayload?.item) {
+          onSeedLocalPreview?.(savePayload.item, file, meta);
         }
 
         uploadedAny = true;

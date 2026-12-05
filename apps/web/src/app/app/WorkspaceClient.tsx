@@ -50,6 +50,7 @@ import {
   setSharedDeviceMode,
 } from '@/lib/mvp/key-store';
 import { clearVideoStreams } from '@/lib/mvp/sw-preview-client';
+import { clearWorkspacePreviewCache } from '@/lib/mvp/preview-blob-cache';
 import {
   useWorkspaceSync,
   type DeviceLimitState,
@@ -582,15 +583,27 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     previewText,
     setPreviewText,
     previewLoading,
+    previewUpgrading,
     fetchDecryptedPlainBlob,
     getDecryptedBlobUrl,
     requestThumbnail,
+    prefetchPreview,
+    cancelPrefetchPreview,
+    prefetchDownloadUrls,
+    seedLocalPreview,
     handlePreview,
     retryVideoStream,
     previewableItems,
     previewIndex,
     stepPreview,
-  } = useWorkspacePreview({ items, cryptoKey, hkdfKey, externalLinkPreviews, setErrorMsg });
+  } = useWorkspacePreview({
+    workspaceId: workspace?.id ?? null,
+    items,
+    cryptoKey,
+    hkdfKey,
+    externalLinkPreviews,
+    setErrorMsg,
+  });
 
   useEffect(() => {
     const liveIds = new Set(items.map((it) => it.raw.id));
@@ -637,6 +650,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     loadWorkspace,
     notifyPeers,
     markLocalMutation,
+    onSeedLocalPreview: seedLocalPreview,
   });
 
   useEffect(() => {
@@ -1037,6 +1051,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     setDropLinks([]);
     setShareItemTarget(null);
     await clearVideoStreams().catch(() => undefined);
+    await clearWorkspacePreviewCache(workspace?.id).catch(() => undefined);
     if (isSharedDeviceMode()) {
       if (workspace?.id) {
         await deleteWorkspaceKey(workspace.id).catch(() => undefined);
@@ -1180,6 +1195,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       myDeviceName,
       previewUrls,
       onRequestThumbnail: requestThumbnail,
+      onPrefetchPreview: prefetchPreview,
+      onCancelPrefetchPreview: cancelPrefetchPreview,
       pinnedIds,
       togglePin,
       downloadingId,
@@ -1216,6 +1233,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       myDeviceName,
       previewUrls,
       requestThumbnail,
+      prefetchPreview,
+      cancelPrefetchPreview,
       pinnedIds,
       togglePin,
       downloadingId,
@@ -1248,6 +1267,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       myDeviceName,
       deviceOptionMap,
       peerColorMap,
+      previewUrls,
+      onPrefetchPreview: prefetchPreview,
+      onCancelPrefetchPreview: cancelPrefetchPreview,
+      onPrefetchDownloadUrls: prefetchDownloadUrls,
       pinnedIds,
       togglePin,
       copiedId,
@@ -1277,6 +1300,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       myDeviceName,
       deviceOptionMap,
       peerColorMap,
+      previewUrls,
+      prefetchPreview,
+      cancelPrefetchPreview,
+      prefetchDownloadUrls,
       pinnedIds,
       togglePin,
       copiedId,
@@ -1821,6 +1848,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         previewItem={previewItem}
         previewText={previewText}
         previewLoading={previewLoading}
+        previewUpgrading={previewUpgrading}
         previewUrls={previewUrls}
         previewableCount={previewableItems.length}
         previewIndex={previewIndex}

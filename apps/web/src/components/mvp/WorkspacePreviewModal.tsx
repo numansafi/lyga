@@ -37,6 +37,7 @@ interface WorkspacePreviewModalProps {
   previewItem: DecryptedFeedItem | null;
   previewText: string | null;
   previewLoading: boolean;
+  previewUpgrading?: boolean;
   previewUrls: Record<string, string>;
   previewableCount: number;
   previewIndex: number;
@@ -84,6 +85,7 @@ export function WorkspacePreviewModal({
   previewItem,
   previewText,
   previewLoading,
+  previewUpgrading = false,
   previewUrls,
   previewableCount,
   previewIndex,
@@ -516,8 +518,16 @@ export function WorkspacePreviewModal({
                           }
                         }}
                         onError={() => setMediaError(true)}
-                        className={styles.darkroomImage}
+                        className={`${styles.darkroomImage} ${
+                          url.startsWith('data:') ? styles.darkroomImageBlurUp : ''
+                        }`}
                       />
+                      {previewUpgrading && (
+                        <div className={styles.darkroomUpgradePill} role="status" aria-live="polite">
+                          <Loader color="#5eead4" size={12} />
+                          <span>Loading full quality…</span>
+                        </div>
+                      )}
                     </div>
                   ) : pKind === 'audio' ? (
                     <div className={styles.darkroomAudioCard}>
