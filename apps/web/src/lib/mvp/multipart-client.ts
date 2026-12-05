@@ -527,6 +527,7 @@ export async function downloadV2Streamed(
     overrideFileKey?: CryptoKey;
     resolveDownloadUrl?: (refresh?: boolean) => Promise<string>;
     streamRegistration?: { registerSwStream: () => Promise<string | null> };
+    signal?: AbortSignal;
   }
 ): Promise<{ streamedToDisk: true } | { streamedToDisk: false; blob: Blob }> {
   if (!item.raw.blob_key) {
@@ -602,21 +603,46 @@ export async function downloadV2Streamed(
       });
 
     let downloadUrl = await resolveDownloadUrl(false);
+    let refreshPromise: Promise<string> | null = null;
+    const refreshDownloadUrl = async (staleUrl: string): Promise<string> => {
+      if (downloadUrl !== staleUrl) {
+        return downloadUrl;
+      }
+      if (!refreshPromise) {
+        refreshPromise = resolveDownloadUrl(true)
+          .then((fresh) => {
+            downloadUrl = fresh;
+            return fresh;
+          })
+          .finally(() => {
+            refreshPromise = null;
+          });
+      }
+      return refreshPromise;
+    };
+
     const fileKey = overrideFileKey ?? (await deriveFileKey(hkdfKey!, item.raw.blob_key));
     const totalChunks = item.meta.totalChunks ?? item.raw.chunk_count;
 
+    const signal = options?.signal;
     const fetchChunkWithRetry = async (chunkIndex: number): Promise<Uint8Array> => {
       const start = chunkIndex * MULTIPART_PART_WIRE_BYTES;
       const end = (chunkIndex + 1) * MULTIPART_PART_WIRE_BYTES - 1;
       for (let attempt = 0; attempt < 3; attempt++) {
+        if (signal?.aborted) {
+          throw new DOMException('Download aborted.', 'AbortError');
+        }
         try {
-          let res = await fetch(downloadUrl, {
+          const urlUsed = downloadUrl;
+          let res = await fetch(urlUsed, {
             headers: { Range: `bytes=${start}-${end}` },
+            signal,
           });
           if (res.status === 401 || res.status === 403) {
-            downloadUrl = await resolveDownloadUrl(true);
-            res = await fetch(downloadUrl, {
+            const freshUrl = await refreshDownloadUrl(urlUsed);
+            res = await fetch(freshUrl, {
               headers: { Range: `bytes=${start}-${end}` },
+              signal,
             });
           }
           if (res.status !== 206 && !(res.status === 200 && totalChunks === 1)) {
@@ -625,6 +651,13 @@ export async function downloadV2Streamed(
           const frameBytes = new Uint8Array(await res.arrayBuffer());
           return await decryptFileFrameV2(fileKey, frameBytes, chunkIndex, totalChunks);
         } catch (err) {
+          if (
+            signal?.aborted ||
+            (err instanceof DOMException && err.name === 'AbortError') ||
+            (err instanceof Error && err.name === 'AbortError')
+          ) {
+            throw err;
+          }
           if (attempt === 2) throw err;
           await sleep(500 * 2 ** attempt);
         }
@@ -642,18 +675,29 @@ export async function downloadV2Streamed(
       return { streamedToDisk: true };
     }
 
-    const parts: BlobPart[] = [];
-    for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
-      const plain = await fetchChunkWithRetry(chunkIndex);
-      parts.push(
-        plain.buffer instanceof ArrayBuffer &&
-          plain.byteOffset === 0 &&
-          plain.byteLength === plain.buffer.byteLength
-          ? plain.buffer
-          : (plain as BlobPart)
-      );
-      options?.onProgress?.(Math.round(((chunkIndex + 1) / totalChunks) * 100));
-    }
+    const parts = new Array<BlobPart>(totalChunks);
+    let nextChunkIndex = 0;
+    let completedChunks = 0;
+    const downloadConcurrency = Math.min(3, Math.max(1, totalChunks));
+
+    const runDownloadWorker = async (): Promise<void> => {
+      while (true) {
+        const chunkIndex = nextChunkIndex;
+        nextChunkIndex += 1;
+        if (chunkIndex >= totalChunks) break;
+        const plain = await fetchChunkWithRetry(chunkIndex);
+        parts[chunkIndex] =
+          plain.buffer instanceof ArrayBuffer &&
+            plain.byteOffset === 0 &&
+            plain.byteLength === plain.buffer.byteLength
+            ? plain.buffer
+            : (plain as BlobPart);
+        completedChunks += 1;
+        options?.onProgress?.(Math.round((completedChunks / totalChunks) * 100));
+      }
+    };
+
+    await Promise.all(Array.from({ length: downloadConcurrency }, () => runDownloadWorker()));
 
     return {
       streamedToDisk: false,

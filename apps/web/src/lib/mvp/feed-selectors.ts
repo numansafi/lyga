@@ -606,6 +606,15 @@ export function isHeicFile(fileName?: string | null, mimeType?: string | null): 
   );
 }
 
+/** Returns true when a file is a previewable raster image (excluding SVG/active content). */
+export function isRasterImageFile(fileName?: string | null, mimeType?: string | null): boolean {
+  if (!isSafeExternalOpenMime(mimeType, fileName)) return false;
+  if (isHeicFile(fileName, mimeType)) return true;
+  const mime = normalizeMimeType(mimeType);
+  const ext = getFileExtension(fileName ?? '');
+  return mime.startsWith('image/') || IMAGE_EXTS.has(ext);
+}
+
 /** Returns true when an encrypted feed item has a blob and is a HEIC/HEIF image. */
 export function isHeicItem(item: DecryptedFeedItem | null | undefined): boolean {
   if (!item || !item.raw.blob_key) return false;

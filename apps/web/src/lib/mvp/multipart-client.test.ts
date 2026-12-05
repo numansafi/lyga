@@ -195,7 +195,7 @@ describe('multipart-client upload & download resilience', () => {
     let urlIssuance = 0;
     let chunk1Attempt = 0;
 
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.startsWith('/api/mvp/download-url')) {
         urlIssuance += 1;
@@ -209,12 +209,14 @@ describe('multipart-client upload & download resilience', () => {
         return new Response(null, { status: 403 });
       }
       if (url.startsWith('https://r2.test/blob?token=t2')) {
-        // Chunk 1 succeeds on attempt 2 after transient 500
-        if (chunk1Attempt === 0) {
-          chunk1Attempt += 1;
+        const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
+        const match = rangeHeader.match(/bytes=(\d+)-/);
+        const start = match ? Number(match[1]) : 0;
+        if (start === 0) {
           return new Response(Uint8Array.from(frame0), { status: 206 });
         }
-        if (chunk1Attempt === 1) {
+        // Chunk 1 succeeds on attempt 2 after transient 500
+        if (chunk1Attempt === 0) {
           chunk1Attempt += 1;
           return new Response(null, { status: 500 });
         }
@@ -356,5 +358,115 @@ describe('multipart-client upload & download resilience', () => {
     assert.equal(registeredCount, 1);
     assert.equal(clickedHref, '/sw-preview/drop%3Atoken_1234567890abcdef?download=1');
     assert.deepEqual(result, { streamedToDisk: true });
+  });
+
+  it('downloadV2Streamed downloads multiple chunks in parallel and preserves exact order', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const blobKey = 'ws_test_parallel_01';
+    const fileKey = await deriveFileKey(hkdfKey, blobKey);
+
+    const frame0 = await encryptFileFrameV2(fileKey, new TextEncoder().encode('AAA-'), 0, 3);
+    const frame1 = await encryptFileFrameV2(fileKey, new TextEncoder().encode('BBB-'), 1, 3);
+    const frame2 = await encryptFileFrameV2(fileKey, new TextEncoder().encode('CCC'), 2, 3);
+    const frames = [frame0, frame1, frame2];
+
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
+      const match = rangeHeader.match(/bytes=(\d+)-/);
+      const start = match ? Number(match[1]) : 0;
+      const chunkIdx = Math.round(start / (16 * 1024 * 1024 + 32));
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      // Make chunk 0 resolve slower than chunks 1 and 2 to verify ordering
+      await new Promise((r) => origSetTimeout(r, chunkIdx === 0 ? 30 : 5));
+      inFlight -= 1;
+      return new Response(Uint8Array.from(frames[chunkIdx]), { status: 206 });
+    }) as typeof fetch;
+
+    const result = await downloadV2Streamed(hkdfKey, makeV2Item(blobKey, 3), {
+      resolveDownloadUrl: async () => 'https://r2.test/parallel',
+    });
+
+    assert.equal(result.streamedToDisk, false);
+    if (!result.streamedToDisk) {
+      assert.equal(await result.blob.text(), 'AAA-BBB-CCC');
+    }
+    assert.equal(maxInFlight > 1, true);
+  });
+
+  it('downloadV2Streamed aborts immediately when signal is aborted', async () => {
+    const wmk = generateWorkspaceKey();
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const controller = new AbortController();
+    controller.abort();
+    let fetchCalls = 0;
+
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      return new Response(null, { status: 500 });
+    }) as typeof fetch;
+
+    await assert.rejects(
+      () =>
+        downloadV2Streamed(hkdfKey, makeV2Item('ws_test_abort_sig', 1), {
+          resolveDownloadUrl: async () => 'https://r2.test/aborted',
+          signal: controller.signal,
+        }),
+      /abort/i
+    );
+    assert.equal(fetchCalls, 0);
+  });
+
+  it('downloadV2Streamed coalesces concurrent 403 URL refreshes across parallel chunks', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const blobKey = 'ws_test_coalesce_01';
+    const fileKey = await deriveFileKey(hkdfKey, blobKey);
+
+    const frames = [
+      await encryptFileFrameV2(fileKey, new TextEncoder().encode('C0-'), 0, 3),
+      await encryptFileFrameV2(fileKey, new TextEncoder().encode('C1-'), 1, 3),
+      await encryptFileFrameV2(fileKey, new TextEncoder().encode('C2'), 2, 3),
+    ];
+
+    let refreshCount = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === 'https://r2.test/expired') {
+        await new Promise((r) => origSetTimeout(r, 10));
+        return new Response(null, { status: 403 });
+      }
+      if (url === 'https://r2.test/fresh') {
+        const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
+        const match = rangeHeader.match(/bytes=(\d+)-/);
+        const start = match ? Number(match[1]) : 0;
+        const chunkIdx = Math.round(start / (16 * 1024 * 1024 + 32));
+        return new Response(Uint8Array.from(frames[chunkIdx]), { status: 206 });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await downloadV2Streamed(hkdfKey, makeV2Item(blobKey, 3), {
+      resolveDownloadUrl: async (refresh) => {
+        if (refresh) {
+          refreshCount += 1;
+          await new Promise((r) => origSetTimeout(r, 10));
+          return 'https://r2.test/fresh';
+        }
+        return 'https://r2.test/expired';
+      },
+    });
+
+    assert.equal(refreshCount, 1);
+    assert.equal(result.streamedToDisk, false);
+    if (!result.streamedToDisk) {
+      assert.equal(await result.blob.text(), 'C0-C1-C2');
+    }
   });
 });
