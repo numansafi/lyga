@@ -4250,6 +4250,64 @@
   flex-shrink: 0;
 }
 
+.railBody .mobileWsGrid {
+  gap: 0;
+}
+
+.railBody .mobileWsUpgradeTop {
+  padding: 12px 14px 4px;
+}
+
+.railBody .mobileWsSection {
+  padding: 12px 14px;
+}
+
+.railBody .mobilePairPrimaryBtn,
+.railBody .mobilePairLinkQuickBtn,
+.railBody .mobileSafetyBtn {
+  min-height: 38px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.railBody .mobileDevIconBtn,
+.railBody .mobileRemoveDevBtn,
+.railBody .mobileCleanupToggle,
+.railBody .mobileVaultTileClear,
+.railBody .mobileStorageWarnBar .storageReviewBtn {
+  min-height: 32px;
+}
+
+.railBody .mobileDevIconBtn {
+  width: 32px;
+  height: 32px;
+}
+
+.railBody .mobileDevRow {
+  min-height: 44px;
+  padding: 6px 2px;
+}
+
+.railBody .mobileDevEditInput {
+  height: 34px;
+  font-size: 13px;
+}
+
+.railBody .mobileVaultTileBtn {
+  min-height: 68px;
+  padding: 10px;
+}
+
+.railBody .mobileQrStagePanel {
+  padding: 14px 12px;
+}
+
+.railBody .mobileQrWhiteCard {
+  width: 164px;
+  height: 164px;
+}
+
 .mobileWsScroll {
   flex: 1;
   min-height: 0;
