@@ -3,6 +3,7 @@
   type AddFeedItemInput,
   type AddFeedItemResult,
   type ItemBlobKeyResult,
+  type ItemBlobKeysBatchResult,
   type PairDeviceResult,
   type RemoveDeviceResult,
   type RenameDeviceResult,
@@ -80,6 +81,14 @@ export async function getItemBlobKeyForDevice(
   itemId: string
 ): Promise<ItemBlobKeyResult> {
   return getWorkspaceRepository().getItemBlobKeyForDevice(workspaceId, deviceId, itemId);
+}
+
+export async function getItemBlobKeysForDevice(
+  workspaceId: string,
+  deviceId: string,
+  itemIds: readonly string[]
+): Promise<ItemBlobKeysBatchResult> {
+  return getWorkspaceRepository().getItemBlobKeysForDevice(workspaceId, deviceId, itemIds);
 }
 
 export async function getWorkspaceQuotaSummary(

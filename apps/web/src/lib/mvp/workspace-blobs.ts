@@ -29,16 +29,29 @@ async function mapWithConcurrency<T, R>(
 export async function fetchDecryptedPlainBlob(
   cryptoKey: CryptoKey,
   item: DecryptedFeedItem,
-  hkdfKey?: CryptoKey | null
+  hkdfKey?: CryptoKey | null,
+  options?: { resolveDownloadUrl?: (forceRefresh?: boolean) => Promise<string> }
 ): Promise<Blob | null> {
   if (!item.raw.blob_key) return null;
   if (item.meta.formatVersion === 2 && hkdfKey) {
-    const res = await downloadV2Streamed(hkdfKey, item, { saveToDisk: false });
+    const res = await downloadV2Streamed(hkdfKey, item, {
+      saveToDisk: false,
+      resolveDownloadUrl: options?.resolveDownloadUrl,
+    });
     return res.streamedToDisk ? null : res.blob;
   }
-  const urlRes = await fetch(`/api/mvp/download-url?id=${encodeURIComponent(item.raw.id)}`);
-  if (!urlRes.ok) return null;
-  const { downloadUrl } = (await urlRes.json()) as { downloadUrl: string };
+  let downloadUrl: string;
+  if (options?.resolveDownloadUrl) {
+    try {
+      downloadUrl = await options.resolveDownloadUrl(false);
+    } catch {
+      return null;
+    }
+  } else {
+    const urlRes = await fetch(`/api/mvp/download-url?id=${encodeURIComponent(item.raw.id)}`);
+    if (!urlRes.ok) return null;
+    ({ downloadUrl } = (await urlRes.json()) as { downloadUrl: string });
+  }
   const blobRes = await fetch(downloadUrl);
   if (!blobRes.ok) return null;
   const encBuf = await blobRes.arrayBuffer();

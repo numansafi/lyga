@@ -23,6 +23,10 @@ import {
   unregisterVideoStream,
 } from '@/lib/mvp/sw-preview-client';
 import {
+  createDownloadUrlBatchCache,
+  type DownloadUrlBatchCache,
+} from '@/lib/mvp/preview-download-batch';
+import {
   convertHeicIfNeeded,
   fetchDecryptedPlainBlob as fetchPlainBlobWithKey,
 } from '@/lib/mvp/workspace-blobs';
@@ -58,6 +62,11 @@ export function useWorkspacePreview({
   const thumbQueueRef = useRef<DecryptedFeedItem[]>([]);
   const queuedThumbIdsRef = useRef<Set<string>>(new Set());
   const activeThumbWorkersRef = useRef(0);
+  const thumbPumpScheduledRef = useRef(false);
+  const downloadUrlBatchCacheRef = useRef<DownloadUrlBatchCache | null>(null);
+  if (!downloadUrlBatchCacheRef.current) {
+    downloadUrlBatchCacheRef.current = createDownloadUrlBatchCache();
+  }
   const activeStreamIdRef = useRef<string | null>(null);
   const cryptoKeyRef = useRef<CryptoKey | null>(cryptoKey);
   cryptoKeyRef.current = cryptoKey;
@@ -108,11 +117,16 @@ export function useWorkspacePreview({
   const fetchDecryptedPlainBlob = useCallback(
     async (item: DecryptedFeedItem): Promise<Blob | null> => {
       if (!cryptoKey) return null;
+      const resolveDownloadUrl = (forceRefresh = false) =>
+        downloadUrlBatchCacheRef.current!.resolve(item.raw.id, forceRefresh);
       if (item.meta.formatVersion === 2 && hkdfKey && item.raw.blob_key) {
-        const res = await downloadV2Streamed(hkdfKey, item, { saveToDisk: false });
+        const res = await downloadV2Streamed(hkdfKey, item, {
+          saveToDisk: false,
+          resolveDownloadUrl,
+        });
         return res.streamedToDisk ? null : res.blob;
       }
-      return fetchPlainBlobWithKey(cryptoKey, item);
+      return fetchPlainBlobWithKey(cryptoKey, item, undefined, { resolveDownloadUrl });
     },
     [cryptoKey, hkdfKey]
   );
@@ -164,26 +178,32 @@ export function useWorkspacePreview({
   getDecryptedBlobUrlRef.current = getDecryptedBlobUrl;
 
   const pumpThumbnailQueue = useCallback(() => {
-    while (activeThumbWorkersRef.current < THUMB_CONCURRENCY && thumbQueueRef.current.length > 0) {
-      activeThumbWorkersRef.current += 1;
-      void (async () => {
-        try {
-          while (cryptoKeyRef.current && thumbQueueRef.current.length > 0) {
-            const next = thumbQueueRef.current.shift();
-            if (!next) break;
-            queuedThumbIdsRef.current.delete(next.raw.id);
-            if (!previewUrlsRef.current[next.raw.id]) {
-              await getDecryptedBlobUrlRef.current(next);
+    if (thumbQueueRef.current.length === 0) return;
+    void (async () => {
+      await downloadUrlBatchCacheRef.current!.prefetch(
+        thumbQueueRef.current.map((item) => item.raw.id)
+      );
+      while (activeThumbWorkersRef.current < THUMB_CONCURRENCY && thumbQueueRef.current.length > 0) {
+        activeThumbWorkersRef.current += 1;
+        void (async () => {
+          try {
+            while (cryptoKeyRef.current && thumbQueueRef.current.length > 0) {
+              const next = thumbQueueRef.current.shift();
+              if (!next) break;
+              queuedThumbIdsRef.current.delete(next.raw.id);
+              if (!previewUrlsRef.current[next.raw.id]) {
+                await getDecryptedBlobUrlRef.current(next);
+              }
+            }
+          } finally {
+            activeThumbWorkersRef.current = Math.max(0, activeThumbWorkersRef.current - 1);
+            if (cryptoKeyRef.current && thumbQueueRef.current.length > 0) {
+              pumpThumbnailQueue();
             }
           }
-        } finally {
-          activeThumbWorkersRef.current = Math.max(0, activeThumbWorkersRef.current - 1);
-          if (cryptoKeyRef.current && thumbQueueRef.current.length > 0) {
-            pumpThumbnailQueue();
-          }
-        }
-      })();
-    }
+        })();
+      }
+    })();
   }, []);
 
   const requestThumbnail = useCallback(
@@ -196,7 +216,15 @@ export function useWorkspacePreview({
       if (queuedThumbIdsRef.current.has(item.raw.id)) return;
       queuedThumbIdsRef.current.add(item.raw.id);
       thumbQueueRef.current.push(item);
-      pumpThumbnailQueue();
+      if (!thumbPumpScheduledRef.current) {
+        thumbPumpScheduledRef.current = true;
+        queueMicrotask(() => {
+          thumbPumpScheduledRef.current = false;
+          if (cryptoKeyRef.current && thumbQueueRef.current.length > 0) {
+            pumpThumbnailQueue();
+          }
+        });
+      }
     },
     [pumpThumbnailQueue]
   );
@@ -205,6 +233,7 @@ export function useWorkspacePreview({
     if (!cryptoKey) {
       thumbQueueRef.current = [];
       queuedThumbIdsRef.current.clear();
+      downloadUrlBatchCacheRef.current?.clear();
     }
   }, [cryptoKey]);
 
