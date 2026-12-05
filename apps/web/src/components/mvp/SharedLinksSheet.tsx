@@ -74,6 +74,7 @@ export function SharedLinksSheet({
   const [customValue, setCustomValue] = useState('6');
   const [customUnit, setCustomUnit] = useState<CustomUnit>('hours');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [appliedPresets, setAppliedPresets] = useState<Record<string, ExpirySelection>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -133,6 +134,7 @@ export function SharedLinksSheet({
         return;
       }
       onUpdated(res.dropLink);
+      setAppliedPresets((curr) => ({ ...curr, [dl.id]: nextExpiry }));
       setCustomOpenId(null);
     } catch {
       setErrorMsg('Unable to update link timing.');
@@ -148,13 +150,23 @@ export function SharedLinksSheet({
       position="right"
       size={420}
       withCloseButton={false}
+      closeOnEscape={false}
       aria-label="All shared links"
       classNames={{
         content: styles.sharedSheetContent,
         body: styles.sharedSheetBody,
       }}
     >
-      <div className={styles.sharedSheetRoot}>
+      <div
+        className={styles.sharedSheetRoot}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return;
+          // Close only the sheet; keep the mobile workspace screen's window Escape handler from firing too.
+          e.stopPropagation();
+          e.nativeEvent.stopImmediatePropagation();
+          onClose();
+        }}
+      >
         <div className={styles.sharedSheetHeader}>
           <div className={styles.sharedSheetTitleGroup}>
             <h2 id="shared-links-sheet-title" className={styles.sharedSheetTitle}>
@@ -335,7 +347,11 @@ export function SharedLinksSheet({
                               disabled={isUpdating}
                               className={`${styles.shareSegmentedBtn} ${
                                 (opt.key === 'custom' && isCustomOpen) ||
-                                (opt.key === 'never' && dl.expiresAt === null && !isCustomOpen)
+                                (!isCustomOpen && appliedPresets[dl.id] === opt.key) ||
+                                (opt.key === 'never' &&
+                                  dl.expiresAt === null &&
+                                  !isCustomOpen &&
+                                  !appliedPresets[dl.id])
                                   ? styles.shareSegmentedBtnActive
                                   : ''
                               }`}
