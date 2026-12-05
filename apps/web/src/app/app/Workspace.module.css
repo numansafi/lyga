@@ -2203,6 +2203,197 @@
   box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.16);
 }
 
+.feedbackComposer {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: #0d1312;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.feedbackComposer:focus-within {
+  border-color: #5eead4;
+  box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.16);
+}
+
+.feedbackComposerDragOver {
+  border-color: #5eead4;
+  background: rgba(94, 234, 212, 0.08);
+}
+
+.feedbackComposerTextarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 12px 14px 6px;
+  color: #f0fdfa;
+  font-family: inherit;
+  font-size: 14.5px;
+  line-height: 1.45;
+  resize: vertical;
+  min-height: 92px;
+  outline: none;
+}
+
+.feedbackComposerTextarea::placeholder {
+  color: var(--app-text-muted);
+}
+
+.feedbackAttachmentList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 12px 10px;
+}
+
+.feedbackAttachmentChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  background: #101716;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #f0fdfa;
+}
+
+.feedbackAttachmentThumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.feedbackAttachmentIcon {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  display: grid;
+  place-items: center;
+  color: var(--app-text-muted);
+  flex-shrink: 0;
+}
+
+.feedbackAttachmentName {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.feedbackAttachmentSize {
+  color: var(--app-text-muted);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.feedbackAttachmentRemove {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--app-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.feedbackComposerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  flex-wrap: wrap;
+}
+
+.feedbackAttachBtn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--app-text-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.feedbackAttachBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.feedbackPasteHint {
+  font-size: 11.5px;
+  color: var(--app-text-muted);
+}
+
+.feedbackAttachError {
+  margin: 0;
+  font-size: 12.5px;
+  color: #f87171;
+}
+
+.feedbackModalFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.feedbackModalFoot .modalActions {
+  margin-top: 0;
+  margin-left: auto;
+}
+
+.feedbackReassurance {
+  font-size: 12px;
+  color: var(--app-text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .feedbackAttachBtn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+    color: #f0fdfa;
+  }
+
+  .feedbackAttachmentRemove:hover {
+    color: #f87171;
+  }
+}
+
+@media (max-width: 640px) {
+  .feedbackComposerTextarea {
+    font-size: 16px;
+  }
+
+  .feedbackAttachBtn,
+  .feedbackAttachmentRemove {
+    min-height: 44px;
+  }
+
+  .feedbackPasteHint {
+    display: none;
+  }
+}
+
 .modalActions {
   display: flex;
   justify-content: flex-end;
@@ -8814,41 +9005,6 @@
   }
 }
 
-@media (hover: none), (max-width: 920px) {
-  .shareModalCloseBtn {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .shareSegmentedBtn,
-  .shareUnitTrigger,
-  .shareApplyBtn,
-  .sharePrimaryBtn,
-  .shareCopyBtn {
-    min-height: 44px;
-  }
-
-  .shareCustomNumber,
-  .shareTextInput,
-  .sharePasscodeInput {
-    min-height: 44px;
-    font-size: 16px;
-  }
-
-  .shareSecurityToggle,
-  .shareSwitchBtn,
-  .sharePasscodeIconBtn,
-  .sharePasscodeCopyBtn,
-  .shareSecondaryActionBtn {
-    min-height: 44px;
-  }
-
-  .shareStopBtn {
-    min-height: 44px;
-    padding: 0 4px;
-  }
-}
-
 .shareProBadge {
   font-size: 10px;
   font-weight: 700;
@@ -9093,6 +9249,37 @@
   font-weight: 600;
   background: rgba(255, 255, 255, 0.07);
   color: #b8c4c1;
+}
+
+@media (hover: none), (max-width: 920px) {
+  .shareModalCloseBtn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .shareSegmentedBtn,
+  .shareUnitTrigger,
+  .shareApplyBtn,
+  .sharePrimaryBtn,
+  .shareCopyBtn,
+  .shareSecurityToggle,
+  .sharePasscodeIconBtn,
+  .sharePasscodeCopyBtn,
+  .shareSecondaryActionBtn {
+    min-height: 44px;
+  }
+
+  .shareCustomNumber,
+  .shareTextInput,
+  .sharePasscodeInput {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .shareStopBtn {
+    min-height: 44px;
+    padding: 0 4px;
+  }
 }
 
 .dropProgressWrap {
@@ -10714,6 +10901,13 @@
   border-color: var(--light-ws-border-strong);
 }
 
+:global([data-workspace-theme='light']) .sharedBadge,
+:global([data-workspace-theme='light']) .mediaTileSharedPill {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+  color: #065f46;
+}
+
 :global([data-workspace-theme='light']) .railUpgradeCard {
   background: var(--light-ws-spruce-tint);
   border-color: var(--light-ws-border-strong);
@@ -11073,6 +11267,7 @@
 }
 
 :global([data-workspace-theme='light']) .modalTextarea,
+:global([data-workspace-theme='light']) .feedbackComposer,
 :global([data-workspace-theme='light']) .modalInput,
 :global([data-workspace-theme='light']) .deviceInput,
 :global([data-workspace-theme='light']) .sharedSheetSearchInput,
@@ -11099,6 +11294,63 @@
 :global([data-workspace-theme='light']) .shareFreeLimitCopy,
 :global([data-workspace-theme='light']) .sharedLinkBadge {
   color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .feedbackComposer:focus-within {
+  border-color: var(--light-ws-spruce);
+  box-shadow: 0 0 0 3px rgba(17, 94, 89, 0.14);
+}
+
+:global([data-workspace-theme='light']) .feedbackComposerDragOver {
+  border-color: var(--light-ws-spruce);
+  background: rgba(17, 94, 89, 0.06);
+}
+
+:global([data-workspace-theme='light']) .feedbackComposerTextarea {
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .feedbackComposerTextarea::placeholder {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .feedbackComposerBar {
+  border-top-color: var(--light-ws-border);
+  background: rgba(15, 23, 42, 0.02);
+}
+
+:global([data-workspace-theme='light']) .feedbackAttachmentChip {
+  background: #ffffff;
+  border-color: var(--light-ws-border);
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .feedbackAttachmentIcon {
+  background: var(--light-ws-well);
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .feedbackAttachBtn,
+:global([data-workspace-theme='light']) .feedbackPasteHint,
+:global([data-workspace-theme='light']) .feedbackReassurance,
+:global([data-workspace-theme='light']) .feedbackAttachmentSize,
+:global([data-workspace-theme='light']) .feedbackAttachmentRemove {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .feedbackAttachError {
+  color: #dc2626;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global([data-workspace-theme='light']) .feedbackAttachBtn:hover:not(:disabled) {
+    background: rgba(15, 23, 42, 0.05);
+    color: var(--light-ws-text);
+  }
+
+  :global([data-workspace-theme='light']) .feedbackAttachmentRemove:hover {
+    color: #dc2626;
+  }
 }
 
 :global([data-workspace-theme='light']) .sharedLinkBadge {
