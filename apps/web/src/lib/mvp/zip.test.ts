@@ -45,3 +45,26 @@ test('buildZipArchiveAsync matches buildZipArchive and assertZip32SizeLimit enfo
   assert.doesNotThrow(() => assertZip32SizeLimit(MAX_ZIP32_BYTES));
   assert.throws(() => assertZip32SizeLimit(MAX_ZIP32_BYTES + 1), /4 GB ZIP limit/);
 });
+
+test('buildZipArchive preserves category folder paths and deduplicates within folders', () => {
+  const enc = new TextEncoder();
+  const zip = buildZipArchive([
+    { name: 'Notes/lyga-notes.txt', data: enc.encode('note') },
+    { name: 'Links/lyga-links.txt', data: enc.encode('https://example.com') },
+    { name: 'Media/photo.png', data: enc.encode('img1') },
+    { name: 'Media/photo.png', data: enc.encode('img2') },
+    { name: 'Files/photo.png', data: enc.encode('doc1') },
+    { name: '../my.folder/readme', data: enc.encode('a') },
+    { name: 'my.folder/readme', data: enc.encode('b') },
+  ]);
+
+  const text = new TextDecoder().decode(zip);
+  assert.match(text, /Notes\/lyga-notes\.txt/);
+  assert.match(text, /Links\/lyga-links\.txt/);
+  assert.match(text, /Media\/photo\.png/);
+  assert.match(text, /Media\/photo \(2\)\.png/);
+  assert.match(text, /Files\/photo\.png/);
+  assert.match(text, /my\.folder\/readme/);
+  assert.match(text, /my\.folder\/readme \(2\)/);
+  assert.doesNotMatch(text, /\.\.\//);
+});

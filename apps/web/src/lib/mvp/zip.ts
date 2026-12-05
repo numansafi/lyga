@@ -13,20 +13,31 @@ export function assertZip32SizeLimit(totalBytes: number): void {
   }
 }
 
+export function sanitizeZipSegment(rawSegment: string): string {
+  return rawSegment.replace(/\\/g, '_').trim();
+}
+
 function uniqueEntryName(rawName: string, seen: Set<string>): string {
-  const clean = rawName.replace(/[\\/]/g, '_').trim() || 'file';
+  const segments = rawName
+    .split('/')
+    .map((seg) => sanitizeZipSegment(seg))
+    .filter((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
+  const clean = segments.join('/') || 'file';
   if (!seen.has(clean)) {
     seen.add(clean);
     return clean;
   }
-  const dot = clean.lastIndexOf('.');
-  const base = dot > 0 ? clean.slice(0, dot) : clean;
-  const ext = dot > 0 ? clean.slice(dot) : '';
+  const slash = clean.lastIndexOf('/');
+  const dir = slash >= 0 ? clean.slice(0, slash + 1) : '';
+  const fileName = slash >= 0 ? clean.slice(slash + 1) : clean;
+  const dot = fileName.lastIndexOf('.');
+  const base = dot > 0 ? fileName.slice(0, dot) : fileName;
+  const ext = dot > 0 ? fileName.slice(dot) : '';
   let n = 2;
-  while (seen.has(`${base} (${n})${ext}`)) {
+  while (seen.has(`${dir}${base} (${n})${ext}`)) {
     n++;
   }
-  const candidate = `${base} (${n})${ext}`;
+  const candidate = `${dir}${base} (${n})${ext}`;
   seen.add(candidate);
   return candidate;
 }
