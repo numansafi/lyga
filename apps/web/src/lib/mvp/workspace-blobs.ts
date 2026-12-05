@@ -190,103 +190,6 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
   });
 }
 
-class HeicWorkerDecodeError extends Error {}
-
-let sharedHeicWorker: Worker | null = null;
-let heicWorkerSeq = 0;
-
-function resetHeicWorker(): void {
-  if (sharedHeicWorker) {
-    sharedHeicWorker.terminate();
-    sharedHeicWorker = null;
-  }
-}
-
-export async function decodeHeicInWorkerOrMainThread(
-  blob: Blob,
-  quality: number,
-  timeoutMs: number,
-  options?: {
-    createWorker?: () => Worker;
-    mainThreadFallback?: (input: Blob, q: number) => Promise<Blob>;
-  }
-): Promise<Blob> {
-  if (typeof Worker !== 'undefined' || options?.createWorker) {
-    try {
-      const worker =
-        options?.createWorker
-          ? options.createWorker()
-          : (sharedHeicWorker ??
-            (sharedHeicWorker = new Worker(new URL('./heic-decode.worker.ts', import.meta.url))));
-      const requestId = ++heicWorkerSeq;
-      const inputBuffer = await blob.arrayBuffer();
-
-      const workerPromise = new Promise<Blob>((resolve, reject) => {
-        const onMessage = (
-          event: MessageEvent<{ id: number; ok: boolean; buffer?: ArrayBuffer; error?: string }>
-        ) => {
-          if (event.data?.id !== requestId) return;
-          cleanup();
-          if (event.data.ok && event.data.buffer && event.data.buffer.byteLength > 0) {
-            resolve(new Blob([event.data.buffer], { type: 'image/jpeg' }));
-          } else {
-            reject(new HeicWorkerDecodeError(event.data?.error || 'HEIC conversion failed.'));
-          }
-        };
-        const onError = () => {
-          cleanup();
-          if (!options?.createWorker) resetHeicWorker();
-          reject(new Error('HEIC worker error.'));
-        };
-        const cleanup = () => {
-          worker.removeEventListener('message', onMessage);
-          worker.removeEventListener('error', onError);
-        };
-        worker.addEventListener('message', onMessage);
-        worker.addEventListener('error', onError);
-        worker.postMessage(
-          {
-            id: requestId,
-            buffer: inputBuffer,
-            mimeType: blob.type || 'image/heic',
-            quality,
-          },
-          [inputBuffer]
-        );
-      });
-
-      return await withTimeout(workerPromise, timeoutMs, 'HEIC conversion timed out.');
-    } catch (err) {
-      if (err instanceof HeicWorkerDecodeError) {
-        throw err;
-      }
-      if (err instanceof Error && /timed out/i.test(err.message)) {
-        if (!options?.createWorker) resetHeicWorker();
-        throw err;
-      }
-      if (!options?.createWorker) resetHeicWorker();
-    }
-  }
-
-  if (options?.mainThreadFallback) {
-    return withTimeout(
-      options.mainThreadFallback(blob, quality),
-      timeoutMs,
-      'HEIC conversion timed out.'
-    );
-  }
-  const { heicTo } = await import('heic-to/csp');
-  return withTimeout(
-    heicTo({
-      blob,
-      type: 'image/jpeg',
-      quality,
-    }),
-    timeoutMs,
-    'HEIC conversion timed out.'
-  );
-}
-
 async function tryNativeImageToJpeg(blob: Blob, quality: number): Promise<Blob | null> {
   if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return null;
   let bitmap: ImageBitmap | null = null;
@@ -310,7 +213,8 @@ async function tryNativeImageToJpeg(blob: Blob, quality: number): Promise<Blob |
 
 /**
  * Strictly converts a HEIC/HEIF blob to a JPEG blob (throws on failure).
- * Tries native browser decoding first (Safari/iOS), then falls back to Web Worker / `heic-to/csp`.
+ * Tries native browser decoding first (Safari/iOS), then falls back to `heic-to/csp`
+ * (which already runs libheif WASM in its own internal Web Worker and encodes on canvas).
  */
 export async function convertHeicBlobToJpeg(
   blob: Blob,
@@ -333,7 +237,16 @@ export async function convertHeicBlobToJpeg(
         'HEIC conversion timed out.'
       );
     } else {
-      result = await decodeHeicInWorkerOrMainThread(blob, quality, timeoutMs);
+      const { heicTo } = await import('heic-to/csp');
+      result = await withTimeout(
+        heicTo({
+          blob,
+          type: 'image/jpeg',
+          quality,
+        }),
+        timeoutMs,
+        'HEIC conversion timed out.'
+      );
     }
     if (!(result instanceof Blob) || result.size === 0) {
       throw new Error('HEIC conversion produced an empty file.');

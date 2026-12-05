@@ -329,6 +329,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     'pin' | 'share' | 'save' | 'copy' | 'edit' | 'delete' | null
   >(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [failedThumbUrl, setFailedThumbUrl] = useState<string | null>(null);
 
   const swipeButtonCount = canEdit ? 5 : 4;
   const getTrayWidth = () => trayRef.current?.offsetWidth || swipeButtonCount * 38 + 8;
@@ -780,15 +781,19 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                           ? item.meta.thumbDataUrl
                           : undefined)
                       : undefined;
+                  const showStreamThumb = Boolean(
+                    streamThumbUrl && failedThumbUrl !== streamThumbUrl
+                  );
                   const fileInfo = (
                     <>
                       <div className={styles.fileIconWrap} aria-hidden="true">
-                        {streamThumbUrl ? (
+                        {showStreamThumb ? (
                           <img
                             src={streamThumbUrl}
                             alt=""
                             loading="lazy"
                             decoding="async"
+                            onError={() => setFailedThumbUrl(streamThumbUrl!)}
                             className={styles.streamThumbImg}
                           />
                         ) : (

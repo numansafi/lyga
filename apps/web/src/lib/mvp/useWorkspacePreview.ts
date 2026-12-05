@@ -31,6 +31,7 @@ import {
   type DownloadUrlBatchCache,
 } from '@/lib/mvp/preview-download-batch';
 import {
+  deleteCachedPreviewBlob,
   getCachedPreviewBlob,
   putCachedPreviewBlob,
 } from '@/lib/mvp/preview-blob-cache';
@@ -67,6 +68,10 @@ function isAbortError(err: unknown): boolean {
     (err instanceof DOMException && err.name === 'AbortError') ||
     (err instanceof Error && err.name === 'AbortError')
   );
+}
+
+function isRawHeicMime(mime?: string | null): boolean {
+  return /^image\/(heic|heif)(-sequence)?$/i.test((mime || '').trim());
 }
 
 async function predecodeImageUrl(url: string): Promise<void> {
@@ -233,24 +238,28 @@ export function useWorkspacePreview({
               const cachedBlob = await getCachedPreviewBlob(wsId, blobKey, capturedKey);
               if (!isSessionStillValid()) return null;
               if (cachedBlob && cachedBlob.size > 0) {
-                const safeMime = sanitizePreviewBlobMime(
-                  pKind,
-                  cachedBlob.type || item.meta.mimeType
-                );
-                const safeBlob =
-                  cachedBlob.type === safeMime
-                    ? cachedBlob
-                    : new Blob([cachedBlob], { type: safeMime });
-                const objectUrl = URL.createObjectURL(safeBlob);
-                if (previewUrlsRef.current[item.raw.id]?.startsWith('data:')) {
-                  await predecodeImageUrl(objectUrl);
+                if (isRawHeicMime(cachedBlob.type)) {
+                  void deleteCachedPreviewBlob(blobKey);
+                } else {
+                  const safeMime = sanitizePreviewBlobMime(
+                    pKind,
+                    cachedBlob.type || item.meta.mimeType
+                  );
+                  const safeBlob =
+                    cachedBlob.type === safeMime
+                      ? cachedBlob
+                      : new Blob([cachedBlob], { type: safeMime });
+                  const objectUrl = URL.createObjectURL(safeBlob);
+                  if (previewUrlsRef.current[item.raw.id]?.startsWith('data:')) {
+                    await predecodeImageUrl(objectUrl);
+                  }
+                  if (!isSessionStillValid()) {
+                    URL.revokeObjectURL(objectUrl);
+                    return null;
+                  }
+                  cachePreviewBlobUrl(item.raw.id, objectUrl);
+                  return objectUrl;
                 }
-                if (!isSessionStillValid()) {
-                  URL.revokeObjectURL(objectUrl);
-                  return null;
-                }
-                cachePreviewBlobUrl(item.raw.id, objectUrl);
-                return objectUrl;
               }
             }
 
@@ -269,7 +278,7 @@ export function useWorkspacePreview({
               displayBlob.type === safeMime
                 ? displayBlob
                 : new Blob([displayBlob], { type: safeMime });
-            if (pKind === 'image' && wsId) {
+            if (pKind === 'image' && wsId && !isRawHeicMime(safeBlob.type)) {
               void putCachedPreviewBlob(wsId, blobKey, safeBlob, capturedKey);
             }
 
@@ -474,7 +483,7 @@ export function useWorkspacePreview({
             displayBlob.type === safeMime
               ? displayBlob
               : new Blob([displayBlob], { type: safeMime });
-          if (wsId) {
+          if (wsId && !isRawHeicMime(safeBlob.type)) {
             void putCachedPreviewBlob(wsId, blobKey, safeBlob, capturedKey);
           }
           const existing = previewUrlsRef.current[rawItem.id];
