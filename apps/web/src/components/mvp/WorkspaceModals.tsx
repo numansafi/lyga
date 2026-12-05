@@ -9,6 +9,7 @@ import { wrapWorkspaceKey } from '@/lib/mvp/crypto';
 import {
   EXPORT_ZIP_CATEGORIES,
   formatBytes,
+  isHeicItem,
   summarizeExportSelection,
   type DecryptedFeedItem,
   type ExportZipCategory,
@@ -293,13 +294,19 @@ export function EditItemModal({
   );
 }
 
-export type UpgradeContextReason = 'drop_link' | 'file_size' | 'storage' | 'devices';
+export type UpgradeContextReason =
+  | 'drop_link'
+  | 'file_size'
+  | 'storage'
+  | 'devices'
+  | 'heic_convert';
 
 const UPGRADE_CONTEXT_COPY: Record<UpgradeContextReason, string> = {
   drop_link: `Share encrypted public Drop Links up to ${PLANS.pro.maxFileLabel} with Lyga Pro.`,
   file_size: `Send files up to ${PLANS.pro.maxFileLabel} each at original quality with Lyga Pro.`,
   storage: `Unlock ${PLANS.pro.maxStorageLabel} of persistent encrypted storage with Lyga Pro.`,
   devices: `Pair up to ${PLANS.pro.maxDevices} devices with Lyga Pro.`,
+  heic_convert: 'Convert iPhone HEIC photos to universal JPG in one click with Lyga Pro.',
 };
 
 export function ProUpgradeModal({
@@ -373,6 +380,10 @@ export function ProUpgradeModal({
           <li>
             <Check size={14} aria-hidden="true" />
             <span>Share encrypted public Drop Links</span>
+          </li>
+          <li>
+            <Check size={14} aria-hidden="true" />
+            <span>1-click HEIC → JPG photo conversion</span>
           </li>
         </ul>
 
@@ -840,14 +851,21 @@ export function ExportZipModal({
   opened,
   items,
   exporting,
+  isPro,
+  onRequirePro,
   onClose,
   onExport,
 }: {
   opened: boolean;
   items: DecryptedFeedItem[];
   exporting: boolean;
+  isPro: boolean;
+  onRequirePro: () => void;
   onClose: () => void;
-  onExport: (selectedItems: DecryptedFeedItem[]) => Promise<boolean>;
+  onExport: (
+    selectedItems: DecryptedFeedItem[],
+    options?: { convertHeicToJpg?: boolean }
+  ) => Promise<boolean>;
 }) {
   const [selected, setSelected] = useState<Set<ExportZipCategory>>(() => {
     const initial = new Set<ExportZipCategory>();
@@ -862,8 +880,10 @@ export function ExportZipModal({
     }
     return initial;
   });
+  const [convertHeic, setConvertHeic] = useState(false);
 
   const summary = summarizeExportSelection(items, selected);
+  const heicCount = summary.selectedItems.filter(isHeicItem).length;
 
   const toggleCategory = (cat: ExportZipCategory) => {
     setSelected((prev) => {
@@ -879,7 +899,9 @@ export function ExportZipModal({
 
   const handleExport = () => {
     if (exporting || summary.selectedCount === 0 || summary.exceedsZipLimit) return;
-    void onExport(summary.selectedItems).finally(() => {
+    void onExport(summary.selectedItems, {
+      convertHeicToJpg: isPro && convertHeic,
+    }).finally(() => {
       onClose();
     });
   };
@@ -941,6 +963,30 @@ export function ExportZipModal({
             <span>{formatBytes(summary.estimatedFileBytes)}</span>
           )}
         </div>
+
+        {heicCount > 0 && (
+          <label className={styles.exportZipRow}>
+            <span className={styles.exportZipRowLeft}>
+              <input
+                type="checkbox"
+                checked={isPro && convertHeic}
+                disabled={exporting}
+                onChange={(e) => {
+                  if (!isPro) {
+                    e.preventDefault();
+                    onRequirePro();
+                    return;
+                  }
+                  setConvertHeic(e.currentTarget.checked);
+                }}
+              />
+              <span className={styles.exportZipLabel}>
+                Convert {heicCount} HEIC {heicCount === 1 ? 'photo' : 'photos'} to JPG
+              </span>
+            </span>
+            {!isPro && <span className={styles.accountPlanPill}>Pro</span>}
+          </label>
+        )}
 
         {summary.exceedsZipLimit && (
           <p className={styles.exportZipWarn}>

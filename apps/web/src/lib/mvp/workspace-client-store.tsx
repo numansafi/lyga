@@ -40,6 +40,7 @@ export interface WorkspaceCategorySlice {
   onCopyText: (id: string, value: string) => void;
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
+  onDownloadAsJpg: (item: DecryptedFeedItem) => void;
   onBulkDownload: () => void;
   onBulkExportZip: () => void;
   onBulkDelete: () => void;
@@ -68,6 +69,7 @@ export interface WorkspaceStreamSlice {
   downloadingId: string | null;
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
+  onDownloadAsJpg: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
   activeDropLinkItemIds: ReadonlySet<string>;

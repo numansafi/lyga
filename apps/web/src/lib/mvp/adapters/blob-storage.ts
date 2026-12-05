@@ -62,6 +62,9 @@ function getLocalBlobsDir(): string {
 }
 
 function getR2Config() {
+  if (process.env.LYGA_LOCAL_MODE === 'true') {
+    return null;
+  }
   const accountId = process.env.R2_ACCOUNT_ID;
   const accessKeyId = process.env.R2_ACCESS_KEY_ID;
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;

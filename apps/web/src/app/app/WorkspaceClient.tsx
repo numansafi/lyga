@@ -693,6 +693,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleSubmitFeedback,
     handleDeleteAccount,
     handleDownload,
+    handleDownloadAsJpg,
     handleCopyImage,
     handleSaveEdit,
     toggleSelect,
@@ -754,6 +755,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     loadWorkspace,
     notifyPeers,
     markLocalMutation,
+    onRequirePro: (reason) => {
+      setUpgradeContextReason(reason);
+      setUpgradeModalOpen(true);
+    },
   });
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
@@ -789,6 +794,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleManageBilling,
     handlePreview,
     handleDownload,
+    handleDownloadAsJpg,
     handleBulkDownload,
     handleBulkExportZip,
     handleBulkDelete,
@@ -803,6 +809,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleManageBilling,
     handlePreview,
     handleDownload,
+    handleDownloadAsJpg,
     handleBulkDownload,
     handleBulkExportZip,
     handleBulkDelete,
@@ -885,6 +892,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const onDownloadItem = useCallback((item: DecryptedFeedItem) => {
     void latestActionsRef.current.handleDownload(item);
+  }, []);
+
+  const onDownloadItemAsJpg = useCallback((item: DecryptedFeedItem) => {
+    void latestActionsRef.current.handleDownloadAsJpg(item);
   }, []);
 
   const onBulkDownloadItems = useCallback(() => {
@@ -1175,6 +1186,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onCopyText: onCopyItemText,
       onPreview: onPreviewItem,
       onDownload: onDownloadItem,
+      onDownloadAsJpg: onDownloadItemAsJpg,
       onBulkDownload: onBulkDownloadItems,
       onBulkExportZip: onBulkExportZipItems,
       onBulkDelete: onBulkDeleteItems,
@@ -1209,6 +1221,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onCopyItemText,
       onPreviewItem,
       onDownloadItem,
+      onDownloadItemAsJpg,
       onBulkDownloadItems,
       onBulkExportZipItems,
       onBulkDeleteItems,
@@ -1240,6 +1253,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       downloadingId,
       onPreview: onPreviewItem,
       onDownload: onDownloadItem,
+      onDownloadAsJpg: onDownloadItemAsJpg,
       onEditItem: onEditItemModal,
       onDeleteItem: onDeleteItemById,
       activeDropLinkItemIds,
@@ -1266,6 +1280,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       downloadingId,
       onPreviewItem,
       onDownloadItem,
+      onDownloadItemAsJpg,
       onEditItemModal,
       onDeleteItemById,
       activeDropLinkItemIds,
@@ -1735,8 +1750,16 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           opened={exportZipOpen}
           items={items}
           exporting={exportingZip}
+          isPro={workspace?.plan === 'pro'}
+          onRequirePro={() => {
+            setExportZipOpen(false);
+            setUpgradeContextReason('heic_convert');
+            setUpgradeModalOpen(true);
+          }}
           onClose={() => setExportZipOpen(false)}
-          onExport={(selectedItems) => latestActionsRef.current.handleExportZip(selectedItems)}
+          onExport={(selectedItems, options) =>
+            latestActionsRef.current.handleExportZip(selectedItems, options)
+          }
         />
       )}
 
@@ -1816,6 +1839,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         onStep={stepPreview}
         onCopyImage={(item) => void handleCopyImage(item)}
         onDownload={(item) => void handleDownload(item)}
+        onDownloadAsJpg={(item) => void handleDownloadAsJpg(item)}
         onShare={handleShareItem}
         onRetryStream={(item) => void retryVideoStream(item)}
       />

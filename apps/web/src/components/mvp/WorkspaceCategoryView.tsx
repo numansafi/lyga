@@ -31,6 +31,7 @@ import {
   getFileExtension,
   getLinkPreviewInfo,
   getPreviewKind,
+  isHeicItem,
   isOwnFeedItem,
   splitFileNameParts,
   type DecryptedFeedItem,
@@ -68,6 +69,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     onCopyText,
     onPreview,
     onDownload,
+    onDownloadAsJpg,
     onBulkDownload,
     onBulkExportZip,
     onBulkDelete,
@@ -588,6 +590,16 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                   Preview
                                 </Menu.Item>
                               )}
+                              {isHeicItem(item) && (
+                                <Menu.Item
+                                  className={styles.bubbleMenuItem}
+                                  leftSection={<ArrowDownToLine size={13} />}
+                                  disabled={downloadingId === item.raw.id}
+                                  onClick={() => onDownloadAsJpg(item)}
+                                >
+                                  Save as JPG
+                                </Menu.Item>
+                              )}
                               <Menu.Item
                                 className={styles.bubbleMenuItem}
                                 leftSection={<Share2 size={13} />}
@@ -887,6 +899,16 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                       onClick={() => onPreview(item)}
                                     >
                                       Preview
+                                    </Menu.Item>
+                                  )}
+                                  {isHeicItem(item) && (
+                                    <Menu.Item
+                                      className={styles.bubbleMenuItem}
+                                      leftSection={<ArrowDownToLine size={13} />}
+                                      disabled={isDownloading}
+                                      onClick={() => onDownloadAsJpg(item)}
+                                    >
+                                      Save as JPG
                                     </Menu.Item>
                                   )}
                                   {!isFile && (
