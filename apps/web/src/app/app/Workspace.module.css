@@ -11176,6 +11176,20 @@
   color: var(--light-ws-spruce);
 }
 
+:global([data-workspace-theme='light']) .exportZipLabel {
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .exportZipRowLeft input[type='checkbox'] {
+  accent-color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .exportZipWarn {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
 :global([data-workspace-theme='light']) .settingsSectionLabel,
 :global([data-workspace-theme='light']) .settingsCardSub,
 :global([data-workspace-theme='light']) .exportZipMeta,
@@ -11264,6 +11278,18 @@
   background: var(--light-ws-spruce);
   border-color: var(--light-ws-spruce-hover);
   color: #ffffff;
+}
+
+:global([data-workspace-theme='light']) .settingsActionCard:focus-visible,
+:global([data-workspace-theme='light']) .settingsBtnQuiet:focus-visible,
+:global([data-workspace-theme='light']) .securityPwToggle:focus-visible {
+  outline: 2px solid var(--light-ws-spruce);
+  outline-offset: -2px;
+}
+
+:global([data-workspace-theme='light']) .settingsBtnDanger:focus-visible {
+  outline: 2px solid #b91c1c;
+  outline-offset: 2px;
 }
 
 :global([data-workspace-theme='light']) .modalTextarea,
@@ -11379,6 +11405,7 @@
   :global([data-workspace-theme='light']) .uploadCancelBtn:hover,
   :global([data-workspace-theme='light']) .secondaryBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .folderPickBtn:hover,
+  :global([data-workspace-theme='light']) .settingsActionCard:hover:not(:disabled),
   :global([data-workspace-theme='light']) .folderCancelBtn:hover,
   :global([data-workspace-theme='light']) .mobilePairBtn:hover,
   :global([data-workspace-theme='light']) .mobileDevIconBtn:hover,
