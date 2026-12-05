@@ -17,8 +17,10 @@ import {
   handlePrepareDropUpload,
   handlePutLocalDropBlob,
   handleRevokeDropLink,
+  handleUpdateDropLink,
   isWorkspaceDropBlobKey,
   makeDropBlobKey,
+  parseDropExpiryInput,
 } from './drop-links-service.ts';
 import type { SessionPayload } from './api-context.ts';
 import { addFeedItem, createWorkspaceWithDevice, setWorkspacePlan } from './workspace-store.ts';
@@ -365,5 +367,44 @@ describe('drop-links-service', () => {
     // Revoking again returns 404
     const revokeAgain = await handleRevokeDropLink(session, v1DropLinkId);
     assert.equal(revokeAgain.status, 404);
+  });
+
+  it('validates 1h + custom expiry bounds and updates active link expiry in place for Pro', async () => {
+    assert.deepEqual(parseDropExpiryInput({ expiry: '1h' }), '1h');
+    assert.deepEqual(parseDropExpiryInput({ expiry: 'custom', customSeconds: 1800 }), {
+      customSeconds: 1800,
+    });
+    assert.equal(parseDropExpiryInput({ expiry: 'custom', customSeconds: 30 }), null);
+    assert.equal(parseDropExpiryInput({ expiry: 'custom', customSeconds: 400 * 86400 }), null);
+
+    await setWorkspacePlan(session.workspaceId, { plan: 'pro' });
+    const createRes = await handleCreateDropLink(session, {
+      itemId: textItem.id,
+      token: 'tok-service-custom-1234',
+      expiry: 'custom',
+      customSeconds: 7200,
+      formatVersion: 0,
+      encryptedMeta: 'meta',
+      encryptedBody: 'body',
+    });
+    assert.equal(createRes.status, 201);
+    const { dropLink } = (await createRes.json()) as { dropLink: DropLinkSummary };
+    assert.ok(dropLink.expiresAt);
+
+    const badUpdate = await handleUpdateDropLink(session, dropLink.id, {
+      expiry: 'custom',
+      customSeconds: 10,
+    });
+    assert.equal(badUpdate.status, 400);
+
+    const okUpdate = await handleUpdateDropLink(session, dropLink.id, { expiry: '1h' });
+    assert.equal(okUpdate.status, 200);
+    const updatedBody = (await okUpdate.json()) as { dropLink: DropLinkSummary };
+    assert.equal(updatedBody.dropLink.id, dropLink.id);
+    assert.ok(updatedBody.dropLink.expiresAt);
+
+    await setWorkspacePlan(session.workspaceId, { plan: 'free' });
+    const freeUpdate = await handleUpdateDropLink(session, dropLink.id, { expiry: 'never' });
+    assert.equal(freeUpdate.status, 403);
   });
 });

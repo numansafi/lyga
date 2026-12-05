@@ -1341,7 +1341,17 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       dropLinks,
       items,
       onCopyDropLink,
+      onUpdatedDropLink: (dropLink: DropLinkSummary) => {
+        setDropLinks((curr) =>
+          curr.map((d) => (d.id === dropLink.id ? dropLink : d))
+        );
+        notifyPeers();
+      },
       onRevokeDropLink,
+      onRequirePro: () => {
+        setUpgradeContextReason('drop_link');
+        setUpgradeModalOpen(true);
+      },
       isCompactViewport,
       mobilePairBtnRef,
     }),
@@ -1367,6 +1377,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       dropLinks,
       items,
       onCopyDropLink,
+      notifyPeers,
       onRevokeDropLink,
       isCompactViewport,
     ]
@@ -1760,6 +1771,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           onClose={() => setShareItemTarget(null)}
           onCreated={(dropLink) => {
             setDropLinks((curr) => [dropLink, ...curr.filter((d) => d.id !== dropLink.id)]);
+            notifyPeers();
+          }}
+          onUpdated={(dropLink) => {
+            setDropLinks((curr) =>
+              curr.map((d) => (d.id === dropLink.id ? dropLink : d))
+            );
             notifyPeers();
           }}
           onRevoke={onRevokeDropLink}

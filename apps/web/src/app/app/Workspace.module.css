@@ -7730,7 +7730,13 @@
 .swipeTrayBtn:focus-visible,
 .dropRowActionBtn:focus-visible,
 .sharedLinksToggle:focus-visible,
-.sharedLinkActionBtn:focus-visible,
+.sharedLinksAllBtn:focus-visible,
+.sharedLinkCopyBtn:focus-visible,
+.sharedSheetCloseBtn:focus-visible,
+.sharedSheetTabBtn:focus-visible,
+.sharedSheetExpiryBtn:focus-visible,
+.sharedSheetCopyBtn:focus-visible,
+.sharedSheetStopBtn:focus-visible,
 .keyHelpDetails summary:focus-visible {
   outline: 2px solid #5eead4;
   outline-offset: 2px;
@@ -7980,70 +7986,456 @@
   vertical-align: text-bottom;
 }
 
-/* ── CreateDropLinkModal ── */
-.dropModalSummary {
-  padding: 10px 12px;
-  border-radius: 10px;
+/* ── Share Link Modal (Mineral Split-Rail) ── */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.shareModalContent {
   background: #0d1312;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58);
+  color: #f2f5f4;
+  overflow: hidden;
+}
+
+.shareModalBody {
+  padding: 0;
+}
+
+.shareModalRoot {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   min-width: 0;
 }
 
-.dropModalSummaryTitle {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #f0fdfa;
+.shareModalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 15px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   min-width: 0;
+}
+
+.shareModalSubject {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.shareModalIconBox {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #132421 0%, #0b1413 100%);
+  border: 1px solid rgba(45, 212, 191, 0.22);
+  color: #2dd4bf;
+}
+
+.shareModalSubjectText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shareModalItemTitle {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #f2f5f4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.dropModalSummarySub {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  color: var(--app-text-muted);
-  min-width: 0;
+.shareModalItemSub {
+  font-size: 12px;
+  color: #869693;
 }
 
-.dropModalSummarySub svg {
+.shareModalHeaderRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   flex-shrink: 0;
 }
 
-.dropModalField {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.dropModalLabel {
+.shareEncryptedPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--app-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  background: rgba(20, 184, 166, 0.12);
+  color: #2dd4bf;
+  border: 1px solid rgba(45, 212, 191, 0.25);
 }
 
-.dropExpiryPill {
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+.shareModalCloseBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #869693;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .dropExpiryPill:hover:not(:disabled) {
-    border-color: rgba(94, 234, 212, 0.35);
-    color: #f0fdfa;
+  .shareModalCloseBtn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+    color: #f2f5f4;
+  }
+}
+
+.shareModalInner {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.shareExpirySection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.shareExpiryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.shareExpiryLabel {
+  font-size: 13px;
+  color: #b8c4c1;
+}
+
+.shareSegmentedTrack {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 10px;
+  background: #080c0b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.shareSegmentedBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #869693;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.shareSegmentedBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .shareSegmentedBtn:hover:not(:disabled):not(.shareSegmentedBtnActive) {
+    color: #e6ecea;
+  }
+}
+
+.shareSegmentedBtnActive {
+  background: #162321;
+  color: #2dd4bf;
+  font-weight: 600;
+}
+
+.shareCustomRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.shareCustomLabel {
+  font-size: 12px;
+  color: #869693;
+}
+
+.shareCustomControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shareCustomNumber {
+  width: 64px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #080c0b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f2f5f4;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: center;
+  outline: none;
+}
+
+.shareCustomNumber:focus {
+  border-color: rgba(45, 212, 191, 0.45);
+}
+
+.shareUnitTrigger {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 96px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #080c0b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f2f5f4;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.shareUnitMenu {
+  background: #101716;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 11px;
+  padding: 4px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
+}
+
+.shareUnitItem {
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #b8c4c1;
+  padding: 6px 10px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .shareUnitItem:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: #f2f5f4;
+  }
+}
+
+.shareUnitItemActive {
+  background: #162321;
+  color: #2dd4bf;
+  font-weight: 600;
+}
+
+.shareApplyBtn {
+  appearance: none;
+  border: 1px solid rgba(45, 212, 191, 0.32);
+  background: rgba(20, 184, 166, 0.14);
+  color: #2dd4bf;
+  border-radius: 9px;
+  padding: 6px 11px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shareApplyBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.shareExpiryHint {
+  font-size: 12px;
+  color: #788885;
+}
+
+.sharePrimaryBtn {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #2dd4bf;
+  color: #05201c;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 100ms ease;
+}
+
+.sharePrimaryBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sharePrimaryBtn:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+}
+
+.shareReadySection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.shareUrlBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 5px 5px 12px;
+  border-radius: 12px;
+  background: #080c0b;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  min-width: 0;
+}
+
+.shareUrlText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  user-select: all;
+}
+
+.shareUrlBase {
+  color: #869693;
+}
+
+.shareUrlFragment {
+  color: #2dd4bf;
+}
+
+.shareCopyBtn {
+  appearance: none;
+  border: 0;
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #2dd4bf;
+  color: #05201c;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.shareUnavailableNote {
+  font-size: 12px;
+  color: #869693;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #080c0b;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.shareReadyFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.shareReadyStats {
+  color: #869693;
+}
+
+.shareStopBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #f87171;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shareStopBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .shareStopBtn:hover:not(:disabled) {
+    text-decoration: underline;
   }
 }
 
 @media (hover: none), (max-width: 920px) {
-  .dropExpiryPill {
+  .shareModalCloseBtn {
+    min-width: 44px;
     min-height: 44px;
-    padding: 8px 14px;
+  }
+
+  .shareSegmentedBtn,
+  .shareUnitTrigger,
+  .shareApplyBtn,
+  .sharePrimaryBtn,
+  .shareCopyBtn {
+    min-height: 44px;
+  }
+
+  .shareCustomNumber {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .shareStopBtn {
+    min-height: 44px;
+    padding: 0 4px;
   }
 }
 
@@ -8065,46 +8457,6 @@
   height: 100%;
   background: #2dd4bf;
   transition: width 150ms ease;
-}
-
-.dropGeneratedBox {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.dropGeneratedRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.dropUrlInput {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-mono), monospace;
-  font-size: 12.5px;
-}
-
-@media (hover: none), (max-width: 920px) {
-  .dropUrlInput {
-    font-size: 16px;
-    min-height: 44px;
-  }
-
-  .dropGeneratedRow .secondaryBtn,
-  .modalActions .primaryBtn,
-  .modalActions .secondaryBtn {
-    min-height: 44px;
-  }
-}
-
-.dropLiveStatus {
-  min-height: 18px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #5eead4;
 }
 
 .dropActiveSection {
@@ -8214,12 +8566,21 @@
 }
 
 /* ── Right Rail: Shared links ── */
+.sharedLinksHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
 .sharedLinksToggle {
   appearance: none;
   border: 0;
   background: transparent;
   padding: 2px 0;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -8248,9 +8609,33 @@
   transform: rotate(180deg);
 }
 
+.sharedLinksAllBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #2dd4bf;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sharedLinksAllBtn:hover {
+    text-decoration: underline;
+  }
+}
+
 @media (hover: none), (max-width: 920px) {
-  .sharedLinksToggle {
+  .sharedLinksToggle,
+  .sharedLinksAllBtn {
     min-height: 44px;
+    display: inline-flex;
+    align-items: center;
   }
 }
 
@@ -8286,17 +8671,18 @@
 .sharedLinksList {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .sharedLinkRow {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
   border-radius: 8px;
   background: #101716;
-  border: 1px solid rgba(240, 253, 250, 0.08);
+  border: 1px solid rgba(240, 253, 250, 0.07);
   min-width: 0;
 }
 
@@ -8305,6 +8691,7 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  flex: 1;
 }
 
 .sharedLinkTitle {
@@ -8327,18 +8714,19 @@
   flex-wrap: wrap;
 }
 
-.sharedLinkActions {
-  display: flex;
+.sharedDownloadStat {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
 }
 
-.sharedLinkActionBtn {
+.sharedLinkCopyBtn {
   appearance: none;
-  flex: 1;
+  flex-shrink: 0;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: #0d1312;
-  color: #ccfbf1;
+  color: #f0fdfa;
   border-radius: 6px;
   padding: 4px 8px;
   font-family: inherit;
@@ -8352,34 +8740,336 @@
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.sharedLinkActionBtn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+.sharedLinkCopyBtnCopied {
+  background: rgba(20, 184, 166, 0.16);
+  border-color: rgba(45, 212, 191, 0.35);
+  color: #2dd4bf;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .sharedLinkActionBtn:hover:not(:disabled) {
+  .sharedLinkCopyBtn:hover:not(:disabled) {
     background: rgba(45, 212, 191, 0.14);
     border-color: rgba(45, 212, 191, 0.35);
   }
 }
 
-.sharedLinkRevokeBtn {
+@media (hover: none), (max-width: 920px) {
+  .sharedLinkCopyBtn {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+}
+
+/* ── SharedLinksSheet (Slide-Over Drawer) ── */
+.sharedSheetContent {
+  background: #0d1312;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f2f5f4;
+}
+
+@media (max-width: 640px) {
+  .sharedSheetContent {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-left: 0;
+  }
+}
+
+.sharedSheetBody {
+  padding: 0;
+  height: var(--app-height, 100dvh);
+  display: flex;
+  flex-direction: column;
+}
+
+.sharedSheetRoot {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+
+.sharedSheetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.sharedSheetTitleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sharedSheetTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f2f5f4;
+}
+
+.sharedSheetCloseBtn {
+  appearance: none;
+  border: 0;
+  background: rgba(255, 255, 255, 0.06);
+  color: #b8c4c1;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sharedSheetCloseBtn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #f2f5f4;
+  }
+}
+
+.sharedSheetControls {
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0a0f0e;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.sharedSheetSearchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.sharedSheetSearchIcon {
+  position: absolute;
+  left: 10px;
+  color: #869693;
+  pointer-events: none;
+}
+
+.sharedSheetSearchInput {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px 7px 32px;
+  border-radius: 9px;
+  background: #080c0b;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #f2f5f4;
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.sharedSheetSearchInput:focus {
+  border-color: rgba(45, 212, 191, 0.45);
+}
+
+.sharedSheetTabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.sharedSheetTabBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #869693;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sharedSheetTabBtnActive {
+  background: #162321;
+  color: #2dd4bf;
+  font-weight: 600;
+}
+
+.sharedSheetError {
+  margin: 10px 16px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  color: #fecaca;
+  font-size: 12px;
+}
+
+.sharedSheetList {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sharedSheetEmpty {
+  margin: 24px 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: #869693;
+}
+
+.sharedSheetCard {
+  border-radius: 10px;
+  background: #0a0f0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sharedSheetCardEditing {
+  border-color: rgba(45, 212, 191, 0.3);
+}
+
+.sharedSheetCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sharedSheetCardTop > .sharedLinkInfo {
+  min-width: 0;
+}
+
+.sharedSheetExpiryBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--app-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sharedSheetExpiryBtn:hover {
+    text-decoration: underline;
+  }
+}
+
+.sharedSheetCardActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sharedSheetCopyBtn,
+.sharedSheetStopBtn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #101716;
+  color: #f0fdfa;
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.sharedSheetStopBtn {
   color: #fca5a5;
   border-color: rgba(248, 113, 113, 0.22);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .sharedLinkRevokeBtn:hover:not(:disabled) {
-    background: rgba(248, 113, 113, 0.14);
-    border-color: rgba(248, 113, 113, 0.4);
-    color: #fecaca;
-  }
+.sharedSheetStopBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sharedSheetTimingBox {
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sharedSheetTimingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sharedSheetTimingLabel {
+  font-size: 11.5px;
+  color: #869693;
+}
+
+.sharedSheetCustomRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sharedSheetUnitSelect {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #080c0b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f2f5f4;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
 }
 
 @media (hover: none), (max-width: 920px) {
-  .sharedLinkActionBtn {
+  .sharedSheetCloseBtn {
+    min-width: 44px;
     min-height: 44px;
-    font-size: 12px;
+  }
+
+  .sharedSheetSearchInput,
+  .sharedSheetUnitSelect {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .sharedSheetTabBtn,
+  .sharedSheetCopyBtn,
+  .sharedSheetStopBtn,
+  .sharedSheetExpiryBtn {
+    min-height: 44px;
   }
 }

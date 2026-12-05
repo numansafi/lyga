@@ -4,6 +4,7 @@ import { createJsonFileStore } from '../local-json-store.ts';
 import { getSupabaseAdmin } from '../supabase-admin.ts';
 import type {
   DropLinkExpiry,
+  DropLinkExpiryInput,
   DropLinkRecord,
   DropLinkSummary,
   FeedItemKind,
@@ -36,9 +37,17 @@ const DROP_LINK_COLUMNS =
 const DROP_LINK_SUMMARY_COLUMNS =
   'id, item_id, token, kind, format_version, encrypted_meta, size_bytes, download_count, expires_at, created_at';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
-export function computeDropExpiresAt(expiry: DropLinkExpiry, nowMs = Date.now()): string | null {
+export function computeDropExpiresAt(
+  expiry: DropLinkExpiryInput,
+  nowMs = Date.now()
+): string | null {
+  if (typeof expiry === 'object' && expiry !== null) {
+    return new Date(nowMs + Math.round(expiry.customSeconds) * 1000).toISOString();
+  }
+  if (expiry === '1h') return new Date(nowMs + HOUR_MS).toISOString();
   if (expiry === '24h') return new Date(nowMs + DAY_MS).toISOString();
   if (expiry === '7d') return new Date(nowMs + 7 * DAY_MS).toISOString();
   return null;
@@ -123,7 +132,7 @@ export async function createDropLink(input: {
   ownsBlob: boolean;
   sizeBytes: number;
   chunkCount: number;
-  expiry: DropLinkExpiry;
+  expiry: DropLinkExpiryInput;
   nowMs?: number;
 }): Promise<DropLinkSummary> {
   const nowMs = input.nowMs ?? Date.now();
@@ -251,6 +260,58 @@ export async function revokeDropLink(
     return {
       ok: true,
       ownedBlobKey: target.owns_blob ? target.blob_key : null,
+    } as const;
+  });
+}
+
+export async function updateDropLinkExpiry(
+  workspaceId: string,
+  dropLinkId: string,
+  expiry: DropLinkExpiryInput,
+  nowMs = Date.now()
+): Promise<{ ok: true; dropLink: DropLinkSummary } | { ok: false; reason: 'not_found' }> {
+  const nextExpiresAt = computeDropExpiresAt(expiry, nowMs);
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const nowIso = new Date(nowMs).toISOString();
+    const { data, error } = await supabase
+      .from('drop_links')
+      .update({ expires_at: nextExpiresAt })
+      .eq('id', dropLinkId)
+      .eq('workspace_id', workspaceId)
+      .is('revoked_at', null)
+      .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+      .select(DROP_LINK_SUMMARY_COLUMNS)
+      .maybeSingle();
+    if (error) {
+      throw new Error(`Failed to update drop link expiry: ${error.message}`);
+    }
+    if (!data) {
+      return { ok: false, reason: 'not_found' };
+    }
+    return {
+      ok: true,
+      dropLink: toDropLinkSummary(data as Parameters<typeof toDropLinkSummary>[0]),
+    };
+  }
+
+  return dropLinksStore.withLock(async () => {
+    const data = await dropLinksStore.read();
+    const target = data.links.find(
+      (link) =>
+        link.id === dropLinkId &&
+        link.workspace_id === workspaceId &&
+        link.revoked_at === null &&
+        !isLinkExpired(link.expires_at, nowMs)
+    );
+    if (!target) {
+      return { ok: false, reason: 'not_found' } as const;
+    }
+    target.expires_at = nextExpiresAt;
+    await dropLinksStore.write(data);
+    return {
+      ok: true,
+      dropLink: toDropLinkSummary(target),
     } as const;
   });
 }

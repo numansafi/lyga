@@ -143,7 +143,9 @@ export interface WorkspaceRailSlice {
   dropLinks: DropLinkSummary[];
   items: DecryptedFeedItem[];
   onCopyDropLink: (dropLink: DropLinkSummary) => Promise<boolean>;
+  onUpdatedDropLink: (dropLink: DropLinkSummary) => void;
   onRevokeDropLink: (dropLinkId: string) => Promise<void>;
+  onRequirePro: () => void;
   isCompactViewport: boolean;
   mobilePairBtnRef: RefObject<HTMLButtonElement | null>;
 }
