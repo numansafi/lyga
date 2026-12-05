@@ -5821,6 +5821,81 @@
   background: #ffffff;
 }
 
+.pdfPreviewWrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 980px;
+  height: 100%;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: #0a0f0e;
+  overflow: hidden;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+}
+
+.pdfToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #0d1312;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.pdfZoomGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pdfScrollArea {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: #0a0f0e;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+.pdfScrollArea::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.pdfScrollArea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pdfScrollArea::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.pdfScrollArea::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.pdfPageCanvas {
+  display: block;
+  flex-shrink: 0;
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
 .darkroomEmbedFrame {
   max-width: 1040px;
   aspect-ratio: 16 / 9;
