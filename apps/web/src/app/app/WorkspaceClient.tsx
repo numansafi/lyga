@@ -1644,7 +1644,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         previewUrls={previewUrls}
         previewableCount={previewableItems.length}
         previewIndex={previewIndex}
-        previewableItems={previewableItems}
         senderLabel={
           (previewItem
             ? deviceOptionMap.get(previewItem.meta.senderDeviceId ?? '')?.label ||
@@ -1659,7 +1658,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         copiedImageId={copiedImageId}
         downloadingId={downloadingId}
         externalLinkPreviews={externalLinkPreviews}
-        onSelectPreview={(item) => void handlePreview(item)}
         onClose={() => {
           setPreviewItem(null);
           setPreviewText(null);
