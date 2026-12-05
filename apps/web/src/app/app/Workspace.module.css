@@ -4298,7 +4298,14 @@
   padding: 12px 14px;
 }
 
-.railBody .mobileWsSectionTitle {
+.railBody .mobileWsSectionTitleStack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mobileWsSectionTitle {
   font-size: 13px;
 }
 
@@ -4570,6 +4577,13 @@
   }
 }
 
+.mobileWsSectionTitleStack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .mobileWsSectionTitle {
   margin: 0;
   font-size: 14px;
@@ -4830,6 +4844,97 @@
   box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.22);
 }
 
+.mobilePairCornerBar {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  background: #101716;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.mobilePairCornerBtn,
+.mobilePairCornerCopyBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  height: 30px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  color: #f0fdfa;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.mobilePairCornerBtn:active,
+.mobilePairCornerCopyBtn:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.mobilePairCornerBtn {
+  padding: 0 9px;
+}
+
+.mobilePairCornerCopyBtn {
+  width: 30px;
+  padding: 0;
+  color: var(--dark-text-muted);
+}
+
+.mobilePairCornerBtn[aria-expanded='true'] {
+  color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.08);
+}
+
+.mobilePairCornerCopyBtn[data-copied='true'] {
+  color: #2dd4bf;
+}
+
+.mobilePairCornerCopyBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mobilePairCornerBtn:hover,
+  .mobilePairCornerCopyBtn:not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: #f0fdfa;
+  }
+}
+
+.mobilePairCornerBtn:focus-visible,
+.mobilePairCornerCopyBtn:focus-visible {
+  outline: 2px solid rgba(45, 212, 191, 0.7);
+  outline-offset: -2px;
+}
+
+.mobilePairCornerDivider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+@media (hover: none), (max-width: 768px) {
+  .mobilePairCornerBtn,
+  .mobilePairCornerCopyBtn {
+    min-height: 44px;
+  }
+
+  .mobilePairCornerCopyBtn {
+    width: 40px;
+  }
+}
+
 .mobilePairActionBar {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -4994,10 +5099,32 @@
 }
 
 .mobileStorageHeroRow {
+  appearance: none;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  border-radius: 6px;
+}
+
+.mobileStorageHeroRow:focus-visible {
+  outline: 2px solid rgba(45, 212, 191, 0.7);
+  outline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+  .mobileStorageHeroRow {
+    min-height: 44px;
+    align-items: center;
+  }
 }
 
 .mobileStorageHeroNum {
@@ -5079,24 +5206,11 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 0;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
   transition: color 140ms ease;
 }
 
-.mobileStoragePctBtn:hover {
+.mobileStorageHeroRow:hover .mobileStoragePctBtn {
   color: #f0fdfa;
-}
-
-@media (max-width: 768px) {
-  .mobileStoragePctBtn {
-    min-height: 44px;
-    padding: 0 2px;
-  }
 }
 
 .storageCategoriesChevron {
