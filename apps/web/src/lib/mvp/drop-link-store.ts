@@ -94,14 +94,18 @@ function isLinkExpired(expiresAt: string | null, nowMs: number): boolean {
   return expiresAt !== null && new Date(expiresAt).getTime() <= nowMs;
 }
 
-async function isParentItemDeletedInLocalMvp(record: DropLinkRecord): Promise<boolean> {
+async function getLocalActiveItemIdsForWorkspace(
+  workspaceId: string
+): Promise<Set<string> | null> {
   const mvp = await mvpCascadeStore.read();
   const workspaces = Array.isArray(mvp.workspaces) ? mvp.workspaces : [];
-  if (!workspaces.some((ws) => ws.id === record.workspace_id)) {
-    return false;
+  if (!workspaces.some((ws) => ws.id === workspaceId)) {
+    return null;
   }
   const items = Array.isArray(mvp.items) ? mvp.items : [];
-  return !items.some((item) => item.id === record.item_id);
+  return new Set(
+    items.filter((item) => item.workspace_id === workspaceId).map((item) => item.id)
+  );
 }
 
 export async function createDropLink(input: {
@@ -154,6 +158,9 @@ export async function createDropLink(input: {
 
   return dropLinksStore.withLock(async () => {
     const data = await dropLinksStore.read();
+    if (data.links.some((link) => link.token === record.token)) {
+      throw new Error('Failed to create drop link: duplicate token');
+    }
     data.links.push(record);
     await dropLinksStore.write(data);
     return toDropLinkSummary(record);
@@ -182,13 +189,10 @@ export async function listWorkspaceDropLinks(
     );
   }
 
-  const [data, mvp] = await Promise.all([dropLinksStore.read(), mvpCascadeStore.read()]);
-  const hasWorkspaceInMvp =
-    Array.isArray(mvp.workspaces) && mvp.workspaces.some((ws) => ws.id === workspaceId);
-  const activeItemIds =
-    hasWorkspaceInMvp && Array.isArray(mvp.items)
-      ? new Set(mvp.items.map((item) => item.id))
-      : null;
+  const [data, activeItemIds] = await Promise.all([
+    dropLinksStore.read(),
+    getLocalActiveItemIdsForWorkspace(workspaceId),
+  ]);
 
   const active = data.links.filter(
     (link) =>
@@ -279,7 +283,11 @@ export async function getPublicDropLink(
 
   const data = await dropLinksStore.read();
   const record = data.links.find((link) => link.token === token);
-  if (!record || (await isParentItemDeletedInLocalMvp(record))) {
+  if (!record) {
+    return { ok: false, reason: 'not_found' };
+  }
+  const activeItemIds = await getLocalActiveItemIdsForWorkspace(record.workspace_id);
+  if (activeItemIds && !activeItemIds.has(record.item_id)) {
     return { ok: false, reason: 'not_found' };
   }
   if (record.revoked_at !== null) {

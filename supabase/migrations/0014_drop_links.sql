@@ -37,3 +37,6 @@ as $$
   set download_count = download_count + 1
   where id = p_drop_id;
 $$;
+
+revoke all on function public.increment_drop_download_count(uuid) from public;
+grant execute on function public.increment_drop_download_count(uuid) to service_role;

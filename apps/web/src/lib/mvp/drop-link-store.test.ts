@@ -222,7 +222,11 @@ describe('drop-link-store (local JSON backend)', () => {
       JSON.stringify({
         workspaces: [{ id: wsId }],
         devices: [],
-        items: [{ id: activeItemId, workspace_id: wsId }],
+        items: [
+          { id: activeItemId, workspace_id: wsId },
+          // Item with same ID in another workspace must not satisfy workspace-scoped cascade check
+          { id: deletedItemId, workspace_id: '99999999-9999-4999-8999-999999999999' },
+        ],
       }),
       'utf8'
     );
@@ -232,6 +236,47 @@ describe('drop-link-store (local JSON backend)', () => {
 
     const stillPresent = await getPublicDropLink('pub-active', t0 + 1000);
     assert.equal(stillPresent.ok, true);
+
+    const listedAfterDelete = await listWorkspaceDropLinks(wsId, t0 + 1000);
+    assert.deepEqual(
+      listedAfterDelete.map((entry) => entry.id),
+      [active.id]
+    );
+  });
+
+  it('createDropLink rejects duplicate token in local JSON backend', async () => {
+    const wsId = '77777777-7777-4777-8777-777777777777';
+    await createDropLink({
+      workspaceId: wsId,
+      itemId: 'ffff1111-1111-4111-8111-111111111111',
+      token: 'tok-unique-check',
+      kind: 'text',
+      formatVersion: 0,
+      encryptedMeta: 'meta-u1',
+      encryptedBody: 'body-u1',
+      ownsBlob: false,
+      sizeBytes: 10,
+      chunkCount: 0,
+      expiry: 'never',
+    });
+
+    await assert.rejects(
+      () =>
+        createDropLink({
+          workspaceId: wsId,
+          itemId: 'ffff2222-1111-4111-8111-111111111111',
+          token: 'tok-unique-check',
+          kind: 'text',
+          formatVersion: 0,
+          encryptedMeta: 'meta-u2',
+          encryptedBody: 'body-u2',
+          ownsBlob: false,
+          sizeBytes: 10,
+          chunkCount: 0,
+          expiry: 'never',
+        }),
+      /duplicate token/i
+    );
   });
 
   it('revokeDropLink returns ownedBlobKey only when ownsBlob is true and not_found for wrong workspace', async () => {
