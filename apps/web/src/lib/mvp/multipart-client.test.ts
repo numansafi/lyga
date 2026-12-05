@@ -13,6 +13,7 @@ import { downloadV2Streamed, uploadFileMultipart } from './multipart-client.ts';
 const origFetch = globalThis.fetch;
 const origXhr = (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest;
 const origWindow = (globalThis as { window?: unknown }).window;
+const origDocument = (globalThis as { document?: unknown }).document;
 const origSetTimeout = globalThis.setTimeout;
 
 function installFastTimers() {
@@ -32,6 +33,11 @@ afterEach(() => {
     delete (globalThis as { window?: unknown }).window;
   } else {
     (globalThis as { window?: unknown }).window = origWindow;
+  }
+  if (origDocument === undefined) {
+    delete (globalThis as { document?: unknown }).document;
+  } else {
+    (globalThis as { document?: unknown }).document = origDocument;
   }
   globalThis.setTimeout = origSetTimeout;
 });
@@ -267,5 +273,88 @@ describe('multipart-client upload & download resilience', () => {
     );
     assert.equal(aborted, true);
     assert.equal(closed, false);
+  });
+
+  it('downloadV2Streamed supports null hkdfKey with overrideFileKey and custom resolveDownloadUrl(refresh)', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const blobKey = 'ws_test_override_01';
+    const fileKey = await deriveFileKey(hkdfKey, blobKey);
+
+    const frame0 = await encryptFileFrameV2(fileKey, new TextEncoder().encode('drop-v2-payload'), 0, 1);
+    const refreshCalls: Array<boolean | undefined> = [];
+    let attempt = 0;
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === 'https://r2.test/drop-initial') {
+        attempt += 1;
+        return new Response(null, { status: 403 });
+      }
+      if (url === 'https://r2.test/drop-refreshed') {
+        return new Response(Uint8Array.from(frame0), { status: 206 });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await downloadV2Streamed(null, makeV2Item(blobKey, 1), {
+      overrideFileKey: fileKey,
+      resolveDownloadUrl: async (refresh) => {
+        refreshCalls.push(refresh);
+        return refresh ? 'https://r2.test/drop-refreshed' : 'https://r2.test/drop-initial';
+      },
+    });
+
+    assert.equal(result.streamedToDisk, false);
+    if (!result.streamedToDisk) {
+      assert.equal(await result.blob.text(), 'drop-v2-payload');
+    }
+    assert.equal(attempt, 1);
+    assert.deepEqual(refreshCalls, [false, true]);
+  });
+
+  it('downloadV2Streamed throws Missing decryption key when both hkdfKey and overrideFileKey are omitted', async () => {
+    await assert.rejects(
+      () => downloadV2Streamed(null, makeV2Item('ws_test_nokey', 1)),
+      /Missing decryption key\./
+    );
+  });
+
+  it('downloadV2Streamed uses streamRegistration.registerSwStream for saveToDisk non-FSA fallback', async () => {
+    let clickedHref = '';
+    let registeredCount = 0;
+    const fakeAnchor = {
+      href: '',
+      download: '',
+      click: () => {
+        clickedHref = fakeAnchor.href;
+      },
+      remove: () => {},
+    };
+    (globalThis as { window?: unknown }).window = {
+      setTimeout: origSetTimeout,
+    };
+    (globalThis as { document?: unknown }).document = {
+      createElement: () => fakeAnchor,
+      body: {
+        appendChild: () => {},
+      },
+    };
+
+    const result = await downloadV2Streamed(null, makeV2Item('ws_test_swreg', 1), {
+      saveToDisk: true,
+      overrideFileKey: {} as CryptoKey,
+      streamRegistration: {
+        registerSwStream: async () => {
+          registeredCount += 1;
+          return '/sw-preview/drop%3Atoken_1234567890abcdef?download=1';
+        },
+      },
+    });
+
+    assert.equal(registeredCount, 1);
+    assert.equal(clickedHref, '/sw-preview/drop%3Atoken_1234567890abcdef?download=1');
+    assert.deepEqual(result, { streamedToDisk: true });
   });
 });

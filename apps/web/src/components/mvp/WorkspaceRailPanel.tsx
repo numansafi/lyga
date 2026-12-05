@@ -1,11 +1,20 @@
 'use client';
 
-import { memo, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
   Archive,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -16,6 +25,7 @@ import {
   Monitor,
   Pencil,
   QrCode,
+  Share2,
   ShieldCheck,
   Smartphone,
   StickyNote,
@@ -29,6 +39,11 @@ import {
 import { PLANS } from '@/lib/pricingplan';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { saveDeviceName } from '@/lib/mvp/device-label';
+import {
+  formatDropDownloadCount,
+  formatDropLinkExpiry,
+  getDropLinkItemTitle,
+} from '@/lib/mvp/drop-client';
 import {
   formatStorageBytes,
   orderDevicesCurrentFirst,
@@ -68,6 +83,10 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     onCopyPairUrl,
     qrModalOpen,
     onCloseQrModal,
+    dropLinks,
+    items,
+    onCopyDropLink,
+    onRevokeDropLink,
     isCompactViewport,
     mobilePairBtnRef,
   } = useWorkspaceRail();
@@ -75,6 +94,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
   const [nameDraft, setNameDraft] = useState('');
   const disconnectTimerRef = useRef<number | null>(null);
   const clearCategoryTimerRef = useRef<number | null>(null);
+  const copyDropTimerRef = useRef<number | null>(null);
   const mobileWsRef = useRef<HTMLElement | null>(null);
   const mobileWsBackBtnRef = useRef<HTMLButtonElement | null>(null);
   const prevMobileWsOpenRef = useRef(false);
@@ -87,11 +107,19 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
   const [confirmClearCategory, setConfirmClearCategory] = useState<'media' | 'file' | 'link' | 'text' | null>(null);
   const [manageDevices, setManageDevices] = useState(false);
   const [manageStorage, setManageStorage] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [sharedLinksExpanded, setSharedLinksExpanded] = useState<boolean | null>(null);
+  const [copiedDropLinkId, setCopiedDropLinkId] = useState<string | null>(null);
+  const [revokingDropLinkId, setRevokingDropLinkId] = useState<string | null>(null);
+
+  const itemById = useMemo(() => new Map(items.map((it) => [it.raw.id, it])), [items]);
+  const isSharedLinksOpen = sharedLinksExpanded ?? dropLinks.length > 0;
 
   useEffect(() => {
     return () => {
       if (disconnectTimerRef.current !== null) window.clearTimeout(disconnectTimerRef.current);
       if (clearCategoryTimerRef.current !== null) window.clearTimeout(clearCategoryTimerRef.current);
+      if (copyDropTimerRef.current !== null) window.clearTimeout(copyDropTimerRef.current);
     };
   }, []);
 
@@ -107,6 +135,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     if (!qrModalOpen && wasOpen) {
       setManageDevices(false);
       setManageStorage(false);
+      setCategoriesOpen(false);
       setConfirmClearCategory(null);
       setEditingDeviceId(null);
       setConfirmDisconnectId(null);
@@ -304,6 +333,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
 
     const devicesHeadingId = isMobileOverlay ? 'mobileWsDevicesHeading' : 'desktopWsDevicesHeading';
     const storageHeadingId = isMobileOverlay ? 'mobileWsStorageHeading' : 'desktopWsStorageHeading';
+    const categoriesListId = isMobileOverlay ? 'mobileWsStorageCategories' : 'desktopWsStorageCategories';
 
     return (
       <div className={styles.mobileWsGrid}>
@@ -576,7 +606,9 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                     aria-pressed={manageStorage}
                     aria-label={manageStorage ? 'Done managing storage' : 'Manage storage'}
                     onClick={() => {
-                      setManageStorage((prev) => !prev);
+                      const nextManage = !manageStorage;
+                      setManageStorage(nextManage);
+                      if (nextManage) setCategoriesOpen(true);
                       setConfirmClearCategory(null);
                     }}
                   >
@@ -591,9 +623,21 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                 <span className={styles.mobileStorageHeroNum}>{formatStorageBytes(usedBytes)}</span>
                 <span className={styles.mobileStorageHeroOf}>of {planConfig.maxStorageLabel}</span>
               </div>
-              <span className={styles.mobileStoragePct}>
-                {usedPct < 1 && usedBytes > 0 ? '<1' : Math.round(usedPct)}% used
-              </span>
+              <button
+                type="button"
+                className={`${styles.mobileStoragePct} ${styles.mobileStoragePctBtn}`}
+                aria-expanded={categoriesOpen}
+                aria-controls={categoriesListId}
+                onClick={() => setCategoriesOpen((prev) => !prev)}
+              >
+                <span>{usedPct < 1 && usedBytes > 0 ? '<1' : Math.round(usedPct)}% used</span>
+                <ChevronDown
+                  size={13}
+                  aria-hidden="true"
+                  className={styles.storageCategoriesChevron}
+                  data-open={categoriesOpen ? 'true' : undefined}
+                />
+              </button>
             </div>
 
             <div
@@ -638,58 +682,63 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               </div>
             )}
 
-            <div
-              className={styles.mobileVaultList}
-              data-managing={manageStorage ? 'true' : undefined}
-              role="list"
-              aria-label="Storage by category"
-            >
-              {categories.map((cat) => {
-                const isConfirmingClear = confirmClearCategory === cat.filter;
-                return (
-                  <div
-                    key={cat.filter}
-                    className={styles.mobileVaultRow}
-                    data-confirming={isConfirmingClear ? 'true' : undefined}
-                    role="listitem"
-                  >
-                    <div className={styles.mobileVaultRowInfo}>
-                      <span
-                        className={`${styles.mobileVaultTileIcon} ${cat.mobileIconToneClass}`}
-                        aria-hidden="true"
-                      >
-                        <cat.icon size={14} />
-                      </span>
-                      <span className={styles.mobileVaultRowMeta}>
-                        <span className={styles.mobileVaultTileLabel}>{cat.label}</span>
-                        <span className={styles.mobileVaultRowStats}>
-                          {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'} ·{' '}
-                          {formatStorageBytes(cat.bytes)}
+            {categoriesOpen && (
+              <div
+                id={categoriesListId}
+                className={styles.mobileVaultList}
+                data-managing={manageStorage ? 'true' : undefined}
+                role="list"
+                aria-label="Storage by category"
+              >
+                {categories.map((cat) => {
+                  const isConfirmingClear = confirmClearCategory === cat.filter;
+                  return (
+                    <div
+                      key={cat.filter}
+                      className={styles.mobileVaultRow}
+                      data-confirming={isConfirmingClear ? 'true' : undefined}
+                      role="listitem"
+                    >
+                      <div className={styles.mobileVaultRowInfo}>
+                        <span
+                          className={`${styles.mobileVaultTileIcon} ${cat.mobileIconToneClass}`}
+                          aria-hidden="true"
+                        >
+                          <cat.icon size={14} />
                         </span>
-                      </span>
+                        <span className={styles.mobileVaultRowMeta}>
+                          <span className={styles.mobileVaultTileLabel}>{cat.label}</span>
+                          <span className={styles.mobileVaultRowStats}>
+                            {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'} ·{' '}
+                            {formatStorageBytes(cat.bytes)}
+                          </span>
+                        </span>
+                      </div>
+                      {cat.count > 0 && onClearCategory && (
+                        <button
+                          type="button"
+                          className={styles.mobileVaultClearIconBtn}
+                          data-confirm={isConfirmingClear ? 'true' : undefined}
+                          aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
+                          title={isConfirmingClear ? undefined : `Clear ${cat.label}`}
+                          onClick={() => handleClearCategoryClick(cat.filter)}
+                        >
+                          {isConfirmingClear ? 'Confirm?' : <Trash2 size={14} aria-hidden="true" />}
+                        </button>
+                      )}
                     </div>
-                    {cat.count > 0 && onClearCategory && (
-                      <button
-                        type="button"
-                        className={styles.mobileVaultClearIconBtn}
-                        data-confirm={isConfirmingClear ? 'true' : undefined}
-                        aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
-                        title={isConfirmingClear ? undefined : `Clear ${cat.label}`}
-                        onClick={() => handleClearCategoryClick(cat.filter)}
-                      >
-                        {isConfirmingClear ? 'Confirm?' : <Trash2 size={14} aria-hidden="true" />}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
 
             <div className={styles.mobileStorageFoot}>
               <span>Up to {planConfig.maxFileLabel} per file</span>
             </div>
           </section>
 
+          <div className={styles.railHairline} />
+          {renderSharedLinksCard()}
         </div>
       </div>
     );
@@ -734,6 +783,104 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
             <span>{desktopMenuProps.exportingZip ? 'Exporting…' : 'Export ZIP'}</span>
           </button>
         </div>
+      )}
+    </div>
+  );
+
+  const renderSharedLinksCard = () => (
+    <div className={styles.railSection}>
+      <button
+        type="button"
+        className={styles.sharedLinksToggle}
+        aria-expanded={isSharedLinksOpen}
+        onClick={() => setSharedLinksExpanded(!isSharedLinksOpen)}
+      >
+        <span className={styles.sharedLinksToggleLeft}>
+          <Share2 size={13} aria-hidden="true" />
+          <span>Shared links</span>
+          <span className={styles.sharedLinksCount}>{dropLinks.length}</span>
+        </span>
+        <ChevronDown size={13} aria-hidden="true" />
+      </button>
+
+      {isSharedLinksOpen && (
+        dropLinks.length === 0 ? (
+          <p className={styles.sharedLinksEmpty}>
+            No active links yet. Use Share link on any item.
+          </p>
+        ) : (
+          <div className={styles.sharedLinksList}>
+            {dropLinks.map((dl) => {
+              const matchedItem = itemById.get(dl.itemId);
+              const title = getDropLinkItemTitle(matchedItem);
+              const expiryInfo = formatDropLinkExpiry(dl.expiresAt);
+              const downloadsLabel = formatDropDownloadCount(dl.downloadCount);
+              const isCopied = copiedDropLinkId === dl.id;
+              const isRevoking = revokingDropLinkId === dl.id;
+
+              return (
+                <div key={dl.id} className={styles.sharedLinkRow}>
+                  <div className={styles.sharedLinkInfo}>
+                    <div className={styles.sharedLinkTitle} title={title}>
+                      {title}
+                    </div>
+                    <div className={styles.sharedLinkMeta}>
+                      <span className={expiryInfo.urgent ? styles.expiryUrgent : undefined}>
+                        {expiryInfo.label}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{downloadsLabel}</span>
+                    </div>
+                  </div>
+                  <div className={styles.sharedLinkActions}>
+                    <button
+                      type="button"
+                      className={styles.sharedLinkActionBtn}
+                      aria-label={isCopied ? `Copied link for ${title}` : `Copy link for ${title}`}
+                      title={isCopied ? 'Copied' : 'Copy link'}
+                      onClick={() => {
+                        void onCopyDropLink(dl).then((ok) => {
+                          if (!ok) return;
+                          setCopiedDropLinkId(dl.id);
+                          if (copyDropTimerRef.current !== null) {
+                            window.clearTimeout(copyDropTimerRef.current);
+                          }
+                          copyDropTimerRef.current = window.setTimeout(
+                            () => setCopiedDropLinkId((curr) => (curr === dl.id ? null : curr)),
+                            1600
+                          );
+                        });
+                      }}
+                    >
+                      {isCopied ? (
+                        <Check size={12} aria-hidden="true" />
+                      ) : (
+                        <Copy size={12} aria-hidden="true" />
+                      )}
+                      <span>{isCopied ? 'Copied' : 'Copy'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.sharedLinkActionBtn} ${styles.sharedLinkRevokeBtn}`}
+                      aria-label={`Revoke link for ${title}`}
+                      title="Revoke link"
+                      disabled={Boolean(revokingDropLinkId)}
+                      onClick={() => {
+                        setRevokingDropLinkId(dl.id);
+                        void onRevokeDropLink(dl.id).finally(() => {
+                          setRevokingDropLinkId((curr) => (curr === dl.id ? null : curr));
+                        });
+                      }}
+                    >
+                      <Trash2 size={12} aria-hidden="true" />
+                      <span>{isRevoking ? 'Revoking…' : 'Revoke'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
       )}
     </div>
   );

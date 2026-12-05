@@ -22,6 +22,7 @@ import {
   Pencil,
   Pin,
   Send,
+  Share2,
   Trash2,
 } from 'lucide-react';
 import { DarkFileBadge } from '@/components/mvp/DarkFileBadge';
@@ -59,6 +60,8 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
     onDownload,
     onEditItem,
     onDeleteItem,
+    activeDropLinkItemIds,
+    onShareItem,
     onTriggerUpload,
     onTriggerPair,
     showQr = false,
@@ -170,6 +173,7 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
                 senderName={senderName}
                 isGroupedWithPrev={isGroupedWithPrev}
                 isPinned={pinnedSet.has(item.raw.id)}
+                isShared={activeDropLinkItemIds.has(item.raw.id)}
                 isSwiped={selectedBubbleId === item.raw.id}
                 setSelectedBubbleId={setSelectedBubbleId}
                 isCopied={copiedId === item.raw.id}
@@ -179,6 +183,7 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
                 onDownload={onDownload}
                 onEditItem={onEditItem}
                 onDeleteItem={onDeleteItem}
+                onShareItem={onShareItem}
                 togglePin={togglePin}
                 externalLinkPreviews={externalLinkPreviews}
               />
@@ -198,6 +203,7 @@ interface StreamBubbleRowProps {
   senderName: string;
   isGroupedWithPrev: boolean;
   isPinned: boolean;
+  isShared: boolean;
   isSwiped: boolean;
   setSelectedBubbleId: Dispatch<SetStateAction<string | null>>;
   isCopied: boolean;
@@ -207,6 +213,7 @@ interface StreamBubbleRowProps {
   onDownload: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
+  onShareItem: (item: DecryptedFeedItem) => void;
   togglePin: (id: string) => void;
   externalLinkPreviews: boolean;
 }
@@ -218,6 +225,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   senderName,
   isGroupedWithPrev,
   isPinned,
+  isShared,
   isSwiped,
   setSelectedBubbleId,
   isCopied,
@@ -227,6 +235,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   onDownload,
   onEditItem,
   onDeleteItem,
+  onShareItem,
   togglePin,
   externalLinkPreviews,
 }: StreamBubbleRowProps) {
@@ -248,11 +257,12 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     didVibrate: boolean;
   }>({ startX: 0, startY: 0, baseOffset: 0, lock: null, currentOffset: 0, didVibrate: false });
   const [flashedAction, setFlashedAction] = useState<
-    'pin' | 'save' | 'copy' | 'edit' | 'delete' | null
+    'pin' | 'share' | 'save' | 'copy' | 'edit' | 'delete' | null
   >(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const getTrayWidth = () => trayRef.current?.offsetWidth || (canEdit ? 160 : 120);
+  const swipeButtonCount = canEdit ? 5 : 4;
+  const getTrayWidth = () => trayRef.current?.offsetWidth || swipeButtonCount * 38 + 8;
 
   const syncRestStyles = (open: boolean) => {
     if (foregroundRef.current) {
@@ -285,7 +295,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   }, []);
 
   const triggerActionWithFlash = (
-    action: 'pin' | 'save' | 'copy' | 'edit' | 'delete',
+    action: 'pin' | 'share' | 'save' | 'copy' | 'edit' | 'delete',
     fn: () => void
   ) => {
     if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
@@ -383,6 +393,18 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
 
   const hoverActions = (
     <div className={styles.bubbleHoverActions}>
+      <button
+        type="button"
+        className={`${styles.actionIconBtn} ${isShared ? styles.actionIconBtnActive : ''}`}
+        title="Share link"
+        aria-label="Share link"
+        onClick={(e) => {
+          e.stopPropagation();
+          onShareItem(item);
+        }}
+      >
+        <Share2 size={13} aria-hidden="true" />
+      </button>
       {!isFile && (
         <button
           type="button"
@@ -432,6 +454,12 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
               Preview
             </Menu.Item>
           )}
+          <Menu.Item
+            leftSection={<Share2 size={13} aria-hidden="true" />}
+            onClick={() => onShareItem(item)}
+          >
+            Share link
+          </Menu.Item>
           {canEdit && (
             <Menu.Item
               leftSection={<Pencil size={13} aria-hidden="true" />}
@@ -537,6 +565,19 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
           <button
             type="button"
             tabIndex={isTrayVisible ? 0 : -1}
+            className={`${styles.swipeTrayBtn} ${isShared ? styles.swipeTrayBtnActive : ''} ${
+              flashedAction === 'share' ? styles.swipeTrayBtnFlashed : ''
+            }`}
+            title="Share link"
+            aria-label="Share link"
+            onClick={() => triggerActionWithFlash('share', () => onShareItem(item))}
+          >
+            <Share2 size={16} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            tabIndex={isTrayVisible ? 0 : -1}
             className={`${styles.swipeTrayBtn} ${styles.swipeTrayBtnDanger} ${
               confirmDelete ? styles.swipeTrayBtnConfirm : ''
             } ${flashedAction === 'delete' ? styles.swipeTrayBtnDangerFlashed : ''}`}
@@ -583,11 +624,21 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                 isFile ? styles.bubbleFile : ''
               }`}
             >
-              {!isGroupedWithPrev && (
+              {(!isGroupedWithPrev || isShared) && (
                 <div className={styles.bubbleMetaRow}>
-                  {!isSelf && <span className={styles.senderCaption}>{senderName}</span>}
-                  {!isSelf && <span className={styles.metaDot}>·</span>}
-                  <span className={styles.bubbleTime}>{formatTime(item.raw.created_at)}</span>
+                  {!isGroupedWithPrev && !isSelf && (
+                    <span className={styles.senderCaption}>{senderName}</span>
+                  )}
+                  {!isGroupedWithPrev && !isSelf && <span className={styles.metaDot}>·</span>}
+                  {!isGroupedWithPrev && (
+                    <span className={styles.bubbleTime}>{formatTime(item.raw.created_at)}</span>
+                  )}
+                  {isShared && (
+                    <span className={styles.sharedBadge} data-testid="shared-badge">
+                      <Share2 size={10} aria-hidden="true" />
+                      <span>Shared</span>
+                    </span>
+                  )}
                 </div>
               )}
 

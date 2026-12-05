@@ -19,6 +19,7 @@ import {
   Pencil,
   Pin,
   Search,
+  Share2,
   Trash2,
   UploadCloud,
   X,
@@ -72,6 +73,8 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     onBulkDelete,
     onEditItem,
     onDeleteItem,
+    activeDropLinkItemIds,
+    onShareItem,
     onTriggerUpload,
     uploadDisabled = false,
     externalLinkPreviews,
@@ -474,12 +477,14 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
             {filter === 'media' && mediaView === 'grid' ? (
               <div className={styles.mediaGrid}>
                 {group.items.map((item) => {
+                  const pKind = getPreviewKind(item);
                   const thumbUrl = previewUrls[item.raw.id];
                   const needsLazyThumb =
-                    !thumbUrl && getPreviewKind(item) === 'image' && Boolean(item.raw.blob_key);
+                    !thumbUrl && pKind === 'image' && Boolean(item.raw.blob_key);
                   const ext = getFileExtension(item.meta.fileName || item.meta.title);
                   const isSelected = selectedSet.has(item.raw.id);
                   const isPinned = pinnedSet.has(item.raw.id);
+                  const isShared = activeDropLinkItemIds.has(item.raw.id);
                   return (
                     <div
                       key={item.raw.id}
@@ -513,6 +518,12 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                           {isSelected ? <Check size={11} strokeWidth={3} /> : null}
                         </span>
                       </button>
+                      {isShared && (
+                        <span className={styles.mediaTileSharedPill} data-testid="shared-badge">
+                          <Share2 size={10} aria-hidden="true" />
+                          <span>Shared</span>
+                        </span>
+                      )}
                       <button
                         type="button"
                         className={styles.mediaTilePreview}
@@ -556,6 +567,51 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                           >
                             <ArrowDownToLine size={13} />
                           </button>
+                          <Menu position="bottom-end" withinPortal shadow="md">
+                            <Menu.Target>
+                              <button
+                                type="button"
+                                className={styles.actionIconBtn}
+                                aria-label="More actions"
+                                title="More actions"
+                              >
+                                <MoreHorizontal size={13} />
+                              </button>
+                            </Menu.Target>
+                            <Menu.Dropdown className={styles.bubbleMenuDropdown}>
+                              {pKind && (
+                                <Menu.Item
+                                  className={styles.bubbleMenuItem}
+                                  leftSection={<Eye size={13} />}
+                                  onClick={() => onPreview(item)}
+                                >
+                                  Preview
+                                </Menu.Item>
+                              )}
+                              <Menu.Item
+                                className={styles.bubbleMenuItem}
+                                leftSection={<Share2 size={13} />}
+                                onClick={() => onShareItem(item)}
+                              >
+                                Share link
+                              </Menu.Item>
+                              <Menu.Item
+                                className={styles.bubbleMenuItem}
+                                leftSection={<Pin size={13} />}
+                                onClick={() => togglePin(item.raw.id)}
+                              >
+                                {isPinned ? 'Unpin' : 'Pin'}
+                              </Menu.Item>
+                              <Menu.Item
+                                className={styles.bubbleMenuItem}
+                                data-danger="true"
+                                leftSection={<Trash2 size={13} />}
+                                onClick={() => onDeleteItem(item.raw.id)}
+                              >
+                                Delete
+                              </Menu.Item>
+                            </Menu.Dropdown>
+                          </Menu>
                         </div>
                       </div>
                     </div>
@@ -592,6 +648,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                           kind === 'link' && item.bodyText ? getLinkPreviewInfo(item.bodyText) : null;
                         const isSelected = selectedSet.has(item.raw.id);
                         const isPinned = pinnedSet.has(item.raw.id);
+                        const isShared = activeDropLinkItemIds.has(item.raw.id);
                         const canPreview = Boolean(
                           (isFile && pKind) || (externalLinkPreviews && linkInfo?.youtubeEmbedUrl)
                         );
@@ -687,57 +744,65 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                               )}
 
                               <div className={styles.groupRowBody}>
-                                {(() => {
-                                  const displayTitle = isFile
-                                    ? item.meta.fileName || item.meta.title
-                                    : item.bodyText || item.meta.title;
-                                  if (kind === 'link' && item.bodyText) {
-                                    return linkInfo ? (
-                                      <a
-                                        href={linkInfo.safeHref}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className={styles.groupRowLink}
-                                        title={item.bodyText}
+                                <div className={styles.groupRowTitleRow}>
+                                  {(() => {
+                                    const displayTitle = isFile
+                                      ? item.meta.fileName || item.meta.title
+                                      : item.bodyText || item.meta.title;
+                                    if (kind === 'link' && item.bodyText) {
+                                      return linkInfo ? (
+                                        <a
+                                          href={linkInfo.safeHref}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className={styles.groupRowLink}
+                                          title={item.bodyText}
+                                        >
+                                          {item.bodyText}
+                                        </a>
+                                      ) : (
+                                        <span className={styles.groupRowTitle} title={item.bodyText}>
+                                          {item.bodyText}
+                                        </span>
+                                      );
+                                    }
+
+                                    const nameContent = isFile ? (() => {
+                                      const { stem, ext: nameExt } = splitFileNameParts(displayTitle);
+                                      return (
+                                        <span className={styles.nameSplit}>
+                                          <span className={styles.nameStem}>{stem}</span>
+                                          {nameExt && (
+                                            <span className={styles.nameExt}>{nameExt}</span>
+                                          )}
+                                        </span>
+                                      );
+                                    })() : (
+                                      displayTitle
+                                    );
+
+                                    return canPreview ? (
+                                      <button
+                                        type="button"
+                                        className={styles.groupRowTitleBtn}
+                                        title={displayTitle}
+                                        onClick={() => onPreview(item)}
                                       >
-                                        {item.bodyText}
-                                      </a>
+                                        {nameContent}
+                                      </button>
                                     ) : (
-                                      <span className={styles.groupRowTitle} title={item.bodyText}>
-                                        {item.bodyText}
-                                      </span>
+                                      <div className={styles.groupRowTitle} title={displayTitle}>
+                                        {nameContent}
+                                      </div>
                                     );
-                                  }
-
-                                  const nameContent = isFile ? (() => {
-                                    const { stem, ext: nameExt } = splitFileNameParts(displayTitle);
-                                    return (
-                                      <span className={styles.nameSplit}>
-                                        <span className={styles.nameStem}>{stem}</span>
-                                        {nameExt && (
-                                          <span className={styles.nameExt}>{nameExt}</span>
-                                        )}
-                                      </span>
-                                    );
-                                  })() : (
-                                    displayTitle
-                                  );
-
-                                  return canPreview ? (
-                                    <button
-                                      type="button"
-                                      className={styles.groupRowTitleBtn}
-                                      title={displayTitle}
-                                      onClick={() => onPreview(item)}
-                                    >
-                                      {nameContent}
-                                    </button>
-                                  ) : (
-                                    <div className={styles.groupRowTitle} title={displayTitle}>
-                                      {nameContent}
-                                    </div>
-                                  );
-                                })()}
+                                  })()}
+                                  {isShared && (
+                                    <span className={styles.sharedBadge} data-testid="shared-badge">
+                                      <Share2 size={10} aria-hidden="true" />
+                                      <span>Shared</span>
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </div>
 
@@ -833,6 +898,13 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                       Copy
                                     </Menu.Item>
                                   )}
+                                  <Menu.Item
+                                    className={styles.bubbleMenuItem}
+                                    leftSection={<Share2 size={13} />}
+                                    onClick={() => onShareItem(item)}
+                                  >
+                                    Share link
+                                  </Menu.Item>
                                   <Menu.Item
                                     className={styles.bubbleMenuItem}
                                     leftSection={<Pin size={13} />}

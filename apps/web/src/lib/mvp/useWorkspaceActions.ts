@@ -10,7 +10,7 @@ import {
   type SetStateAction,
 } from 'react';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
-import type { FeedItemRecord, WorkspaceRecord } from '@/lib/mvp/constants';
+import type { DropLinkSummary, FeedItemRecord, WorkspaceRecord } from '@/lib/mvp/constants';
 import {
   buildItemFieldAad,
   classifyTextKind,
@@ -18,12 +18,14 @@ import {
   importWorkspaceKey,
   type DecryptedItemMeta,
 } from '@/lib/mvp/crypto';
+import { pruneDropLinksForItems } from '@/lib/mvp/drop-client';
 import { downloadV2Streamed } from '@/lib/mvp/multipart-client';
 import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import type { WorkspaceDeviceSummary } from '@/lib/mvp/useWorkspaceSync';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import {
   clearSharedDeviceSessionState,
+  deleteLocalDropKey,
   deleteWorkspaceKey,
   saveWorkspaceKey,
 } from '@/lib/mvp/key-store';
@@ -73,8 +75,11 @@ interface UseWorkspaceActionsArgs {
     id: string;
     item: DecryptedFeedItem;
     timer: number;
+    removedDropLinks?: DropLinkSummary[];
   } | null>;
   inFlightDeleteIdsRef?: MutableRefObject<Set<string>>;
+  dropLinks?: DropLinkSummary[];
+  setDropLinks?: Dispatch<SetStateAction<DropLinkSummary[]>>;
   fetchDecryptedPlainBlob: (item: DecryptedFeedItem) => Promise<Blob | null>;
   getDecryptedBlobUrl: (item: DecryptedFeedItem) => Promise<string | null>;
   loadWorkspace: () => Promise<void>;
@@ -124,6 +129,8 @@ export function useWorkspaceActions({
   decryptedCacheRef,
   pendingDeleteRef,
   inFlightDeleteIdsRef,
+  dropLinks = [],
+  setDropLinks,
   fetchDecryptedPlainBlob,
   getDecryptedBlobUrl,
   loadWorkspace,
@@ -217,6 +224,10 @@ export function useWorkspaceActions({
       setUsedBytes(0);
       setSelectedIds([]);
       setPinnedIds([]);
+      for (const dl of dropLinks) {
+        void deleteLocalDropKey(dl.token).catch(() => undefined);
+      }
+      setDropLinks?.([]);
       setClearFeedOpen(false);
       notifyPeers?.();
     } catch {
@@ -265,6 +276,10 @@ export function useWorkspaceActions({
       if (workspace?.id) {
         await deleteWorkspaceKey(workspace.id);
       }
+      for (const dl of dropLinks) {
+        await deleteLocalDropKey(dl.token).catch(() => undefined);
+      }
+      setDropLinks?.([]);
       await clearSharedDeviceSessionState().catch(() => undefined);
       await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
       router.replace('/login');
@@ -418,12 +433,19 @@ export function useWorkspaceActions({
     [setSelectedIds]
   );
 
-  const performServerDelete = async (id: string, target?: DecryptedFeedItem) => {
+  const performServerDelete = async (
+    id: string,
+    target?: DecryptedFeedItem,
+    removedDropLinks: DropLinkSummary[] = []
+  ) => {
     let errorMessage = 'Unable to delete item.';
     inFlightDeleteIdsRef?.current.add(id);
     try {
       const res = await workspaceFetch(`/api/mvp/items?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (res.status === 404) {
+        for (const dl of removedDropLinks) {
+          void deleteLocalDropKey(dl.token).catch(() => undefined);
+        }
         notifyPeers?.();
         return;
       }
@@ -431,6 +453,9 @@ export function useWorkspaceActions({
         const err = (await res.json().catch(() => null)) as { error?: string } | null;
         if (err?.error) errorMessage = err.error;
         throw new Error(errorMessage);
+      }
+      for (const dl of removedDropLinks) {
+        void deleteLocalDropKey(dl.token).catch(() => undefined);
       }
       notifyPeers?.();
     } catch {
@@ -443,6 +468,13 @@ export function useWorkspaceActions({
         if (target.raw.size_bytes) {
           setUsedBytes((curr) => curr + Number(target.raw.size_bytes || 0));
         }
+      }
+      if (removedDropLinks.length > 0) {
+        setDropLinks?.((curr) => {
+          const existing = new Set(curr.map((d) => d.id));
+          const restored = removedDropLinks.filter((d) => !existing.has(d.id));
+          return restored.length > 0 ? [...restored, ...curr] : curr;
+        });
       }
       setErrorMsg(errorMessage);
     } finally {
@@ -457,7 +489,11 @@ export function useWorkspaceActions({
     setSelectedIds((curr) => curr.filter((id) => !targetSet.has(id)));
     markLocalMutation?.();
     const targetItems = items.filter((it) => targetSet.has(it.raw.id));
+    const removedDropLinks = dropLinks.filter((dl) => targetSet.has(dl.itemId));
     setItems((curr) => curr.filter((it) => !targetSet.has(it.raw.id)));
+    if (removedDropLinks.length > 0) {
+      setDropLinks?.((curr) => pruneDropLinksForItems(curr, targetSet));
+    }
     const removedBytes = targetItems.reduce((sum, it) => sum + Number(it.raw.size_bytes || 0), 0);
     if (removedBytes > 0) {
       setUsedBytes((curr) => Math.max(0, curr - removedBytes));
@@ -489,6 +525,9 @@ export function useWorkspaceActions({
       if (!res.ok) {
         throw new Error('Unable to delete selected items.');
       }
+      for (const dl of removedDropLinks) {
+        void deleteLocalDropKey(dl.token).catch(() => undefined);
+      }
       notifyPeers?.();
     } catch {
       setItems((curr) => {
@@ -498,6 +537,13 @@ export function useWorkspaceActions({
           ? [...curr, ...restored].sort((a, b) => b.raw.created_at.localeCompare(a.raw.created_at))
           : curr;
       });
+      if (removedDropLinks.length > 0) {
+        setDropLinks?.((curr) => {
+          const existing = new Set(curr.map((d) => d.id));
+          const restored = removedDropLinks.filter((d) => !existing.has(d.id));
+          return restored.length > 0 ? [...restored, ...curr] : curr;
+        });
+      }
       if (removedBytes > 0) {
         setUsedBytes((curr) => curr + removedBytes);
       }
@@ -551,11 +597,15 @@ export function useWorkspaceActions({
       window.clearTimeout(pendingDeleteRef.current.timer);
       const prev = pendingDeleteRef.current;
       pendingDeleteRef.current = null;
-      void performServerDelete(prev.id, prev.item);
+      void performServerDelete(prev.id, prev.item, prev.removedDropLinks);
     }
 
+    const removedDropLinks = dropLinks.filter((dl) => dl.itemId === id);
     markLocalMutation?.();
     setItems((curr) => curr.filter((it) => it.raw.id !== id));
+    if (removedDropLinks.length > 0) {
+      setDropLinks?.((curr) => pruneDropLinksForItems(curr, [id]));
+    }
     if (target.raw.size_bytes) {
       setUsedBytes((curr) => Math.max(0, curr - Number(target.raw.size_bytes || 0)));
     }
@@ -578,10 +628,10 @@ export function useWorkspaceActions({
         pendingDeleteRef.current = null;
         setUndoDelete(null);
       }
-      void performServerDelete(id, target);
+      void performServerDelete(id, target, removedDropLinks);
     }, 5000);
 
-    pendingDeleteRef.current = { id, item: target, timer };
+    pendingDeleteRef.current = { id, item: target, timer, removedDropLinks };
     setUndoDelete({ id, label });
   };
 
@@ -596,6 +646,14 @@ export function useWorkspaceActions({
         ? curr
         : [...curr, pending.item].sort((a, b) => b.raw.created_at.localeCompare(a.raw.created_at))
     );
+    if (pending.removedDropLinks && pending.removedDropLinks.length > 0) {
+      const restoredLinks = pending.removedDropLinks;
+      setDropLinks?.((curr) => {
+        const existing = new Set(curr.map((d) => d.id));
+        const toRestore = restoredLinks.filter((d) => !existing.has(d.id));
+        return toRestore.length > 0 ? [...toRestore, ...curr] : curr;
+      });
+    }
     if (pending.item.raw.size_bytes) {
       setUsedBytes((curr) => curr + Number(pending.item.raw.size_bytes || 0));
     }
@@ -660,6 +718,28 @@ export function useWorkspaceActions({
     }
   };
 
+  const handleRevokeDropLink = async (dropLinkId: string) => {
+    setErrorMsg(null);
+    const target = dropLinks.find((d) => d.id === dropLinkId);
+    try {
+      const res = await workspaceFetch(`/api/mvp/drop-links/${encodeURIComponent(dropLinkId)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok && res.status !== 404) {
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        setErrorMsg(err?.error ?? 'Unable to revoke drop link.');
+        return;
+      }
+      setDropLinks?.((curr) => curr.filter((d) => d.id !== dropLinkId));
+      if (target) {
+        await deleteLocalDropKey(target.token).catch(() => undefined);
+      }
+      notifyPeers?.();
+    } catch {
+      setErrorMsg('Unable to revoke drop link.');
+    }
+  };
+
   return {
     handleStartCheckout,
     handleManageBilling,
@@ -679,5 +759,6 @@ export function useWorkspaceActions({
     handleUndoDelete,
     handleUnlockWithLink,
     handleRemoveDevice,
+    handleRevokeDropLink,
   };
 }

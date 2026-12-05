@@ -661,6 +661,12 @@ export function DmFeedSection() {
                       </span>
                       <span>Send anytime, even when your PC is asleep</span>
                     </li>
+                    <li>
+                      <span className={styles.checkTick} aria-hidden="true">
+                        ✓✓
+                      </span>
+                      <span>Share encrypted public links up to {PLANS.pro.maxFileLabel}</span>
+                    </li>
                   </ul>
                 </div>
                 <div>

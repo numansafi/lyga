@@ -507,3 +507,87 @@ export function summarizeExportSelection<
     exceedsZipLimit: estimatedFileBytes > ZIP32_MAX_BYTES,
   };
 }
+
+export interface PreviewMediaMetadata {
+  width?: number;
+  height?: number;
+  durationSec?: number;
+}
+
+export interface PreviewDetailCell {
+  label: string;
+  value: string;
+  tone?: 'default' | 'mint' | 'amber';
+}
+
+function formatMediaDuration(durationSec?: number): string | null {
+  if (typeof durationSec !== 'number' || !Number.isFinite(durationSec) || durationSec <= 0) {
+    return null;
+  }
+  const totalSecs = Math.floor(durationSec);
+  const mins = Math.floor(totalSecs / 60);
+  const secs = String(totalSecs % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
+export function buildPreviewDetailSpecs(params: {
+  item: DecryptedFeedItem;
+  previewKind: ReturnType<typeof getPreviewKind> | null;
+  previewText: string | null;
+  mediaMeta: PreviewMediaMetadata | null;
+  linkHostname?: string | null;
+  nowMs?: number;
+}): {
+  name: string;
+  cells: [PreviewDetailCell, PreviewDetailCell, PreviewDetailCell, PreviewDetailCell];
+} {
+  const { item, previewKind, previewText, mediaMeta, linkHostname, nowMs } = params;
+  const expiry = formatExpiryRemaining(item.raw.expires_at, nowMs);
+  const expiresCell: PreviewDetailCell = {
+    label: 'Expires',
+    value: expiry.label,
+    tone: !item.raw.expires_at ? 'mint' : expiry.urgent ? 'amber' : 'default',
+  };
+
+  if (item.raw.kind === 'link') {
+    return {
+      name: item.bodyText || item.meta.title || 'Link',
+      cells: [
+        { label: 'Domain', value: linkHostname || '—' },
+        { label: 'Encrypted', value: 'URL + Meta' },
+        { label: 'Type', value: 'External link' },
+        expiresCell,
+      ],
+    };
+  }
+
+  const sizeCell: PreviewDetailCell = { label: 'Size', value: formatBytes(item.raw.size_bytes) };
+  const typeCell: PreviewDetailCell = { label: 'Type', value: item.meta.mimeType || item.raw.kind };
+  const w = mediaMeta?.width;
+  const h = mediaMeta?.height;
+  const dur = formatMediaDuration(mediaMeta?.durationSec);
+
+  let secondCell: PreviewDetailCell;
+  if (previewKind === 'image') {
+    const dims = w && h ? `${w} × ${h} · ${((w * h) / 1_000_000).toFixed(1)} MP` : '—';
+    secondCell = { label: 'Dimensions', value: dims };
+  } else if (previewKind === 'video') {
+    const dims = w && h ? `${w} × ${h}` : null;
+    secondCell = { label: 'Video', value: [dims, dur].filter(Boolean).join(' · ') || '—' };
+  } else if (previewKind === 'audio') {
+    secondCell = { label: 'Duration', value: dur ?? '—' };
+  } else if (previewKind === 'text') {
+    const lengthLabel =
+      previewText !== null
+        ? `${previewText.split('\n').length} lines · ${previewText.length.toLocaleString()} ch`
+        : '—';
+    secondCell = { label: 'Length', value: lengthLabel };
+  } else {
+    secondCell = { label: 'Dimensions', value: '—' };
+  }
+
+  return {
+    name: item.meta.fileName || item.meta.title || 'File',
+    cells: [sizeCell, secondCell, typeCell, expiresCell],
+  };
+}

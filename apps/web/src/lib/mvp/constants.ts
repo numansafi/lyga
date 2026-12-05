@@ -102,3 +102,49 @@ export interface FeedItemRecord {
   expires_at: string | null;
   created_at: string;
 }
+
+export type DropLinkExpiry = '24h' | '7d' | 'never';
+
+export interface DropLinkRecord {
+  id: string;
+  workspace_id: string;
+  item_id: string;
+  token: string;
+  kind: FeedItemKind;
+  format_version: 0 | 1 | 2;
+  encrypted_meta: string;
+  encrypted_body: string | null;
+  blob_key: string | null;
+  owns_blob: boolean;
+  size_bytes: number;
+  chunk_count: number;
+  download_count: number;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface DropLinkSummary {
+  id: string;
+  itemId: string;
+  token: string;
+  kind: FeedItemKind;
+  formatVersion: 0 | 1 | 2;
+  encryptedMeta: string;
+  sizeBytes: number;
+  downloadCount: number;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface DropLinkPublicPayload {
+  token: string;
+  kind: FeedItemKind;
+  formatVersion: 0 | 1 | 2;
+  encryptedMeta: string;
+  encryptedBody: string | null;
+  sizeBytes: number;
+  chunkCount: number;
+  expiresAt: string | null;
+  downloadCount: number;
+}

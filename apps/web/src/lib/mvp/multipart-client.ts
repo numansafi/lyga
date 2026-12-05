@@ -519,15 +519,22 @@ export async function uploadFileMultipart(
 }
 
 export async function downloadV2Streamed(
-  hkdfKey: CryptoKey,
+  hkdfKey: CryptoKey | null,
   item: DecryptedFeedItem,
   options?: {
     saveToDisk?: boolean;
     onProgress?: (pct: number) => void;
+    overrideFileKey?: CryptoKey;
+    resolveDownloadUrl?: (refresh?: boolean) => Promise<string>;
+    streamRegistration?: { registerSwStream: () => Promise<string | null> };
   }
 ): Promise<{ streamedToDisk: true } | { streamedToDisk: false; blob: Blob }> {
   if (!item.raw.blob_key) {
     throw new Error('Missing blob key.');
+  }
+  const overrideFileKey = options?.overrideFileKey;
+  if (!overrideFileKey && !hkdfKey) {
+    throw new Error('Missing decryption key.');
   }
 
   const canPickFile =
@@ -560,8 +567,13 @@ export async function downloadV2Streamed(
     writable = await handle.createWritable();
   } else if (options?.saveToDisk && typeof document !== 'undefined') {
     try {
-      const { registerV2DownloadStream } = await import('./sw-preview-client');
-      const swUrl = await registerV2DownloadStream(item, hkdfKey);
+      let swUrl: string | null = null;
+      if (options.streamRegistration) {
+        swUrl = await options.streamRegistration.registerSwStream();
+      } else if (hkdfKey) {
+        const { registerV2DownloadStream } = await import('./sw-preview-client.ts');
+        swUrl = await registerV2DownloadStream(item, hkdfKey);
+      }
       if (swUrl) {
         const a = document.createElement('a');
         a.href = swUrl;
@@ -578,17 +590,19 @@ export async function downloadV2Streamed(
   }
 
   try {
-    const resolveDownloadUrl = async () => {
-      const urlRes = await fetch(`/api/mvp/download-url?id=${encodeURIComponent(item.raw.id)}`);
-      if (!urlRes.ok) {
-        throw new Error('Unable to get download URL.');
-      }
-      const payload = (await urlRes.json()) as { downloadUrl: string };
-      return payload.downloadUrl;
-    };
+    const resolveDownloadUrl =
+      options?.resolveDownloadUrl ??
+      (async () => {
+        const urlRes = await fetch(`/api/mvp/download-url?id=${encodeURIComponent(item.raw.id)}`);
+        if (!urlRes.ok) {
+          throw new Error('Unable to get download URL.');
+        }
+        const payload = (await urlRes.json()) as { downloadUrl: string };
+        return payload.downloadUrl;
+      });
 
-    let downloadUrl = await resolveDownloadUrl();
-    const fileKey = await deriveFileKey(hkdfKey, item.raw.blob_key);
+    let downloadUrl = await resolveDownloadUrl(false);
+    const fileKey = overrideFileKey ?? (await deriveFileKey(hkdfKey!, item.raw.blob_key));
     const totalChunks = item.meta.totalChunks ?? item.raw.chunk_count;
 
     const fetchChunkWithRetry = async (chunkIndex: number): Promise<Uint8Array> => {
@@ -600,7 +614,7 @@ export async function downloadV2Streamed(
             headers: { Range: `bytes=${start}-${end}` },
           });
           if (res.status === 401 || res.status === 403) {
-            downloadUrl = await resolveDownloadUrl();
+            downloadUrl = await resolveDownloadUrl(true);
             res = await fetch(downloadUrl, {
               headers: { Range: `bytes=${start}-${end}` },
             });
