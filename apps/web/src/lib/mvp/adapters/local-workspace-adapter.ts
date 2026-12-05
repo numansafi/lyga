@@ -30,6 +30,7 @@ import type {
   AddFeedItemInput,
   AddFeedItemResult,
   ItemBlobKeyResult,
+  ItemBlobKeysBatchResult,
   PairDeviceResult,
   RemoveDeviceResult,
   RenameDeviceResult,
@@ -287,6 +288,34 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
       return { ok: false, reason: 'not_found' };
     }
     return { ok: true, blobKey: item.blob_key };
+  }
+
+  async getItemBlobKeysForDevice(
+    workspaceId: string,
+    deviceId: string,
+    itemIds: readonly string[]
+  ): Promise<ItemBlobKeysBatchResult> {
+    const data = await localMvpStore.read();
+    const hasDevice = data.devices.some(
+      (d) => d.id === deviceId && d.workspace_id === workspaceId
+    );
+    if (!hasDevice) return { ok: false, reason: 'unauthorized' };
+    if (itemIds.length === 0) return { ok: true, blobKeys: {} };
+
+    const wanted = new Set(itemIds);
+    const nowMs = Date.now();
+    const blobKeys: Record<string, string> = {};
+    for (const item of data.items) {
+      if (
+        item.workspace_id === workspaceId &&
+        wanted.has(item.id) &&
+        item.blob_key &&
+        !isExpired(item, nowMs)
+      ) {
+        blobKeys[item.id] = item.blob_key;
+      }
+    }
+    return { ok: true, blobKeys };
   }
 
   async getWorkspaceQuotaSummary(

@@ -658,6 +658,7 @@ describe('mvp session & workspace-store', () => {
       addFeedItem,
       verifyWorkspaceDevice,
       getItemBlobKeyForDevice,
+      getItemBlobKeysForDevice,
       getWorkspaceQuotaSummary,
     } = await import('./workspace-store.ts');
 
@@ -690,6 +691,15 @@ describe('mvp session & workspace-store', () => {
     assert.deepEqual(
       await getItemBlobKeyForDevice(other.workspace.id, other.device.id, added.item.id),
       { ok: false, reason: 'not_found' }
+    );
+
+    assert.deepEqual(
+      await getItemBlobKeysForDevice(workspace.id, device.id, [added.item.id, 'missing-id']),
+      { ok: true, blobKeys: { [added.item.id]: `ws_${workspace.id}_blob1` } }
+    );
+    assert.deepEqual(
+      await getItemBlobKeysForDevice(workspace.id, 'bad-device', [added.item.id]),
+      { ok: false, reason: 'unauthorized' }
     );
 
     const quota = await getWorkspaceQuotaSummary(workspace.id, device.id);

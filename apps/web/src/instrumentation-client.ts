@@ -10,7 +10,10 @@ Sentry.init({
   environment: process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.NODE_ENV,
   enabled: process.env.NODE_ENV === 'production',
   tracesSampleRate: 0.1,
-  ignoreErrors: [/Object Not Found Matching Id:/i],
+  ignoreErrors: [
+    /Object Not Found Matching Id:/i,
+    /Could not establish connection\. Receiving end does not exist\./i,
+  ],
   beforeSend(event) {
     return scrubSentryEvent(event);
   },
