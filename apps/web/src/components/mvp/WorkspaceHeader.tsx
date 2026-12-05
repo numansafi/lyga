@@ -120,7 +120,7 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
           aria-hidden="true"
         >
           <path
-            stroke="#2dd4bf"
+            stroke="currentColor"
             strokeWidth="25"
             strokeLinecap="round"
             strokeLinejoin="round"

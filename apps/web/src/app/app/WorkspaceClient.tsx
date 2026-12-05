@@ -68,6 +68,12 @@ import { WorkspaceAccountMenu, WorkspaceRailPanel } from '@/components/mvp/Works
 import { WorkspaceStream } from '@/components/mvp/WorkspaceStream';
 import type { UpgradeContext } from '@/lib/mvp/upgrade-context';
 import {
+  WORKSPACE_THEME_STORAGE_KEY,
+  getWorkspaceThemeBackground,
+  parseWorkspaceTheme,
+  type WorkspaceTheme,
+} from '@/lib/mvp/workspace-theme';
+import {
   WorkspaceKeySetupAndApproveBanners,
   WorkspaceKeyUnlockBanner,
 } from './WorkspaceKeyBanners';
@@ -239,7 +245,28 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [upgradeContext, setUpgradeContext] = useState<UpgradeContext | null>(null);
+  const [workspaceTheme, setWorkspaceTheme] = useState<WorkspaceTheme>('dark');
   const pinnedExpiryTipShownRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(WORKSPACE_THEME_STORAGE_KEY);
+      if (stored) {
+        setWorkspaceTheme(parseWorkspaceTheme(stored));
+      }
+    } catch {
+      // Ignore storage access failures in private/restricted browsing modes.
+    }
+  }, []);
+
+  const handleSetTheme = useCallback((next: WorkspaceTheme) => {
+    setWorkspaceTheme(next);
+    try {
+      window.localStorage.setItem(WORKSPACE_THEME_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage write failures.
+    }
+  }, []);
 
   const openProUpgrade = useCallback((ctx: UpgradeContext | null = null) => {
     setUpgradeContext(ctx);
@@ -459,6 +486,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       root.style.removeProperty('--app-height');
       root.style.removeProperty('--app-offset-top');
       delete root.dataset.kb;
+      delete root.dataset.workspaceTheme;
       root.style.backgroundColor = prevHtmlBg;
       document.body.style.backgroundColor = prevBodyBg;
       root.style.overflow = prevHtmlOverflow;
@@ -466,8 +494,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       root.style.overscrollBehavior = prevOverscroll;
     };
 
-    root.style.backgroundColor = '#0a0f0e';
-    document.body.style.backgroundColor = '#0a0f0e';
+    const themeBg = getWorkspaceThemeBackground(workspaceTheme);
+    root.dataset.workspaceTheme = workspaceTheme;
+    root.style.backgroundColor = themeBg;
+    document.body.style.backgroundColor = themeBg;
     root.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
     root.style.overscrollBehavior = 'none';
@@ -511,7 +541,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       vv.removeEventListener('scroll', syncViewport);
       restoreRootStyles();
     };
-  }, []);
+  }, [workspaceTheme]);
 
   useEffect(() => {
     if (!attachMenuOpen) return;
@@ -1146,6 +1176,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onOpenDeleteAccount: () => setDeleteAccountOpen(true),
       externalLinkPreviews,
       onToggleExternalLinkPreviews: handleToggleExternalLinkPreviews,
+      workspaceTheme,
+      onSetTheme: handleSetTheme,
     }),
     [
       accountMenuOpen,
@@ -1153,6 +1185,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       deferredInstallPrompt,
       exportingZip,
       externalLinkPreviews,
+      handleSetTheme,
       handleSignOut,
       handleToggleExternalLinkPreviews,
       summaryItems.length,
@@ -1163,6 +1196,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       userEmail,
       workspace?.id,
       workspace?.plan,
+      workspaceTheme,
     ]
   );
 
@@ -1677,6 +1711,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     >
       <div
         className={styles.appShell}
+        data-workspace-theme={workspaceTheme}
         data-workspace-open={isMobileWorkspaceOpen ? 'true' : undefined}
       >
       <main
