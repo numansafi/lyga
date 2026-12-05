@@ -34,7 +34,6 @@ export interface FileSystemDirectoryHandleLike {
 export interface FolderSyncConfig {
   folderName: string;
   autoSaveIncoming: boolean;
-  autoConvertHeicToJpg: boolean;
   permission: 'granted' | 'prompt' | 'denied';
   enabledAtIso: string | null;
 }
@@ -58,7 +57,6 @@ export interface FolderSyncAdapter {
   requestPermission(): Promise<'granted' | 'denied'>;
   updatePreferences(prefs: {
     autoSaveIncoming?: boolean;
-    autoConvertHeicToJpg?: boolean;
     enabledAtIso?: string | null;
   }): Promise<void>;
   disconnectFolder(): Promise<void>;
@@ -72,7 +70,6 @@ interface StoredFolderRecord {
   handle: FileSystemDirectoryHandleLike;
   folderName: string;
   autoSaveIncoming: boolean;
-  autoConvertHeicToJpg: boolean;
   enabledAtIso: string | null;
 }
 
@@ -354,7 +351,6 @@ export function createBrowserFolderSyncAdapter(workspaceId: string): FolderSyncA
           handle,
           folderName: handle.name || 'Selected folder',
           autoSaveIncoming: prev?.autoSaveIncoming ?? false,
-          autoConvertHeicToJpg: prev?.autoConvertHeicToJpg ?? false,
           enabledAtIso: prev?.autoSaveIncoming ? (prev.enabledAtIso ?? new Date().toISOString()) : null,
         };
         await persistRecord(record);
@@ -379,7 +375,6 @@ export function createBrowserFolderSyncAdapter(workspaceId: string): FolderSyncA
       return {
         folderName: record.folderName,
         autoSaveIncoming: record.autoSaveIncoming,
-        autoConvertHeicToJpg: record.autoConvertHeicToJpg,
         permission,
         enabledAtIso: record.enabledAtIso,
       };
@@ -409,7 +404,6 @@ export function createBrowserFolderSyncAdapter(workspaceId: string): FolderSyncA
       await persistRecord({
         ...record,
         autoSaveIncoming: nextAutoSave,
-        autoConvertHeicToJpg: prefs.autoConvertHeicToJpg ?? record.autoConvertHeicToJpg,
         enabledAtIso: nextEnabledAt,
       });
     },

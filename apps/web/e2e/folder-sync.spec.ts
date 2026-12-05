@@ -174,7 +174,7 @@ test.describe('Desktop Save to Folder & Auto-Save', () => {
     await expect(autoSaveToggle).toBeVisible();
     await autoSaveToggle.click();
     await expect(autoSaveToggle).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('switch', { name: /Save HEIC photos as JPG/i })).toBeVisible();
+    await expect(page.getByRole('switch', { name: /Save HEIC photos as JPG/i })).toHaveCount(0);
 
     // 4. Upload a file and save it directly to the connected folder via item menu
     const fileInput = page.locator('input[type="file"]').first();

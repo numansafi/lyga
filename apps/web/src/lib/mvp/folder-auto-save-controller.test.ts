@@ -57,7 +57,6 @@ function createFakeAdapter(initial?: Partial<FolderSyncConfig>): {
   const config: FolderSyncConfig = {
     folderName: initial?.folderName ?? 'Lyga Drops',
     autoSaveIncoming: initial?.autoSaveIncoming ?? true,
-    autoConvertHeicToJpg: initial?.autoConvertHeicToJpg ?? false,
     permission: initial?.permission ?? 'granted',
     enabledAtIso: initial?.enabledAtIso ?? '2026-12-05T12:00:00.000Z',
   };
@@ -73,9 +72,6 @@ function createFakeAdapter(initial?: Partial<FolderSyncConfig>): {
     },
     updatePreferences: async (prefs) => {
       if (prefs.autoSaveIncoming !== undefined) config.autoSaveIncoming = prefs.autoSaveIncoming;
-      if (prefs.autoConvertHeicToJpg !== undefined) {
-        config.autoConvertHeicToJpg = prefs.autoConvertHeicToJpg;
-      }
       if (prefs.enabledAtIso !== undefined) config.enabledAtIso = prefs.enabledAtIso;
     },
     disconnectFolder: async () => undefined,
@@ -216,8 +212,8 @@ describe('folder-auto-save-controller', () => {
     assert.equal(writes.length, 0);
   });
 
-  it('converts HEIC photos to JPG when autoConvertHeicToJpg is enabled', async () => {
-    const { adapter, writes } = createFakeAdapter({ autoConvertHeicToJpg: true });
+  it('always converts HEIC photos to JPG', async () => {
+    const { adapter, writes } = createFakeAdapter();
     let converted = false;
 
     const controller = createFolderAutoSaveController({
