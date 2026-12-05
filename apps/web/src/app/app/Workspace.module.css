@@ -4289,15 +4289,19 @@
 
 .railBody .mobileDevIconBtn,
 .railBody .mobileRemoveDevBtn,
-.railBody .mobileCleanupToggle,
-.railBody .mobileCleanupClearBtn,
 .railBody .mobileStorageWarnBar .storageReviewBtn {
   min-height: 32px;
 }
 
-.railBody .mobileDevIconBtn {
+.railBody .mobileDevIconBtn,
+.railBody .mobileRemoveDevBtn {
   width: 32px;
   height: 32px;
+}
+
+.railBody .mobileRemoveDevConfirm {
+  width: auto;
+  padding: 0 9px;
 }
 
 .railBody .mobileDevHardwareChip {
@@ -4346,33 +4350,35 @@
   font-size: 11px;
 }
 
-.railBody .mobileVaultTileBtn {
-  min-height: 64px;
-  padding: 10px;
+.railBody .mobileVaultRow {
+  min-height: 44px;
+  padding: 4px 6px 4px 10px;
+}
+
+.railBody .mobileVaultRowInfo {
+  gap: 9px;
 }
 
 .railBody .mobileVaultTileLabel {
   font-size: 12px;
 }
 
-.railBody .mobileVaultTileStats {
-  font-size: 11px;
-}
-
+.railBody .mobileVaultRowStats,
 .railBody .mobileStorageFoot {
   font-size: 11px;
 }
 
-.railBody .mobileCleanupRow {
-  padding: 8px 10px;
+.railBody .mobileVaultClearIconBtn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 11.5px;
 }
 
-.railBody .mobileCleanupLabel {
-  font-size: 12px;
-}
-
-.railBody .mobileCleanupSub {
-  font-size: 11px;
+.railBody .mobileVaultClearIconBtn[data-confirm='true'] {
+  width: auto;
+  height: 28px;
+  padding: 0 8px;
 }
 
 .railBody .mobileQrStagePanel {
@@ -4428,7 +4434,8 @@
   }
 
   .mobileDevRow:hover .mobileDevActions,
-  .mobileDevRow:focus-within .mobileDevActions {
+  .mobileDevRow:focus-within .mobileDevActions,
+  .mobileDevRow[data-confirming='true'] .mobileDevActions {
     opacity: 1;
     pointer-events: auto;
   }
@@ -4475,9 +4482,56 @@
 
 .mobileWsSectionHead {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.mobileSectionHeadRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mobileManageToggleBtn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dark-text-soft);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.mobileManageToggleBtn[aria-pressed='true'] {
+  color: #2dd4bf;
+  background: rgba(20, 184, 166, 0.12);
+  border-color: rgba(45, 212, 191, 0.34);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mobileManageToggleBtn {
+    display: none;
+  }
+}
+
+@media (hover: none) {
+  .mobileDevList:not([data-managing='true']) .mobileDevActions {
+    display: none;
+  }
+
+  .mobileVaultList:not([data-managing='true']) .mobileVaultClearIconBtn {
+    display: none;
+  }
 }
 
 .mobileWsSectionTitle {
@@ -4673,25 +4727,39 @@
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
-  min-height: 44px;
-  padding: 0 10px;
-  border-radius: 8px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 550;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--dark-text-muted);
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
 
 .mobileRemoveDevBtn:active {
-  transform: scale(0.96);
+  transform: scale(0.94);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mobileRemoveDevBtn:hover {
+    color: #fca5a5;
+    background: rgba(248, 113, 113, 0.12);
+    border-color: rgba(248, 113, 113, 0.28);
+  }
 }
 
 .mobileRemoveDevConfirm {
+  width: auto;
+  padding: 0 10px;
   background: rgba(248, 113, 113, 0.14);
   border-color: rgba(248, 113, 113, 0.36);
   color: #fca5a5;
@@ -4971,68 +5039,46 @@
   border-radius: 8px;
 }
 
-.mobileVaultGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.mobileVaultList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.mobileVaultTileBtn {
-  appearance: none;
-  width: 100%;
-  min-height: 76px;
-  min-width: 0;
-  padding: 11px 12px;
+.mobileVaultRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 11px;
+  min-height: 52px;
   border-radius: 12px;
   background: #0d1312;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  color: inherit;
-  font-family: inherit;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+  min-width: 0;
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .mobileVaultTileBtn:hover {
+  .mobileVaultRow:hover {
     background: #101716;
     border-color: rgba(255, 255, 255, 0.14);
   }
 }
 
-.mobileVaultTileBtn:active {
-  transform: scale(0.97);
-}
-
-.mobileVaultTileTop {
-  width: 100%;
+.mobileVaultRowInfo {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-height: 26px;
-}
-
-.mobileVaultTileIdentity {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
+  gap: 10px;
 }
 
 .mobileVaultTileIcon {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5059,6 +5105,14 @@
   color: #cbd5e1;
 }
 
+.mobileVaultRowMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
 .mobileVaultTileLabel {
   font-size: 13px;
   font-weight: 600;
@@ -5074,102 +5128,76 @@
   flex-shrink: 0;
 }
 
-.mobileVaultTileStats {
-  width: 100%;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
+.mobileVaultRowStats {
   font-family: inherit;
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--dark-text-muted);
-}
-
-.mobileVaultTileSize {
-  color: var(--dark-text-soft);
-  font-weight: 550;
-}
-
-.mobileCleanupList {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.mobileCleanupRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 11px;
-  border-radius: 12px;
-  background: #0d1312;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  min-width: 0;
-}
-
-.mobileCleanupLeft {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1;
-}
-
-.mobileCleanupMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.mobileCleanupLabel {
-  font-size: 13px;
-  font-weight: 600;
-  color: #f0fdfa;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.mobileCleanupSub {
-  font-size: 11.5px;
-  color: var(--dark-text-muted);
-  font-variant-numeric: tabular-nums;
+.mobileVaultRowActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
-.mobileCleanupClearBtn {
+.mobileVaultClearIconBtn {
   appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  min-width: 60px;
-  padding: 0 12px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dark-text-muted);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
-  background: rgba(248, 113, 113, 0.12);
-  border: 1px solid rgba(248, 113, 113, 0.28);
-  color: #fca5a5;
   flex-shrink: 0;
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: opacity 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
 
-.mobileCleanupClearBtn:active {
-  transform: scale(0.96);
+.mobileVaultClearIconBtn:active {
+  transform: scale(0.94);
 }
 
-.mobileCleanupClearBtn[data-confirm='true'] {
-  background: rgba(239, 68, 68, 0.22);
-  border-color: rgba(248, 113, 113, 0.55);
+.mobileVaultClearIconBtn[data-confirm='true'] {
+  width: auto;
+  padding: 0 10px;
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(248, 113, 113, 0.5);
   color: #fecaca;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mobileVaultClearIconBtn {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mobileVaultRow:hover .mobileVaultClearIconBtn,
+  .mobileVaultRow:focus-within .mobileVaultClearIconBtn,
+  .mobileVaultClearIconBtn[data-confirm='true'] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .mobileVaultClearIconBtn:hover {
+    color: #fca5a5;
+    background: rgba(248, 113, 113, 0.12);
+    border-color: rgba(248, 113, 113, 0.28);
+  }
 }
 
 .mobileStorageFoot {
@@ -7460,9 +7488,8 @@
 .mobilePairPrimaryBtn:focus-visible,
 .mobilePairLinkQuickBtn:focus-visible,
 .mobileQrFullCopyBtn:focus-visible,
-.mobileVaultTileBtn:focus-visible,
-.mobileCleanupClearBtn:focus-visible,
-.mobileCleanupToggle:focus-visible,
+.mobileManageToggleBtn:focus-visible,
+.mobileVaultClearIconBtn:focus-visible,
 .mobileSafetyBtn:focus-visible,
 .attachBtn:focus-visible,
 .sendBtn:focus-visible,
