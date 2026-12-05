@@ -1,7 +1,7 @@
 .initialLoadingShell {
   min-height: 100dvh;
   width: 100%;
-  background: #0a0f0e;
+  background: #0b1120;
   display: grid;
   place-items: center;
 }
@@ -12,8 +12,8 @@
   height: var(--app-height, 100dvh);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 296px;
-  background: #0a0f0e;
-  color: #f0fdfa;
+  background: #0b1120;
+  color: #ffffff;
   color-scheme: dark;
   overflow: hidden;
 }
@@ -25,13 +25,13 @@
   min-width: 0;
   min-height: 0;
   height: var(--app-height, 100dvh);
-  background: #0a0f0e;
+  background: #0b1120;
 }
 
 .chatHeader {
   flex-shrink: 0;
-  background: #101716;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #162036;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   padding: 12px 20px;
   display: flex;
   align-items: center;
@@ -195,7 +195,7 @@
 }
 
 .filterBtnActive {
-  color: #f0fdfa;
+  color: #ffffff;
   font-weight: 600;
 }
 
@@ -264,7 +264,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .headerSearchBackBtn:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.14);
     color: #ffffff;
   }
 }
@@ -278,7 +278,7 @@
   -webkit-appearance: none;
   border: 0;
   background: transparent;
-  color: #f0fdfa;
+  color: #ffffff;
   font-size: 13px;
   line-height: 1.3;
   outline: none;
@@ -399,7 +399,7 @@
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: #f0fdfa;
+  color: #ffffff;
   line-height: 1.25;
   text-wrap: balance;
 }
@@ -503,9 +503,9 @@
 .bubbleOut {
   position: relative;
   max-width: 100%;
-  background: #0f2421;
+  background: #115e59;
   border: 1px solid rgba(20, 184, 166, 0.30);
-  color: #f0fdfa;
+  color: #ffffff;
   border-radius: 14px 14px 4px 14px;
   padding: 8px 14px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
@@ -514,9 +514,9 @@
 .bubbleIn {
   position: relative;
   max-width: 100%;
-  background: #101716;
-  color: #f0fdfa;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #162036;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px 14px 14px 4px;
   padding: 8px 14px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
@@ -595,7 +595,7 @@
 }
 
 .bubbleMenuDropdown {
-  background: rgba(16, 23, 22, 0.96);
+  background: rgba(22, 32, 54, 0.96);
   backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 12px;
@@ -614,13 +614,13 @@
 }
 
 .bubbleMenuItem[data-hovered="true"] {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .bubbleMenuItem:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.14);
     color: #ffffff;
   }
 }
@@ -841,13 +841,13 @@
 }
 
 .bubbleOut .bubbleCode {
-  background: rgba(10, 15, 14, 0.72);
+  background: rgba(11, 17, 32, 0.72);
   border: 1px solid rgba(94, 234, 212, 0.2);
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .bubbleIn .bubbleCode {
-  background: #0d1312;
+  background: #0f172a;
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #ccfbf1;
 }
@@ -913,7 +913,7 @@
   border-radius: 8px;
   object-fit: cover;
   display: block;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: #08100f;
 }
 
@@ -1011,8 +1011,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .bubbleIconBtn:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.08);
-    color: #f0fdfa;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
   }
 }
 
@@ -1142,8 +1142,8 @@
 }
 
 .swipeTrayBtn:active {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f0fdfa;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
   transform: scale(0.92);
 }
 
@@ -1212,8 +1212,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .actionIconBtn:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #f0fdfa;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
   }
 }
 
@@ -1225,7 +1225,7 @@
 .composerDock {
   flex-shrink: 0;
   padding: 10px 20px 18px;
-  background: linear-gradient(to top, #0a0f0e 65%, transparent);
+  background: linear-gradient(to top, #0b1120 65%, transparent);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1245,7 +1245,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background: rgba(16, 23, 22, 0.88);
+  background: rgba(22, 32, 54, 0.88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 0;
@@ -1269,7 +1269,7 @@
 }
 
 .composerBar:focus-within {
-  background: rgba(16, 23, 22, 0.96);
+  background: rgba(22, 32, 54, 0.96);
   box-shadow: 0 0 0 2px rgba(94, 234, 212, 0.35);
 }
 
@@ -1372,8 +1372,8 @@
 .attachBtn {
   width: 32px;
   height: 32px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f0fdfa;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1669,8 +1669,8 @@
 .rail {
   height: var(--app-height, 100dvh);
   overflow: hidden;
-  background: #0d1312;
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0f172a;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -1762,7 +1762,7 @@
   margin-top: auto;
   padding: 10px 14px 12px;
   border-top: 1px solid rgba(240, 253, 250, 0.08);
-  background: rgba(10, 15, 14, 0.72);
+  background: rgba(11, 17, 32, 0.72);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1816,7 +1816,7 @@
 @media (hover: hover) {
   .railFooterBtn:hover:not(:disabled) {
     background: #162120;
-    color: #f0fdfa;
+    color: #ffffff;
   }
 }
 
@@ -1861,7 +1861,7 @@
 .railUpgradeTitle {
   font-size: 12px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .railUpgradeSub {
@@ -1915,7 +1915,7 @@
   height: 9px;
   border-radius: 999px;
   background: #fbbf24;
-  box-shadow: 0 0 0 2px #0d1312;
+  box-shadow: 0 0 0 2px #0f172a;
 }
 
 .cipherSealRing {
@@ -1981,7 +1981,7 @@
   flex: 1;
   font-size: 13px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2000,7 +2000,7 @@
   font-weight: 600;
   line-height: 1.2;
   color: #94a3b8;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.14);
   border: 1px solid transparent;
   padding: 2px 6px;
   border-radius: 6px;
@@ -2098,8 +2098,8 @@
   padding: 10px 12px;
   min-height: 44px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #101716;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #162036;
   cursor: pointer;
 }
 
@@ -2129,7 +2129,7 @@
 .exportZipLabel {
   font-size: 14px;
   font-weight: 600;
-  color: var(--dark-text, #f0fdfa);
+  color: var(--dark-text, #ffffff);
 }
 
 .exportZipMeta {
@@ -2167,7 +2167,7 @@
 .feedbackPill {
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #101716;
+  background: #162036;
   color: var(--app-text-muted);
   border-radius: 999px;
   padding: 5px 12px;
@@ -2185,11 +2185,11 @@
 .modalTextarea,
 .modalInput {
   width: 100%;
-  background: #0d1312;
+  background: #0f172a;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px;
   padding: 10px 12px;
-  color: #f0fdfa;
+  color: #ffffff;
   font-family: inherit;
   font-size: 14.5px;
   resize: vertical;
@@ -2311,7 +2311,7 @@
 .accountPopEmail {
   font-size: 12.5px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2439,7 +2439,7 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 2px 8px rgba(0, 0, 0, 0.28);
-  color: #f0fdfa;
+  color: #ffffff;
   border-radius: 999px;
   min-height: 44px;
   padding: 4px 11px 6px;
@@ -2501,7 +2501,7 @@
   font-variant-numeric: tabular-nums;
   font-size: 11.5px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   letter-spacing: -0.02em;
 }
 
@@ -2517,7 +2517,7 @@
   bottom: 2px;
   height: 2px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.14);
   display: flex;
   gap: 1px;
   overflow: hidden;
@@ -2695,7 +2695,7 @@
   font-size: 13px;
   font-weight: 500;
   letter-spacing: -0.01em;
-  color: #f0fdfa;
+  color: #ffffff;
   line-height: 1.3;
 }
 
@@ -2737,7 +2737,7 @@
   .qrCopyLinkBtn:hover:not(:disabled) {
     background: rgba(94, 234, 212, 0.1);
     border-color: rgba(94, 234, 212, 0.28);
-    color: #f0fdfa;
+    color: #ffffff;
   }
 }
 
@@ -2793,7 +2793,7 @@
 .deviceInput {
   flex: 1;
   min-width: 0;
-  background: #0d1312;
+  background: #0f172a;
   border: 1px solid #2dd4bf;
   border-radius: 10px;
   padding: 4px 8px;
@@ -2985,7 +2985,7 @@
   font-size: 12.5px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .storageQuota {
@@ -2998,7 +2998,7 @@
 }
 
 .storageUsedInline {
-  color: #f0fdfa;
+  color: #ffffff;
   font-weight: 550;
 }
 
@@ -3118,7 +3118,7 @@
   appearance: none;
   border: 0;
   background: rgba(240, 253, 250, 0.08);
-  color: #f0fdfa;
+  color: #ffffff;
   padding: 3px 7px;
   border-radius: 5px;
   font-family: inherit;
@@ -3328,7 +3328,7 @@
     background: rgba(240, 253, 250, 0.05);
   }
   .vaultItemBtn:hover .vaultItemLeft {
-    color: #f0fdfa;
+    color: #ffffff;
   }
   .vaultItemBtn:hover .vaultItemIcon,
   .vaultItemBtn:hover .vaultItemValue {
@@ -3402,7 +3402,7 @@
 .vaultItemSize {
   min-width: 48px;
   text-align: right;
-  color: #f0fdfa;
+  color: #ffffff;
   font-weight: 550;
 }
 
@@ -3536,8 +3536,8 @@
   padding: 0 26px 0 28px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: var(--dark-surface-2, #101716);
-  color: #f0fdfa;
+  background: var(--dark-surface-2, #162036);
+  color: #ffffff;
   font-size: 12.5px;
   line-height: 1.3;
   outline: none;
@@ -3576,8 +3576,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .categorySearchClearBtn:hover {
-    color: #f0fdfa;
-    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.14);
   }
 }
 
@@ -3652,7 +3652,7 @@
 @media (hover: hover) and (pointer: fine) {
   .commandControlBtn:hover {
     background: rgba(255, 255, 255, 0.06);
-    color: #f0fdfa;
+    color: #ffffff;
   }
 }
 
@@ -3816,7 +3816,7 @@
   padding: 0;
   font-size: 13.5px;
   font-weight: 500;
-  color: #f0fdfa;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4230,8 +4230,8 @@
     z-index: 40;
     display: flex;
     flex-direction: column;
-    background: #0a0f0e;
-    color: #e6f0ee;
+    background: #0b1120;
+    color: #ffffff;
     transform: translate3d(100%, 0, 0);
     opacity: 0.96;
     visibility: hidden;
@@ -4289,8 +4289,8 @@
 
 .mobileWsNav {
   flex-shrink: 0;
-  background: #101716;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #162036;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   padding: max(8px, env(safe-area-inset-top)) 12px 8px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -4335,7 +4335,7 @@
   justify-self: center;
   font-size: 15px;
   font-weight: 700;
-  color: #f0fdfa;
+  color: #ffffff;
   letter-spacing: -0.01em;
 }
 
@@ -4545,14 +4545,14 @@
     top: 50%;
     transform: translateY(-50%);
     padding-left: 20px;
-    background: linear-gradient(90deg, rgba(13, 19, 18, 0) 0%, #0d1312 24%);
+    background: linear-gradient(90deg, rgba(15, 23, 42, 0) 0%, #0f172a 24%);
     opacity: 0;
     pointer-events: none;
     transition: opacity 140ms var(--ease-out);
   }
 
   .mobileWorkspaceScreen .mobileDevActions {
-    background: linear-gradient(90deg, rgba(10, 15, 14, 0) 0%, #0a0f0e 24%);
+    background: linear-gradient(90deg, rgba(11, 17, 32, 0) 0%, #0b1120 24%);
   }
 
   .mobileDevRow:hover .mobileDevActions,
@@ -4667,7 +4667,7 @@
   margin: 0;
   font-size: 14px;
   font-weight: 650;
-  color: #f0fdfa;
+  color: #ffffff;
   letter-spacing: -0.01em;
 }
 
@@ -4711,7 +4711,7 @@
 .mobileUpgradeTitle {
   font-size: 13.5px;
   font-weight: 650;
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .mobileUpgradeSub {
@@ -4765,7 +4765,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .mobileDevInfo {
@@ -4786,7 +4786,7 @@
 .mobileDevName {
   font-size: 13.5px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4848,7 +4848,7 @@
 @media (hover: hover) and (pointer: fine) {
   .mobileDevIconBtn:hover {
     background: rgba(255, 255, 255, 0.06);
-    color: #f0fdfa;
+    color: #ffffff;
   }
 }
 
@@ -4908,9 +4908,9 @@
   height: 44px;
   padding: 0 10px;
   border-radius: 9px;
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(45, 212, 191, 0.45);
-  color: #f0fdfa;
+  color: #ffffff;
   font-size: 16px;
   font-family: inherit;
   outline: none;
@@ -4927,7 +4927,7 @@
   display: inline-flex;
   align-items: center;
   border-radius: 8px;
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(255, 255, 255, 0.09);
   overflow: hidden;
 }
@@ -4941,7 +4941,7 @@
   font-family: inherit;
   font-size: 12px;
   font-weight: 550;
-  color: #f0fdfa;
+  color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4986,7 +4986,7 @@
   .mobilePairCornerBtn:hover,
   .mobilePairCornerCopyBtn:not(:disabled):hover {
     background: rgba(255, 255, 255, 0.05);
-    color: #f0fdfa;
+    color: #ffffff;
   }
 }
 
@@ -4999,7 +4999,7 @@
 .mobilePairCornerDivider {
   width: 1px;
   height: 16px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.14);
   flex-shrink: 0;
 }
 
@@ -5027,7 +5027,7 @@
   border-radius: 11px;
   background: rgba(45, 212, 191, 0.11);
   border: 1px solid rgba(45, 212, 191, 0.28);
-  color: #f0fdfa;
+  color: #ffffff;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
@@ -5047,7 +5047,7 @@
 }
 
 .mobilePairPrimaryBtn[aria-expanded='true'] {
-  background: #101716;
+  background: #162036;
   border-color: rgba(255, 255, 255, 0.14);
   color: var(--dark-text-soft);
 }
@@ -5057,9 +5057,9 @@
   min-height: 44px;
   padding: 0 14px;
   border-radius: 11px;
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #e6f0ee;
+  color: #ffffff;
   font-family: inherit;
   font-size: 13px;
   font-weight: 550;
@@ -5095,7 +5095,7 @@
   border-radius: 16px;
   background:
     radial-gradient(ellipse 85% 65% at 50% 28%, rgba(45, 212, 191, 0.14), transparent 72%),
-    #0d1312;
+    #0f172a;
   border: 1px solid rgba(45, 212, 191, 0.24);
   display: flex;
   flex-direction: column;
@@ -5108,7 +5108,7 @@
   position: relative;
   padding: 11px;
   border-radius: 16px;
-  background: rgba(10, 15, 14, 0.55);
+  background: rgba(11, 17, 32, 0.55);
 }
 
 .mobileQrWhiteCard {
@@ -5125,7 +5125,7 @@
 .mobileQrCopyTitle {
   font-size: 13.5px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .mobileRetentionPill {
@@ -5134,7 +5134,7 @@
   padding: 2px 9px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .mobileStorageHeroRow {
@@ -5171,7 +5171,7 @@
   font-variant-numeric: tabular-nums;
   font-size: 22px;
   font-weight: 700;
-  color: #f0fdfa;
+  color: #ffffff;
   letter-spacing: -0.03em;
 }
 
@@ -5249,7 +5249,7 @@
 }
 
 .mobileStorageHeroRow:hover .mobileStoragePctBtn {
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .storageCategoriesChevron {
@@ -5276,15 +5276,15 @@
   padding: 6px 8px 6px 11px;
   min-height: 52px;
   border-radius: 12px;
-  background: #0d1312;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   min-width: 0;
   transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .mobileVaultRow:hover {
-    background: #101716;
+    background: #162036;
     border-color: rgba(255, 255, 255, 0.14);
   }
 }
@@ -5338,7 +5338,7 @@
 .mobileVaultTileLabel {
   font-size: 13px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5450,7 +5450,7 @@
 
 .mobileCleanupToggle[aria-pressed='true'] {
   background: rgba(255, 255, 255, 0.06);
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .mobileSafetyActions {
@@ -5464,9 +5464,9 @@
   min-height: 44px;
   padding: 0 12px;
   border-radius: 11px;
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #f0fdfa;
+  color: #ffffff;
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -5564,7 +5564,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .previewBtn:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.14);
     border-color: #2dd4bf;
     color: #ffffff;
   }
@@ -5595,7 +5595,7 @@
 
 .linkPreviewUrl {
   font-size: 13px;
-  color: #f0fdfa;
+  color: #ffffff;
   text-decoration: underline;
   text-underline-offset: 3px;
   word-break: break-all;
@@ -5623,16 +5623,16 @@
 }
 
 .darkModalContent {
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 18px;
-  color: #f0fdfa;
+  color: #ffffff;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
 }
 
 .darkModalHeader {
-  background: #101716;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #162036;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 
@@ -5650,13 +5650,13 @@
 
 @media (hover: hover) and (pointer: fine) {
   .darkModalClose:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.14);
     color: #ffffff;
   }
 }
 
 .darkModalBody {
-  background: #101716;
+  background: #162036;
   padding-top: 16px;
 }
 
@@ -5681,7 +5681,7 @@
   background: rgba(5, 8, 7, 0.94);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .darkroomModalBody {
@@ -5745,7 +5745,7 @@
 .darkroomTitle {
   font-size: 14.5px;
   font-weight: 700;
-  color: #f0fdfa;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5790,15 +5790,15 @@
   width: 36px;
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(16, 23, 22, 0.84);
-  color: #f0fdfa;
+  background: rgba(22, 32, 54, 0.84);
+  color: #ffffff;
 }
 
 .darkroomPillBtn {
   padding: 0 13px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(16, 23, 22, 0.84);
-  color: #f0fdfa;
+  background: rgba(22, 32, 54, 0.84);
+  color: #ffffff;
 }
 
 .darkroomSaveBtn {
@@ -5918,10 +5918,10 @@
   height: 42px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(16, 23, 22, 0.78);
+  background: rgba(22, 32, 54, 0.78);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: #f0fdfa;
+  color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5987,7 +5987,7 @@
   padding: 6px 11px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(13, 19, 18, 0.84);
+  background: rgba(15, 23, 42, 0.84);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   color: #ccfbf1;
@@ -6012,7 +6012,7 @@
   padding: 24px 20px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #0d1312;
+  background: #0f172a;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -6038,7 +6038,7 @@
   min-width: 0;
   font-size: 15px;
   font-weight: 700;
-  color: #f0fdfa;
+  color: #ffffff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6088,7 +6088,7 @@
   min-width: 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 12px;
-  background: #0a0f0e;
+  background: #0b1120;
   overflow: hidden;
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
 }
@@ -6100,8 +6100,8 @@
   flex-wrap: wrap;
   gap: 8px 10px;
   padding: 8px 12px;
-  background: #0d1312;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0f172a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   flex-shrink: 0;
 }
 
@@ -6128,7 +6128,7 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  background: #0a0f0e;
+  background: #0b1120;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
 }
@@ -6190,14 +6190,14 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0d1312;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0f172a;
   font-family: var(--font-mono), monospace;
   font-size: 12px;
 }
 
 .darkroomCodeFile {
-  color: #f0fdfa;
+  color: #ffffff;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6242,7 +6242,7 @@
   gap: 12px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(16, 23, 22, 0.85);
+  background: rgba(22, 32, 54, 0.85);
   color: #ccfbf1;
   font-size: 13.5px;
   line-height: 1.5;
@@ -6253,7 +6253,7 @@
   width: 296px;
   flex-shrink: 0;
   height: 100%;
-  background: #0d1312;
+  background: #0f172a;
   border-left: 1px solid rgba(255, 255, 255, 0.1);
   padding: 16px;
   display: flex;
@@ -6305,7 +6305,7 @@
 .darkroomDetailsTitle {
   font-size: 14px;
   font-weight: 700;
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .darkroomDetailsOrigin {
@@ -6314,8 +6314,8 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #0a0f0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0b1120;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .darkroomDetailsOriginText {
@@ -6328,7 +6328,7 @@
 .darkroomDetailsDevice {
   font-size: 13px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6346,8 +6346,8 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #0a0f0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0b1120;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .darkroomDetailsNameText {
@@ -6360,7 +6360,7 @@
 .darkroomDetailsNameValue {
   font-size: 12.5px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -6384,7 +6384,7 @@
 
 .darkroomCopyNameBtn:hover {
   border-color: rgba(255, 255, 255, 0.28);
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 @media (max-width: 768px) {
@@ -6403,8 +6403,8 @@
 .darkroomSpecCell {
   padding: 10px;
   border-radius: 10px;
-  background: #0a0f0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0b1120;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -6421,7 +6421,7 @@
   font-variant-numeric: tabular-nums;
   font-size: 12px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6452,7 +6452,7 @@
   max-width: calc(100vw - 20px);
   padding: 6px 8px;
   border-radius: 999px;
-  background: rgba(16, 23, 22, 0.88);
+  background: rgba(22, 32, 54, 0.88);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -6507,7 +6507,7 @@
 }
 
 .darkroomCounter strong {
-  color: #f0fdfa;
+  color: #ffffff;
   font-weight: 700;
 }
 
@@ -6550,10 +6550,10 @@
   padding: 0 16px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(16, 23, 22, 0.88);
+  background: rgba(22, 32, 54, 0.88);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  color: #f0fdfa;
+  color: #ffffff;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -6873,7 +6873,7 @@
 
 .mediaTile {
   position: relative;
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
   overflow: hidden;
@@ -6892,7 +6892,7 @@
   appearance: none;
   border: 0;
   padding: 0;
-  background: #0d1312;
+  background: #0f172a;
   aspect-ratio: 4 / 3;
   width: 100%;
   overflow: hidden;
@@ -6938,7 +6938,7 @@
   gap: 3px;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(10, 15, 14, 0.86);
+  background: rgba(11, 17, 32, 0.86);
   border: 1px solid rgba(45, 212, 191, 0.45);
   color: #5eead4;
   font-size: 10px;
@@ -6950,7 +6950,7 @@
 .mediaTileName {
   font-size: 12px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6968,7 +6968,7 @@
   width: 100%;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #0a0f0e;
+  background: #0b1120;
   color: #ffffff;
   padding: 10px 12px;
   font-family: inherit;
@@ -6984,7 +6984,7 @@
 }
 
 .uploadStatusCard {
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(45, 212, 191, 0.38);
   border-radius: 14px;
   padding: 10px 14px;
@@ -7029,7 +7029,7 @@
   width: 100%;
   height: 6px;
   border-radius: 999px;
-  background: #0d1312;
+  background: #0f172a;
   overflow: hidden;
 }
 
@@ -7111,7 +7111,7 @@
 @media (hover: hover) and (pointer: fine) {
   .floatingToastClose:hover {
     opacity: 1;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.14);
   }
 }
 
@@ -7225,7 +7225,7 @@
   border-radius: 10px;
   border: 1px solid rgba(94, 234, 212, 0.24);
   background: #051917;
-  color: #f0fdfa;
+  color: #ffffff;
   padding: 0 12px;
   font-size: 13px;
   outline: none;
@@ -7288,7 +7288,7 @@
   padding: 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -7328,7 +7328,7 @@
 .settingsCardTitle {
   font-size: 13px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -7344,8 +7344,8 @@
 
 .settingsLedger {
   border-radius: 10px;
-  background: #0d1312;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -7374,7 +7374,7 @@
   bottom: 10px;
   width: 2px;
   border-radius: 0 2px 2px 0;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.14);
   transition: background-color 180ms ease, box-shadow 180ms ease;
 }
 
@@ -7421,7 +7421,7 @@
   width: 2px;
   height: 8px;
   border-radius: 1px;
-  background: rgba(10, 15, 14, 0.55);
+  background: rgba(11, 17, 32, 0.55);
 }
 
 .settingsSwitch[data-on='true'] .settingsSwitchThumb {
@@ -7452,7 +7452,7 @@
   padding: 12px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7492,7 +7492,7 @@
 .settingsDangerCard {
   padding: 12px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.02);
 }
 
@@ -7513,7 +7513,7 @@
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: transparent;
-  color: #f0fdfa;
+  color: #ffffff;
   border-radius: 8px;
   padding: 6px 11px;
   font-family: inherit;
@@ -7526,7 +7526,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .settingsBtnQuiet:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.14);
   }
 }
 
@@ -7562,7 +7562,7 @@
   flex-direction: column;
   gap: 10px;
   padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .securityPwField {
@@ -7604,7 +7604,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .securityPwToggle:hover {
-    color: #f0fdfa;
+    color: #ffffff;
     background: rgba(255, 255, 255, 0.06);
   }
 }
@@ -8015,7 +8015,7 @@
   margin: 0 16px;
   padding: 24px 20px;
   border-radius: 14px;
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
   flex-direction: column;
@@ -8070,7 +8070,7 @@
 
 .proContextHeadline {
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   margin-bottom: 2px;
 }
 
@@ -8091,8 +8091,8 @@
   padding: 12px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #0a0f0e;
-  color: #f0fdfa;
+  background: #0b1120;
+  color: #ffffff;
   font-family: inherit;
   cursor: pointer;
   display: flex;
@@ -8123,7 +8123,7 @@
 .proPlanName {
   font-size: 13px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .proPlanBadge {
@@ -8168,8 +8168,8 @@
   margin: 0;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #0a0f0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0b1120;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   font-size: 12px;
   line-height: 1.45;
   color: rgba(204, 251, 241, 0.78);
@@ -8203,7 +8203,7 @@
 
 @media (hover: hover) {
   .proCancelBtn:hover {
-    color: #f0fdfa;
+    color: #ffffff;
   }
 }
 
@@ -8229,7 +8229,7 @@
   flex-direction: column;
   gap: 8px;
   font-size: 14.5px;
-  color: #f0fdfa;
+  color: #ffffff;
 }
 
 .proFeatureList li {
@@ -8291,7 +8291,7 @@
   margin: 0 16px;
   padding: 24px 20px;
   border-radius: 18px;
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
   flex-direction: column;
@@ -8327,7 +8327,7 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #0d1312;
+  background: #0f172a;
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
@@ -8357,7 +8357,7 @@
 .deviceLimitName {
   font-size: 14.5px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -8396,7 +8396,7 @@
 }
 
 .shareModalContent {
-  background: #0d1312;
+  background: #0f172a;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 16px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58);
@@ -8544,7 +8544,7 @@
   padding: 3px;
   border-radius: 10px;
   background: #080c0b;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   max-width: 100%;
   overflow-x: auto;
 }
@@ -8637,7 +8637,7 @@
 }
 
 .shareUnitMenu {
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 11px;
   padding: 4px;
@@ -8845,7 +8845,7 @@
   width: 100%;
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
 }
 
@@ -8860,7 +8860,7 @@
   flex-direction: column;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .dropActiveList {
@@ -8878,8 +8878,8 @@
   gap: 8px;
   padding: 8px 10px;
   border-radius: 9px;
-  background: #0d1312;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   min-width: 0;
 }
 
@@ -8911,7 +8911,7 @@
 .dropRowActionBtn {
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #101716;
+  background: #162036;
   color: #ccfbf1;
   border-radius: 7px;
   padding: 5px 9px;
@@ -8991,7 +8991,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .sharedLinksToggle:hover {
-    color: #f0fdfa;
+    color: #ffffff;
   }
 }
 
@@ -9077,7 +9077,7 @@
   gap: 8px;
   padding: 6px 8px;
   border-radius: 8px;
-  background: #101716;
+  background: #162036;
   border: 1px solid rgba(240, 253, 250, 0.07);
   min-width: 0;
 }
@@ -9093,7 +9093,7 @@
 .sharedLinkTitle {
   font-size: 12px;
   font-weight: 600;
-  color: #f0fdfa;
+  color: #ffffff;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -9121,8 +9121,8 @@
   appearance: none;
   flex-shrink: 0;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #0d1312;
-  color: #f0fdfa;
+  background: #0f172a;
+  color: #ffffff;
   border-radius: 6px;
   padding: 4px 8px;
   font-family: inherit;
@@ -9159,7 +9159,7 @@
 
 /* ── SharedLinksSheet (Slide-Over Drawer) ── */
 .sharedSheetContent {
-  background: #0d1312;
+  background: #0f172a;
   border-left: 1px solid rgba(255, 255, 255, 0.1);
   color: #f2f5f4;
 }
@@ -9192,7 +9192,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   flex-shrink: 0;
 }
 
@@ -9233,8 +9233,8 @@
 
 .sharedSheetControls {
   padding: 12px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0a0f0e;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0b1120;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -9328,8 +9328,8 @@
 
 .sharedSheetCard {
   border-radius: 10px;
-  background: #0a0f0e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0b1120;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -9385,8 +9385,8 @@
 .sharedSheetStopBtn {
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #101716;
-  color: #f0fdfa;
+  background: #162036;
+  color: #ffffff;
   border-radius: 7px;
   padding: 5px 9px;
   font-family: inherit;
@@ -9470,18 +9470,18 @@
   }
 }
 
-/* Desktop Save to Folder & Auto-Save (Rail) */
+/* Desktop Save to Folder & Auto-Save (Rail · Concept A: Tactile Conduit) */
 .folderPickBtn {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 9px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.025);
-  color: #e2e8e6;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #111918;
+  color: #f2f5f4;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
@@ -9492,8 +9492,20 @@
 .folderPickLeft {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   min-width: 0;
+}
+
+.folderIconBadge {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(20, 184, 166, 0.14);
+  color: #2dd4bf;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .folderPickText {
@@ -9511,29 +9523,40 @@
 
 .folderPickSub {
   font-size: 11px;
-  color: #869693;
-  line-height: 1.25;
+  color: #8a9996;
+  line-height: 1.3;
+}
+
+.folderProPill,
+.folderChoosePill {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.08);
 }
 
 .folderProPill {
-  flex-shrink: 0;
-  padding: 2px 7px;
   border-radius: 999px;
+  padding: 2px 7px;
   font-size: 10.5px;
   font-weight: 600;
-  color: #2dd4bf;
   background: rgba(20, 184, 166, 0.14);
   border: 1px solid rgba(45, 212, 191, 0.25);
 }
 
 .folderCard {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.025);
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #111918;
   min-width: 0;
 }
 
@@ -9545,24 +9568,32 @@
   min-width: 0;
 }
 
-.folderTitleWrap {
-  display: flex;
+.folderPill {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  padding: 3px 8px 3px 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.055);
   color: #f2f5f4;
 }
 
 .folderStatusDot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: #2dd4bf;
   flex-shrink: 0;
 }
 
+.folderStatusDotWarn {
+  background: #f59e0b;
+}
+
 .folderName {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: #f2f5f4;
   overflow: hidden;
@@ -9581,16 +9612,11 @@
 .folderLinkBtn {
   border: 0;
   background: transparent;
-  padding: 0;
+  padding: 2px 3px;
   font-family: inherit;
   font-size: 11px;
-  color: #869693;
+  color: #8a9996;
   cursor: pointer;
-}
-
-.folderReconnectRow {
-  display: flex;
-  align-items: center;
 }
 
 .folderReconnectBtn {
@@ -9601,52 +9627,64 @@
   gap: 6px;
   padding: 7px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(45, 212, 191, 0.35);
+  border: 1px solid rgba(45, 212, 191, 0.28);
   background: rgba(20, 184, 166, 0.14);
-  color: #5eead4;
+  color: #2dd4bf;
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.folderToggleRow {
+.folderSwitchRow {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  cursor: pointer;
-  min-width: 0;
-}
-
-.folderToggleRow input[type='checkbox'] {
-  margin-top: 2px;
-  accent-color: #14b8a6;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.folderToggleNested {
-  padding-left: 14px;
-}
-
-.folderToggleCopy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   min-width: 0;
 }
 
 .folderToggleLabel {
   font-size: 12px;
   font-weight: 500;
-  color: #e2e8e6;
+  color: #e4eae8;
   line-height: 1.25;
+  min-width: 0;
 }
 
-.folderToggleSub {
-  font-size: 11px;
-  color: #869693;
-  line-height: 1.3;
+.folderSwitch {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.folderSwitch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #c8d3d0;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+}
+
+.folderSwitch[aria-checked='true'] {
+  background: #14b8a6;
+  border-color: rgba(45, 212, 191, 0.45);
+}
+
+.folderSwitch[aria-checked='true']::after {
+  transform: translateX(13px);
+  background: #061311;
 }
 
 .folderProgressRow {
@@ -9655,13 +9693,13 @@
   justify-content: space-between;
   gap: 8px;
   padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
   min-width: 0;
 }
 
 .folderProgressText {
   font-size: 11px;
-  color: #5eead4;
+  color: #2dd4bf;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -9682,6 +9720,21 @@
   cursor: pointer;
 }
 
+.folderProgressLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.folderProgressFill {
+  height: 100%;
+  background: #2dd4bf;
+  transition: width 160ms ease;
+}
+
 .folderErrorText {
   font-size: 11px;
   color: #fca5a5;
@@ -9691,12 +9744,12 @@
 
 @media (hover: hover) {
   .folderPickBtn:hover {
-    background: rgba(255, 255, 255, 0.05);
-    border-color: rgba(45, 212, 191, 0.35);
+    background: #16201f;
+    border-color: rgba(45, 212, 191, 0.28);
   }
 
   .folderLinkBtn:hover {
-    color: #e2e8e6;
+    color: #f2f5f4;
   }
 
   .folderReconnectBtn:hover {

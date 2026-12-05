@@ -1,7 +1,7 @@
 'use client';
 
 import { memo } from 'react';
-import { FolderDown, FolderSync, RefreshCw, X } from 'lucide-react';
+import { FolderDown, FolderSync, X } from 'lucide-react';
 import { useWorkspaceFolderSync } from '@/lib/mvp/workspace-client-store';
 import styles from '@/app/app/Workspace.module.css';
 
@@ -27,19 +27,28 @@ export const DesktopFolderSyncCard = memo(function DesktopFolderSyncCard({
           onClick={() => void folderSync.pickFolder()}
         >
           <span className={styles.folderPickLeft}>
-            <FolderSync size={14} aria-hidden="true" />
+            <span className={styles.folderIconBadge} aria-hidden="true">
+              <FolderSync size={14} />
+            </span>
             <span className={styles.folderPickText}>
               <span className={styles.folderPickTitle}>Save to folder</span>
-              <span className={styles.folderPickSub}>Pick a local folder</span>
+              <span className={styles.folderPickSub}>Auto-save to your PC</span>
             </span>
           </span>
-          {plan !== 'pro' && <span className={styles.folderProPill}>Pro</span>}
+          {plan !== 'pro' ? (
+            <span className={styles.folderProPill}>Pro</span>
+          ) : (
+            <span className={styles.folderChoosePill}>Choose</span>
+          )}
         </button>
       ) : config.permission !== 'granted' ? (
         <div className={styles.folderCard}>
           <div className={styles.folderHeader}>
-            <span className={styles.folderTitleWrap}>
-              <FolderDown size={14} aria-hidden="true" />
+            <span className={styles.folderPill}>
+              <span
+                className={`${styles.folderStatusDot} ${styles.folderStatusDotWarn}`}
+                aria-hidden="true"
+              />
               <span className={styles.folderName} title={config.folderName}>
                 {config.folderName}
               </span>
@@ -52,21 +61,19 @@ export const DesktopFolderSyncCard = memo(function DesktopFolderSyncCard({
               Remove
             </button>
           </div>
-          <div className={styles.folderReconnectRow}>
-            <button
-              type="button"
-              className={styles.folderReconnectBtn}
-              onClick={() => void folderSync.reconnectFolder()}
-            >
-              <RefreshCw size={12} aria-hidden="true" />
-              <span>Reconnect folder</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            className={styles.folderReconnectBtn}
+            onClick={() => void folderSync.reconnectFolder()}
+          >
+            <FolderDown size={13} aria-hidden="true" />
+            <span>Reconnect folder</span>
+          </button>
         </div>
       ) : (
         <div className={styles.folderCard}>
           <div className={styles.folderHeader}>
-            <span className={styles.folderTitleWrap}>
+            <span className={styles.folderPill}>
               <span className={styles.folderStatusDot} aria-hidden="true" />
               <span className={styles.folderName} title={config.folderName}>
                 {config.folderName}
@@ -85,52 +92,59 @@ export const DesktopFolderSyncCard = memo(function DesktopFolderSyncCard({
                 className={styles.folderLinkBtn}
                 onClick={() => void folderSync.disconnectFolder()}
               >
-                Disconnect
+                Unlink
               </button>
             </span>
           </div>
 
-          <label className={styles.folderToggleRow}>
-            <input
-              type="checkbox"
-              checked={config.autoSaveIncoming}
-              onChange={(e) => void folderSync.setAutoSaveIncoming(e.currentTarget.checked)}
+          <div className={styles.folderSwitchRow}>
+            <span className={styles.folderToggleLabel}>Auto-save new files</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={config.autoSaveIncoming}
+              aria-label="Auto-save new files"
+              className={styles.folderSwitch}
+              onClick={() => void folderSync.setAutoSaveIncoming(!config.autoSaveIncoming)}
             />
-            <span className={styles.folderToggleCopy}>
-              <span className={styles.folderToggleLabel}>Auto-save incoming drops</span>
-              <span className={styles.folderToggleSub}>
-                Saves new files from your other devices while this tab is open.
-              </span>
-            </span>
-          </label>
+          </div>
 
           {config.autoSaveIncoming && (
-            <label className={`${styles.folderToggleRow} ${styles.folderToggleNested}`}>
-              <input
-                type="checkbox"
-                checked={config.autoConvertHeicToJpg}
-                onChange={(e) => void folderSync.setAutoConvertHeicToJpg(e.currentTarget.checked)}
+            <div className={styles.folderSwitchRow}>
+              <span className={styles.folderToggleLabel}>Save HEIC photos as JPG</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config.autoConvertHeicToJpg}
+                aria-label="Save HEIC photos as JPG"
+                className={styles.folderSwitch}
+                onClick={() => void folderSync.setAutoConvertHeicToJpg(!config.autoConvertHeicToJpg)}
               />
-              <span className={styles.folderToggleCopy}>
-                <span className={styles.folderToggleLabel}>Convert HEIC → JPG automatically</span>
-              </span>
-            </label>
+            </div>
           )}
 
           {autoSaveState.status === 'saving' && autoSaveState.activeFileName && (
-            <div className={styles.folderProgressRow}>
-              <span className={styles.folderProgressText} title={autoSaveState.activeFileName}>
-                Saving {autoSaveState.activeFileName} ({autoSaveState.progressPct}%)…
-              </span>
-              <button
-                type="button"
-                className={styles.folderCancelBtn}
-                aria-label="Cancel folder save"
-                onClick={folderSync.cancelActiveSave}
-              >
-                <X size={12} aria-hidden="true" />
-              </button>
-            </div>
+            <>
+              <div className={styles.folderProgressRow}>
+                <span className={styles.folderProgressText} title={autoSaveState.activeFileName}>
+                  Saving {autoSaveState.activeFileName} · {autoSaveState.progressPct}%
+                </span>
+                <button
+                  type="button"
+                  className={styles.folderCancelBtn}
+                  aria-label="Cancel folder save"
+                  onClick={folderSync.cancelActiveSave}
+                >
+                  <X size={12} aria-hidden="true" />
+                </button>
+              </div>
+              <div className={styles.folderProgressLine} aria-hidden="true">
+                <div
+                  className={styles.folderProgressFill}
+                  style={{ width: `${Math.max(4, Math.min(100, autoSaveState.progressPct))}%` }}
+                />
+              </div>
+            </>
           )}
 
           {autoSaveState.status === 'error' && autoSaveState.error && (
