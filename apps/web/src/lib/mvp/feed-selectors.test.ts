@@ -8,6 +8,7 @@ import {
   getDateGroupLabel,
   getLinkPreviewInfo,
   getPreviewKind,
+  getPreviewSizeLimit,
   isSafeExternalOpenMime,
   sanitizePreviewBlobMime,
   type DecryptedFeedItem,
@@ -51,6 +52,9 @@ describe('mvp feed-selectors', () => {
     assert.equal(formatStorageBytes(1.5 * 1024 ** 3), '1.50 GB');
     assert.equal(getPreviewKind(makeItem({ title: 'clip.MOV', kind: 'media' })), 'video');
     assert.equal(getPreviewKind(makeItem({ title: 'photo.heic', kind: 'media' })), 'image');
+    assert.equal(getPreviewKind(makeItem({ title: 'voice-memo.m4a', kind: 'file' })), 'audio');
+    assert.equal(getPreviewKind(makeItem({ title: 'track', kind: 'file', mimeType: 'audio/mpeg' })), 'audio');
+    assert.equal(getPreviewSizeLimit('audio'), 100 * 1024 * 1024);
     assert.equal(getPreviewKind(makeItem({ title: 'spec.pdf', kind: 'file' })), 'pdf');
   });
 

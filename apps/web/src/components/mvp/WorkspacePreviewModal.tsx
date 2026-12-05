@@ -18,8 +18,7 @@ import {
   Info,
   Link2,
   Lock,
-  Maximize2,
-  Minimize2,
+  Music,
   X,
 } from 'lucide-react';
 import {
@@ -72,6 +71,7 @@ function renderFilmstripIcon(item: DecryptedFeedItem) {
   const kind = getPreviewKind(item);
   if (kind === 'image') return <ImageIcon size={14} aria-hidden="true" />;
   if (kind === 'video') return <Film size={14} aria-hidden="true" />;
+  if (kind === 'audio') return <Music size={14} aria-hidden="true" />;
   if (kind === 'text') return <FileCode2 size={14} aria-hidden="true" />;
   return <FileText size={14} aria-hidden="true" />;
 }
@@ -110,7 +110,6 @@ export function WorkspacePreviewModal({
   onDownload,
   onRetryStream,
 }: WorkspacePreviewModalProps) {
-  const [zoomed, setZoomed] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [chromeHidden, setChromeHidden] = useState(false);
   const [mediaDims, setMediaDims] = useState<string | null>(null);
@@ -151,8 +150,6 @@ export function WorkspacePreviewModal({
     isSafeExternalOpenMime(previewItem?.meta.mimeType, previewItem?.meta.fileName || previewItem?.meta.title);
   const openHref = isLink ? (linkInfo?.safeHref ?? undefined) : canOpenBlob ? url : undefined;
 
-  const canZoomImage =
-    pKind === 'image' && Boolean(url) && !previewLoading && !isTooLargeToPreview && !mediaError;
   const displayName = previewItem?.meta.fileName || previewItem?.meta.title || 'Preview';
   const resolvedSender = senderLabel || previewItem?.meta.senderLabel || 'This device';
   const resolvedDotColor = senderDotColor || '#5eead4';
@@ -162,7 +159,6 @@ export function WorkspacePreviewModal({
 
   // Reset per-item transient state when switching items
   useEffect(() => {
-    setZoomed(false);
     setMediaDims(null);
     setCopiedText(false);
     setMediaError(false);
@@ -247,7 +243,7 @@ export function WorkspacePreviewModal({
     };
   }, [isOpened]);
 
-  // Keyboard shortcuts: ←/→ step, Z zoom 1:1, I toggle Details
+  // Keyboard shortcuts: ←/→ step, I toggle Details
   useEffect(() => {
     if (!previewItem) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -257,15 +253,12 @@ export function WorkspacePreviewModal({
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
         return;
       }
-      if (e.key === 'ArrowLeft' && tag !== 'VIDEO' && previewableCount > 1) {
+      if (e.key === 'ArrowLeft' && tag !== 'VIDEO' && tag !== 'AUDIO' && previewableCount > 1) {
         e.preventDefault();
         onStep(-1);
-      } else if (e.key === 'ArrowRight' && tag !== 'VIDEO' && previewableCount > 1) {
+      } else if (e.key === 'ArrowRight' && tag !== 'VIDEO' && tag !== 'AUDIO' && previewableCount > 1) {
         e.preventDefault();
         onStep(1);
-      } else if ((e.key === 'z' || e.key === 'Z') && canZoomImage) {
-        e.preventDefault();
-        setZoomed((curr) => !curr);
       } else if (e.key === 'i' || e.key === 'I') {
         e.preventDefault();
         setDetailsOpen((curr) => {
@@ -277,7 +270,7 @@ export function WorkspacePreviewModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canZoomImage, onStep, previewItem, previewableCount]);
+  }, [onStep, previewItem, previewableCount]);
 
   const handleCopyText = useCallback(async () => {
     if (!previewText) return;
@@ -298,12 +291,12 @@ export function WorkspacePreviewModal({
 
   const handleTouchStart = useCallback(
     (e: React.TouchEvent<HTMLDivElement>) => {
-      if (zoomed || e.touches.length !== 1) {
+      if (e.touches.length !== 1) {
         touchStartRef.current = null;
         return;
       }
       const targetEl = e.target as HTMLElement | null;
-      if (targetEl?.closest('video, iframe')) {
+      if (targetEl?.closest('video, audio, iframe')) {
         touchStartRef.current = null;
         return;
       }
@@ -315,14 +308,14 @@ export function WorkspacePreviewModal({
       const touch = e.touches[0];
       touchStartRef.current = { x: touch.clientX, y: touch.clientY };
     },
-    [zoomed]
+    []
   );
 
   const handleTouchEnd = useCallback(
     (e: React.TouchEvent<HTMLDivElement>) => {
       const start = touchStartRef.current;
       touchStartRef.current = null;
-      if (!start || zoomed || e.changedTouches.length !== 1) return;
+      if (!start || e.changedTouches.length !== 1) return;
       const touch = e.changedTouches[0];
       const dx = touch.clientX - start.x;
       const dy = touch.clientY - start.y;
@@ -332,7 +325,7 @@ export function WorkspacePreviewModal({
         onClose();
       }
     },
-    [onClose, onStep, previewableCount, zoomed]
+    [onClose, onStep, previewableCount]
   );
 
   const handleTouchCancel = useCallback(() => {
@@ -514,11 +507,7 @@ export function WorkspacePreviewModal({
                       <span>Preview unavailable. Use Save to download the file.</span>
                     </div>
                   ) : pKind === 'image' ? (
-                    <div
-                      className={`${styles.darkroomImageScroll} ${
-                        zoomed ? styles.darkroomImageScrollZoomed : ''
-                      }`}
-                    >
+                    <div className={styles.darkroomImageScroll}>
                       <img
                         src={url}
                         alt={displayName}
@@ -528,14 +517,32 @@ export function WorkspacePreviewModal({
                             setMediaDims(`${img.naturalWidth} × ${img.naturalHeight}`);
                           }
                         }}
-                        onError={() => {
-                          setZoomed(false);
-                          setMediaError(true);
+                        onError={() => setMediaError(true)}
+                        className={styles.darkroomImage}
+                      />
+                    </div>
+                  ) : pKind === 'audio' ? (
+                    <div className={styles.darkroomAudioCard}>
+                      <div className={styles.darkroomAudioIcon} aria-hidden="true">
+                        <Music size={24} />
+                      </div>
+                      <div className={styles.darkroomAudioTitle}>{displayName}</div>
+                      <div className={styles.darkroomAudioMeta}>{subtitleText}</div>
+                      <audio
+                        key={url}
+                        src={url}
+                        controls
+                        preload="metadata"
+                        className={styles.darkroomAudio}
+                        onLoadedMetadata={(e) => {
+                          const dur = e.currentTarget.duration;
+                          if (Number.isFinite(dur) && dur > 0) {
+                            const mins = Math.floor(dur / 60);
+                            const secs = String(Math.floor(dur % 60)).padStart(2, '0');
+                            setMediaDims(`${mins}:${secs}`);
+                          }
                         }}
-                        onClick={() => setZoomed((curr) => !curr)}
-                        className={`${styles.darkroomImage} ${
-                          zoomed ? styles.darkroomImageZoomed : ''
-                        }`}
+                        onError={() => setMediaError(true)}
                       />
                     </div>
                   ) : pKind === 'video' ? (
@@ -631,7 +638,7 @@ export function WorkspacePreviewModal({
                       </div>
                       <div className={styles.darkroomSpecCell}>
                         <span className={styles.darkroomSpecLabel}>
-                          {pKind === 'text' ? 'Length' : 'Dimensions'}
+                          {pKind === 'text' ? 'Length' : pKind === 'audio' ? 'Duration' : 'Dimensions'}
                         </span>
                         <span className={styles.darkroomSpecValue}>{computedDims}</span>
                       </div>
@@ -737,24 +744,6 @@ export function WorkspacePreviewModal({
                           <ChevronRight size={16} aria-hidden="true" />
                         </button>
                       </div>
-                    )}
-
-                    {canZoomImage && (
-                      <button
-                        type="button"
-                        className={`${styles.darkroomPillBtn} ${zoomed ? styles.darkroomBtnActive : ''}`}
-                        aria-pressed={zoomed}
-                        aria-label={zoomed ? 'Fit image to screen' : 'Zoom image 1:1'}
-                        title={zoomed ? 'Fit to screen (Z)' : 'Zoom 1:1 (Z)'}
-                        onClick={() => setZoomed((curr) => !curr)}
-                      >
-                        {zoomed ? (
-                          <Minimize2 size={14} aria-hidden="true" />
-                        ) : (
-                          <Maximize2 size={14} aria-hidden="true" />
-                        )}
-                        <span>{zoomed ? 'Fit' : '1:1'}</span>
-                      </button>
                     )}
 
                     {pKind === 'image' && url && !mediaError && (
