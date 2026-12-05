@@ -85,6 +85,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     active: boolean;
   } | null>(null);
   const [confirmClearCategory, setConfirmClearCategory] = useState<'media' | 'file' | 'link' | 'text' | null>(null);
+  const [manageDevices, setManageDevices] = useState(false);
+  const [manageStorage, setManageStorage] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -103,6 +105,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
       return () => window.cancelAnimationFrame(raf);
     }
     if (!qrModalOpen && wasOpen) {
+      setManageDevices(false);
+      setManageStorage(false);
       setConfirmClearCategory(null);
       setEditingDeviceId(null);
       setConfirmDisconnectId(null);
@@ -330,13 +334,33 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               <h2 id={devicesHeadingId} className={styles.mobileWsSectionTitle}>
                 Devices
               </h2>
-              <span className={styles.mobileWsSectionMeta}>
-                {devices.length} of {maxDevices} connected
-              </span>
+              <div className={styles.mobileSectionHeadRight}>
+                <span className={styles.mobileWsSectionMeta}>
+                  {devices.length} of {maxDevices} connected
+                </span>
+                {devices.length > 0 && (
+                  <button
+                    type="button"
+                    className={styles.mobileManageToggleBtn}
+                    aria-pressed={manageDevices}
+                    aria-label={manageDevices ? 'Done managing devices' : 'Manage devices'}
+                    onClick={() => {
+                      setManageDevices((prev) => !prev);
+                      setEditingDeviceId(null);
+                      setConfirmDisconnectId(null);
+                    }}
+                  >
+                    {manageDevices ? 'Done' : 'Manage'}
+                  </button>
+                )}
+              </div>
             </div>
 
             {devices.length > 0 && (
-              <div className={styles.mobileDevList}>
+              <div
+                className={styles.mobileDevList}
+                data-managing={manageDevices ? 'true' : undefined}
+              >
                 {orderDevicesCurrentFirst(devices, deviceId).map((dev) => {
                   const isCurrent = dev.id === deviceId;
                   const opt = deviceOptionMap.get(dev.id);
@@ -539,11 +563,27 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               <h2 id={storageHeadingId} className={styles.mobileWsSectionTitle}>
                 Storage
               </h2>
-              <span className={styles.mobileRetentionPill}>
-                {workspaceLimits.expiryDays === null
-                  ? 'Never expires'
-                  : `${workspaceLimits.expiryDays}-day expiry`}
-              </span>
+              <div className={styles.mobileSectionHeadRight}>
+                <span className={styles.mobileRetentionPill}>
+                  {workspaceLimits.expiryDays === null
+                    ? 'Never expires'
+                    : `${workspaceLimits.expiryDays}-day expiry`}
+                </span>
+                {totalItemsCount > 0 && onClearCategory && (
+                  <button
+                    type="button"
+                    className={styles.mobileManageToggleBtn}
+                    aria-pressed={manageStorage}
+                    aria-label={manageStorage ? 'Done managing storage' : 'Manage storage'}
+                    onClick={() => {
+                      setManageStorage((prev) => !prev);
+                      setConfirmClearCategory(null);
+                    }}
+                  >
+                    {manageStorage ? 'Done' : 'Manage'}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className={styles.mobileStorageHeroRow}>
@@ -598,7 +638,12 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               </div>
             )}
 
-            <div className={styles.mobileVaultList} role="list" aria-label="Storage by category">
+            <div
+              className={styles.mobileVaultList}
+              data-managing={manageStorage ? 'true' : undefined}
+              role="list"
+              aria-label="Storage by category"
+            >
               {categories.map((cat) => {
                 const isConfirmingClear = confirmClearCategory === cat.filter;
                 return (
@@ -608,11 +653,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                     data-confirming={isConfirmingClear ? 'true' : undefined}
                     role="listitem"
                   >
-                    <button
-                      type="button"
-                      className={styles.mobileVaultRowBtn}
-                      onClick={() => handleSelectFilter(cat.filter)}
-                    >
+                    <div className={styles.mobileVaultRowInfo}>
                       <span
                         className={`${styles.mobileVaultTileIcon} ${cat.mobileIconToneClass}`}
                         aria-hidden="true"
@@ -626,22 +667,19 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                           {formatStorageBytes(cat.bytes)}
                         </span>
                       </span>
-                    </button>
-                    <div className={styles.mobileVaultRowActions}>
-                      {cat.count > 0 && onClearCategory && (
-                        <button
-                          type="button"
-                          className={styles.mobileVaultClearIconBtn}
-                          data-confirm={isConfirmingClear ? 'true' : undefined}
-                          aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
-                          title={isConfirmingClear ? undefined : `Clear ${cat.label}`}
-                          onClick={() => handleClearCategoryClick(cat.filter)}
-                        >
-                          {isConfirmingClear ? 'Confirm?' : <Trash2 size={14} aria-hidden="true" />}
-                        </button>
-                      )}
-                      <ChevronRight size={13} className={styles.mobileVaultChevron} aria-hidden="true" />
                     </div>
+                    {cat.count > 0 && onClearCategory && (
+                      <button
+                        type="button"
+                        className={styles.mobileVaultClearIconBtn}
+                        data-confirm={isConfirmingClear ? 'true' : undefined}
+                        aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
+                        title={isConfirmingClear ? undefined : `Clear ${cat.label}`}
+                        onClick={() => handleClearCategoryClick(cat.filter)}
+                      >
+                        {isConfirmingClear ? 'Confirm?' : <Trash2 size={14} aria-hidden="true" />}
+                      </button>
+                    )}
                   </div>
                 );
               })}
