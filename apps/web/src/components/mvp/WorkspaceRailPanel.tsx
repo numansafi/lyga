@@ -153,13 +153,13 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
   useEffect(() => {
     if (!qrModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !editingDeviceId) {
+      if (e.key === 'Escape' && !editingDeviceId && !sharedSheetOpen) {
         onCloseQrModal();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [qrModalOpen, editingDeviceId, onCloseQrModal]);
+  }, [qrModalOpen, editingDeviceId, sharedSheetOpen, onCloseQrModal]);
 
   const maxDevices =
     workspaceLimits.plan === 'pro' ? PLANS.pro.maxDevices : PLANS.free.maxDevices;

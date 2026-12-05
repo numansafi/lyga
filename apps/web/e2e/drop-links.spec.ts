@@ -578,6 +578,35 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     await dialog.getByRole('button', { name: 'Close modal', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
+    // Shared links sheet on mobile: opens above the workspace screen, no overflow, 16px/44px, Escape closes only the sheet
+    await mobilePage.getByRole('button', { name: 'Open workspace devices and storage' }).click();
+    const wsScreen = mobilePage.getByRole('dialog', {
+      name: 'Workspace and devices',
+      includeHidden: true,
+    });
+    await expect(wsScreen).toHaveAttribute('data-open', 'true');
+    await wsScreen.getByRole('button', { name: /View all 1 shared links/i }).click();
+    const mobileSheet = mobilePage
+      .getByRole('dialog')
+      .filter({ has: mobilePage.getByRole('heading', { name: 'All shared links' }) });
+    await expect(mobileSheet).toBeVisible();
+
+    const sheetSearch = mobileSheet.getByLabel('Search shared links');
+    const searchFont = await sheetSearch.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(searchFont).toBeGreaterThanOrEqual(16);
+    const closeBox = await mobileSheet.getByRole('button', { name: 'Close shared links' }).boundingBox();
+    expect(closeBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const sheetBox = await mobileSheet.boundingBox();
+    expect(sheetBox?.width ?? 0).toBeLessThanOrEqual(390);
+    const sheetOverflow = await mobilePage.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(sheetOverflow).toBe(false);
+
+    await mobilePage.keyboard.press('Escape');
+    await expect(mobileSheet).toHaveCount(0);
+    await expect(wsScreen).toHaveAttribute('data-open', 'true');
+
     // Open mobile incognito context to verify /drop/[token]#key= layout & >=44px primary CTA
     const mobileIncogContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
