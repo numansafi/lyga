@@ -296,7 +296,7 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
       if (payload.formatVersion === 2 && effectiveKind === 'video') {
         setPreview({ kind: 'loading' });
         const totalChunks = payload.chunkCount || meta.totalChunks || 1;
-        const swUrl = await registerDropVideoStream(token, key, meta, totalChunks);
+        const swUrl = await registerDropVideoStream(token, key, { ...meta, sizeBytes }, totalChunks);
         if (cancelled) {
           if (swUrl) void unregisterVideoStream(`drop:${token}`);
           return;
@@ -438,7 +438,16 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
           overrideFileKey: key,
           resolveDownloadUrl: (refresh) => resolveDropDownloadUrl(token, Boolean(refresh)),
           streamRegistration: {
-            registerSwStream: () => registerDropDownloadStream(token, key, meta, totalChunks),
+            registerSwStream: async () => {
+              const swUrl = await registerDropDownloadStream(
+                token,
+                key,
+                { ...meta, sizeBytes: meta.sizeBytes ?? payload.sizeBytes },
+                totalChunks
+              );
+              if (swUrl) swRegisteredRef.current = true;
+              return swUrl;
+            },
           },
         });
         if (!result.streamedToDisk) {
@@ -620,9 +629,7 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
                   preload="metadata"
                   className={styles.previewVideo}
                   onError={() => {
-                    if (preview.isSwStream) {
-                      setPreview({ kind: 'none', reason: 'unavailable' });
-                    }
+                    setPreview({ kind: 'none', reason: 'unavailable' });
                   }}
                 />
               </div>
