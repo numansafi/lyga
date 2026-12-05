@@ -31,6 +31,7 @@ import {
   isSafeExternalOpenMime,
   type DecryptedFeedItem,
 } from '@/lib/mvp/feed-selectors';
+import { PdfPreview } from '@/components/mvp/PdfPreview';
 import styles from '@/app/app/Workspace.module.css';
 
 interface WorkspacePreviewModalProps {
@@ -439,6 +440,11 @@ export function WorkspacePreviewModal({
               <div className={styles.darkroomMain}>
                 <div
                   className={styles.darkroomStage}
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) {
+                      onClose();
+                    }
+                  }}
                   onTouchStart={handleTouchStart}
                   onTouchEnd={handleTouchEnd}
                   onTouchCancel={handleTouchCancel}
@@ -577,10 +583,9 @@ export function WorkspacePreviewModal({
                       previewItem.meta.mimeType,
                       previewItem.meta.fileName || previewItem.meta.title
                     ) ? (
-                    <iframe
-                      src={url}
-                      title={previewItem.meta.fileName || 'PDF preview'}
-                      className={styles.darkroomPdfFrame}
+                    <PdfPreview
+                      url={url}
+                      fileName={previewItem.meta.fileName || previewItem.meta.title}
                     />
                   ) : (
                     <div className={styles.darkroomStateCard}>
