@@ -42,6 +42,7 @@ import {
 import { useWorkspaceActions } from '@/lib/mvp/useWorkspaceActions';
 import { useWorkspaceComposerActions } from '@/lib/mvp/useWorkspaceComposerActions';
 import { useWorkspacePreview } from '@/lib/mvp/useWorkspacePreview';
+import { workspaceFetch } from '@/lib/mvp/client-auth';
 import {
   clearSharedDeviceSessionState,
   deleteWorkspaceKey,
@@ -298,7 +299,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const loadDropLinks = useCallback(async () => {
     try {
-      const res = await fetch('/api/mvp/drop-links', { cache: 'no-store' });
+      const res = await workspaceFetch('/api/mvp/drop-links', { cache: 'no-store' });
       if (!res.ok) return;
       const data = (await res.json()) as { dropLinks?: DropLinkSummary[] };
       if (Array.isArray(data.dropLinks)) {
@@ -331,9 +332,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     decryptedCacheRef,
     pendingDeleteRef,
     inFlightDeleteIdsRef,
-    onWorkspaceHydrated: () => {
-      void loadDropLinks();
-    },
+    onWorkspaceHydrated: loadDropLinks,
   });
 
   useEffect(() => {
@@ -796,6 +795,11 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const activeDropLinkItemIds = useMemo(
     () => new Set(dropLinks.map((d) => d.itemId)),
     [dropLinks]
+  );
+
+  const activeShareItemDropLinks = useMemo(
+    () => (shareItemTarget ? dropLinks.filter((dl) => dl.itemId === shareItemTarget.raw.id) : []),
+    [dropLinks, shareItemTarget]
   );
 
   const handleShareItem = useCallback(
@@ -1722,7 +1726,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         <CreateDropLinkModal
           opened={Boolean(shareItemTarget)}
           item={shareItemTarget}
-          activeDropLinks={dropLinks.filter((dl) => dl.itemId === shareItemTarget.raw.id)}
+          activeDropLinks={activeShareItemDropLinks}
           cryptoKey={cryptoKey}
           hkdfKey={hkdfKey}
           onClose={() => setShareItemTarget(null)}

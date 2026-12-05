@@ -111,6 +111,8 @@ export function useWorkspaceSync({
   const realtimeHandleRef = useRef<WorkspaceRealtimeHandle | null>(null);
   const workspaceIdRef = useRef(workspaceId);
   workspaceIdRef.current = workspaceId;
+  const onWorkspaceHydratedRef = useRef(onWorkspaceHydrated);
+  onWorkspaceHydratedRef.current = onWorkspaceHydrated;
   const consecutiveBackgroundFailuresRef = useRef(0);
   const lastEtagRef = useRef<string | null>(null);
   const mutationEpochRef = useRef(0);
@@ -243,7 +245,7 @@ export function useWorkspaceSync({
         );
         consecutiveBackgroundFailuresRef.current = 0;
         setErrorMsg(clearWorkspaceSyncError);
-        onWorkspaceHydrated?.();
+        onWorkspaceHydratedRef.current?.();
       } finally {
         setIsDecrypting?.(false);
       }
@@ -266,7 +268,6 @@ export function useWorkspaceSync({
       setUsedBytes,
       setUserEmail,
       setWorkspace,
-      onWorkspaceHydrated,
     ]
   );
 
