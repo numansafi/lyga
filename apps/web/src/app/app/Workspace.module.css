@@ -9847,6 +9847,36 @@
   color: #ffffff;
 }
 
+:global([data-workspace-theme='light']) .appShell ::selection {
+  background: rgba(17, 94, 89, 0.2);
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .storageCategoriesChevron {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .mobileVaultTileLabel {
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .mobileVaultRowStats {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .mobileVaultTrack {
+  background: var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .folderSwitch[aria-checked='true'] {
+  background: var(--light-ws-spruce);
+  border-color: var(--light-ws-spruce-hover);
+}
+
+:global([data-workspace-theme='light']) .folderSwitch[aria-checked='true']::after {
+  background: #ffffff;
+}
+
 :global([data-workspace-theme='light']) .initialLoadingShell,
 :global([data-workspace-theme='light']) .appShell,
 :global([data-workspace-theme='light']) .chatPane,
@@ -9952,9 +9982,44 @@
 }
 
 :global([data-workspace-theme='light']) .bubbleIn .attachmentSub,
+:global([data-workspace-theme='light']) .bubbleIn .bubbleTime,
 :global([data-workspace-theme='light']) .msgTimestamp,
-:global([data-workspace-theme='light']) .daySeparatorLabel {
-  color: var(--light-ws-text-muted);
+:global([data-workspace-theme='light']) .daySeparatorLabel,
+:global([data-workspace-theme='light']) .metaDot {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .bubbleIn .attachmentName,
+:global([data-workspace-theme='light']) .bubbleIn .linkPreviewUrl,
+:global([data-workspace-theme='light']) .bubbleIn .linkPreviewMeta {
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .bubbleIn .linkPreviewHostRow {
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .bubbleIn .bubbleIconBtn {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .bubbleIn .bubbleIconBtnPrimary {
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .bubbleIn .bubbleIconBtnPrimary:hover:not(:disabled) {
+  background: var(--light-ws-spruce-tint);
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .bubbleIn .bubbleIconBtn:hover:not(:disabled) {
+  background: var(--light-ws-hover);
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .bubbleIn .fileIconWrap {
+  background: var(--light-ws-spruce-tint);
+  color: var(--light-ws-spruce);
 }
 
 :global([data-workspace-theme='light']) .bubbleOut .attachmentSub,
@@ -10008,8 +10073,9 @@
 }
 
 :global([data-workspace-theme='light']) .sendBtn:disabled {
-  background: #dce5e2;
-  color: #6b7f7b;
+  background: var(--light-ws-spruce);
+  color: #ffffff;
+  opacity: 0.52;
   box-shadow: none;
 }
 
@@ -10054,6 +10120,12 @@
   background: var(--light-ws-surface);
   border-color: var(--light-ws-border);
   color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .actionIconBtn.actionPrimaryBtn {
+  background: var(--light-ws-spruce);
+  border-color: var(--light-ws-spruce-hover);
+  color: #ffffff;
 }
 
 :global([data-workspace-theme='light']) .commandControlBtnActive,
@@ -10137,9 +10209,9 @@
 }
 
 :global([data-workspace-theme='light']) .attachBtn {
-  background: var(--light-ws-well);
-  border-color: var(--light-ws-border);
-  color: var(--light-ws-text);
+  background: var(--light-ws-spruce-tint);
+  border-color: var(--light-ws-border-strong);
+  color: var(--light-ws-spruce);
 }
 
 /* Right Rail, Devices, Storage, Folder Sync, Shared Links & Footer */
@@ -10162,12 +10234,23 @@
   background: var(--light-ws-border);
 }
 
+:global([data-workspace-theme='light']) .railFooterBtn,
+:global([data-workspace-theme='light']) .mobilePairCornerBar,
+:global([data-workspace-theme='light']) .mobilePairCornerBtn,
+:global([data-workspace-theme='light']) .mobilePairCornerCopyBtn,
+:global([data-workspace-theme='light']) .mobilePairLinkQuickBtn,
+:global([data-workspace-theme='light']) .qrToggleBtn,
+:global([data-workspace-theme='light']) .qrCopyLinkBtn {
+  background: var(--light-ws-spruce-tint);
+  border-color: var(--light-ws-border-strong);
+  color: var(--light-ws-spruce);
+}
+
 :global([data-workspace-theme='light']) .accountTriggerBtn,
 :global([data-workspace-theme='light']) .avatarSquircle,
 :global([data-workspace-theme='light']) .deviceRow,
 :global([data-workspace-theme='light']) .connectedDevRow,
 :global([data-workspace-theme='light']) .mobileVaultRow,
-:global([data-workspace-theme='light']) .railFooterBtn,
 :global([data-workspace-theme='light']) .folderCard,
 :global([data-workspace-theme='light']) .folderPickBtn,
 :global([data-workspace-theme='light']) .folderPill,
@@ -10176,12 +10259,6 @@
 :global([data-workspace-theme='light']) .qrCard,
 :global([data-workspace-theme='light']) .sharedLinkRow,
 :global([data-workspace-theme='light']) .storageCategoryRow,
-:global([data-workspace-theme='light']) .mobilePairCornerBar,
-:global([data-workspace-theme='light']) .mobilePairCornerBtn,
-:global([data-workspace-theme='light']) .mobilePairCornerCopyBtn,
-:global([data-workspace-theme='light']) .mobilePairLinkQuickBtn,
-:global([data-workspace-theme='light']) .qrToggleBtn,
-:global([data-workspace-theme='light']) .qrCopyLinkBtn,
 :global([data-workspace-theme='light']) .mobileSafetyBtn {
   background: var(--light-ws-well);
   border-color: var(--light-ws-border);
@@ -10200,6 +10277,8 @@
 :global([data-workspace-theme='light']) .folderName,
 :global([data-workspace-theme='light']) .folderPickTitle,
 :global([data-workspace-theme='light']) .sharedLinkTitle,
+:global([data-workspace-theme='light']) .sharedLinksToggle,
+:global([data-workspace-theme='light']) .sharedLinksToggleLeft,
 :global([data-workspace-theme='light']) .mobileQrCopyTitle,
 :global([data-workspace-theme='light']) .qrTitle,
 :global([data-workspace-theme='light']) .relayRatio {
@@ -10219,12 +10298,15 @@
 :global([data-workspace-theme='light']) .accountPopMetaSub,
 :global([data-workspace-theme='light']) .folderPickSub,
 :global([data-workspace-theme='light']) .folderToggleLabel,
-:global([data-workspace-theme='light']) .folderLinkBtn,
 :global([data-workspace-theme='light']) .folderCancelBtn,
 :global([data-workspace-theme='light']) .sharedLinkMeta,
 :global([data-workspace-theme='light']) .sharedDownloadStat,
 :global([data-workspace-theme='light']) .sharedLinksEmpty {
   color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .folderLinkBtn {
+  color: var(--light-ws-spruce);
 }
 
 :global([data-workspace-theme='light']) .accountTriggerPlanBadgePro,
@@ -10254,7 +10336,31 @@
   color: #065f46;
 }
 
+:global([data-workspace-theme='light']) .mobileDevActions,
+:global([data-workspace-theme='light']) .mobileWorkspaceScreen .mobileDevActions {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, var(--light-ws-surface) 24%);
+}
+
+:global([data-workspace-theme='light']) .deviceIconBtn {
+  color: var(--light-ws-text-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global([data-workspace-theme='light']) .deviceIconBtn:hover {
+    background: var(--light-ws-spruce-tint);
+    color: var(--light-ws-spruce);
+  }
+}
+
 /* Popovers, Sheets & Portaled Modals */
+:global([data-workspace-theme='light']) .accountPopover {
+  box-shadow: 0 12px 32px rgba(15, 31, 28, 0.12), 0 2px 8px rgba(15, 31, 28, 0.06);
+}
+
+:global([data-workspace-theme='light']) .accountPopBtn:focus-visible {
+  outline: 2px solid var(--light-ws-spruce);
+  outline-offset: -2px;
+}
 :global([data-workspace-theme='light']) .accountPopover,
 :global([data-workspace-theme='light']) .attachMenu,
 :global([data-workspace-theme='light']) .darkModalContent,
