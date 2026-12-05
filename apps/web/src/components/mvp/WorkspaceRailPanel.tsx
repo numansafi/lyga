@@ -12,6 +12,7 @@ import {
   FileText,
   Image as ImageIcon,
   Link2,
+  Lock,
   Monitor,
   Pencil,
   QrCode,
@@ -659,50 +660,53 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
             </div>
           </section>
 
-          {workspaceLimits.plan === 'pro' && (
-            <section className={styles.mobileWsSection} aria-label="Vault backup and export">
-              <div className={styles.mobileSafetyActions}>
-                <button
-                  type="button"
-                  className={styles.mobileSafetyBtn}
-                  disabled={!desktopMenuProps.pairUrl}
-                  onClick={desktopMenuProps.onCopyRecoveryLink}
-                >
-                  {desktopMenuProps.recoveryCopied ? (
-                    <Check size={14} aria-hidden="true" />
-                  ) : (
-                    <ShieldCheck size={14} className={styles.mobileSafetyShieldIcon} aria-hidden="true" />
-                  )}
-                  <span>
-                    {desktopMenuProps.recoveryCopied
-                      ? 'Copied'
-                      : desktopMenuProps.recoveryBackedUp
-                        ? 'Key backed up'
-                        : 'Backup key'}
-                  </span>
-                  {!desktopMenuProps.recoveryBackedUp && !desktopMenuProps.recoveryCopied && (
-                    <span className={styles.mobileSafetyWarnDot} aria-hidden="true" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className={styles.mobileSafetyBtn}
-                  disabled={desktopMenuProps.itemsCount === 0 || desktopMenuProps.exportingZip}
-                  onClick={() => {
-                    if (isMobileOverlay) onCloseQrModal();
-                    desktopMenuProps.onExportZip();
-                  }}
-                >
-                  <Archive size={14} aria-hidden="true" />
-                  <span>{desktopMenuProps.exportingZip ? 'Exporting…' : 'Export ZIP'}</span>
-                </button>
-              </div>
-            </section>
-          )}
         </div>
       </div>
     );
   };
+
+  const renderWorkspaceFooter = (isMobileOverlay: boolean) => (
+    <div className={`${styles.railFooter} ${isMobileOverlay ? styles.workspaceFooterMobile : ''}`}>
+      <div className={styles.railFooterE2ee}>
+        <span
+          className={styles.railFooterBadge}
+          title="AES-256-GCM End-to-End Encrypted · Zero-knowledge"
+        >
+          <Lock size={11} aria-hidden="true" />
+          <span>End-to-end encrypted</span>
+        </span>
+      </div>
+      {workspaceLimits.plan === 'pro' && (
+        <div className={styles.railFooterActions}>
+          <button
+            type="button"
+            className={styles.railFooterBtn}
+            disabled={!desktopMenuProps.pairUrl}
+            onClick={desktopMenuProps.onCopyRecoveryLink}
+          >
+            {desktopMenuProps.recoveryCopied ? (
+              <Check size={12} aria-hidden="true" />
+            ) : (
+              <ShieldCheck size={12} aria-hidden="true" />
+            )}
+            <span>{desktopMenuProps.recoveryCopied ? 'Copied' : 'Backup key'}</span>
+          </button>
+          <button
+            type="button"
+            className={styles.railFooterBtn}
+            disabled={desktopMenuProps.itemsCount === 0 || desktopMenuProps.exportingZip}
+            onClick={() => {
+              if (isMobileOverlay) onCloseQrModal();
+              desktopMenuProps.onExportZip();
+            }}
+          >
+            <Archive size={12} aria-hidden="true" />
+            <span>{desktopMenuProps.exportingZip ? 'Exporting…' : 'Export ZIP'}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
 
   const renderMobileWorkspace = () => {
     if (!isCompactViewport) return null;
@@ -746,6 +750,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
         </nav>
 
         <div className={styles.mobileWsScroll}>{renderWorkspaceBody(true)}</div>
+        {renderWorkspaceFooter(true)}
       </section>
     );
   };
@@ -757,6 +762,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
           <WorkspaceAccountMenu {...desktopMenuProps} showLabel />
         </div>
         <div className={styles.railBody}>{renderWorkspaceBody(false)}</div>
+        {renderWorkspaceFooter(false)}
       </aside>
 
       {renderMobileWorkspace()}

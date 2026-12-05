@@ -4316,7 +4316,34 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
-  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  padding-bottom: 16px;
+}
+
+.workspaceFooterMobile {
+  padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+}
+
+.workspaceFooterMobile .railFooterBtn {
+  min-height: 44px;
+  font-size: 13px;
+  border-radius: 11px;
+}
+
+.workspaceFooterMobile .railFooterE2ee {
+  font-size: 12px;
+}
+
+/* Edit / Remove only appear on hover (or keyboard focus) where hover exists; always visible on touch */
+@media (hover: hover) and (pointer: fine) {
+  .mobileDevActions {
+    opacity: 0;
+    transition: opacity 140ms var(--ease-out);
+  }
+
+  .mobileDevRow:hover .mobileDevActions,
+  .mobileDevRow:focus-within .mobileDevActions {
+    opacity: 1;
+  }
 }
 
 .mobileWsGrid {
@@ -4374,7 +4401,7 @@
 }
 
 .mobileWsSectionMeta {
-  font-family: var(--font-mono), monospace;
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--dark-text-muted);
@@ -4781,7 +4808,7 @@
 }
 
 .mobileStorageHeroNum {
-  font-family: var(--font-mono), monospace;
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
   font-size: 22px;
   font-weight: 700;
@@ -4790,7 +4817,7 @@
 }
 
 .mobileStorageHeroOf {
-  font-family: var(--font-mono), monospace;
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
   font-size: 13px;
   color: var(--dark-text-muted);
@@ -4798,7 +4825,7 @@
 }
 
 .mobileStoragePct {
-  font-family: var(--font-mono), monospace;
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--dark-text-soft);
@@ -4978,7 +5005,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 6px;
-  font-family: var(--font-mono), monospace;
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--dark-text-muted);
