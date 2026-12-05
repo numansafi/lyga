@@ -8,7 +8,7 @@ import {
 import type { DecryptedItemMeta } from './crypto.ts';
 
 export type TabFilter = 'all' | FeedItemKind;
-export type PreviewKind = 'image' | 'video' | 'pdf' | 'text' | null;
+export type PreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | null;
 export type SortMode = 'newest' | 'oldest' | 'largest';
 
 export interface DecryptedFeedItem {
@@ -35,6 +35,7 @@ export interface LinkPreviewInfo {
 
 export const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'avif', 'heic', 'heif']);
 export const VIDEO_EXTS = new Set(['mp4', 'mov', 'webm', 'm4v']);
+export const AUDIO_EXTS = new Set(['mp3', 'm4a', 'wav', 'ogg', 'flac', 'aac', 'opus', 'weba']);
 const TEXT_EXTS = new Set([
   'txt',
   'md',
@@ -125,6 +126,7 @@ export function getPreviewKind(item: DecryptedFeedItem): PreviewKind {
   const ext = getFileExtension(item.meta.fileName || item.meta.title);
   if (mime.startsWith('image/') || IMAGE_EXTS.has(ext)) return 'image';
   if (mime.startsWith('video/') || VIDEO_EXTS.has(ext)) return 'video';
+  if (mime.startsWith('audio/') || AUDIO_EXTS.has(ext)) return 'audio';
   if (mime === 'application/pdf' || ext === 'pdf') return 'pdf';
   if (mime.startsWith('text/') || mime === 'application/json' || TEXT_EXTS.has(ext)) return 'text';
   return null;

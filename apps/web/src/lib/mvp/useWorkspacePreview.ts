@@ -316,6 +316,23 @@ export function useWorkspacePreview({
     [getDecryptedBlobUrl, hkdfKey, setErrorMsg]
   );
 
+  const retryVideoStream = useCallback(
+    async (item: DecryptedFeedItem) => {
+      if (previewUrlsRef.current[item.raw.id]?.startsWith('/sw-preview/')) {
+        delete previewUrlsRef.current[item.raw.id];
+        setPreviewUrls((curr) => {
+          if (!curr[item.raw.id]?.startsWith('/sw-preview/')) return curr;
+          const next = { ...curr };
+          delete next[item.raw.id];
+          return next;
+        });
+      }
+      await unregisterVideoStream(item.raw.id);
+      await handlePreview(item);
+    },
+    [handlePreview]
+  );
+
   const previewableItems = useMemo(
     () =>
       items.filter((it) => {
@@ -356,6 +373,7 @@ export function useWorkspacePreview({
     getDecryptedBlobUrl,
     requestThumbnail,
     handlePreview,
+    retryVideoStream,
     previewableItems,
     previewIndex,
     stepPreview,

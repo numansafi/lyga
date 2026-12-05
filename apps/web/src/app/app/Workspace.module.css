@@ -4119,56 +4119,6 @@
   gap: 12px;
 }
 
-.previewLoadingBox {
-  min-height: 180px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: #ccfbf1;
-  font-size: 13px;
-}
-
-.previewMedia {
-  width: 100%;
-  max-height: 68dvh;
-  object-fit: contain;
-  border-radius: 10px;
-  background: #041412;
-}
-
-.previewVideo {
-  width: 100%;
-  max-height: 68dvh;
-  border-radius: 10px;
-  background: #000000;
-}
-
-.previewFrame {
-  width: 100%;
-  height: 65dvh;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  background: #ffffff;
-}
-
-.previewCode {
-  margin: 0;
-  padding: 12px;
-  max-height: 60dvh;
-  overflow: auto;
-  border-radius: 10px;
-  background: #0a0f0e;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e6fff9;
-  font-family: var(--font-mono), monospace;
-  font-size: 12.5px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
 .previewFooter {
   display: flex;
   align-items: center;
@@ -4222,17 +4172,791 @@
   padding-top: 16px;
 }
 
-.previewNavGroup,
-.previewActionsGroup {
+/* Darkroom Loupe full-viewport preview overlay */
+.darkroomModalRoot {
+  --modal-padding: 0px;
+}
+
+.darkroomModalInner {
+  padding: 0;
+}
+
+.darkroomModalContent {
+  width: 100vw;
+  max-width: 100vw;
+  height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
+  margin: 0;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  background: rgba(5, 8, 7, 0.94);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  color: #f0fdfa;
+}
+
+.darkroomModalBody {
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+.darkroomShell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: transparent;
+}
+
+.darkroomTopBar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) 20px 10px;
+  background: transparent;
+  transition: opacity 180ms ease;
+}
+
+@media (max-width: 768px) {
+  .darkroomTopBar {
+    padding: calc(10px + env(safe-area-inset-top)) 14px 8px;
+  }
+}
+
+.darkroomIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.darkroomDeviceDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.darkroomTitleGroup {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.darkroomTitle {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #f0fdfa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.darkroomSubtitle {
+  font-size: 12px;
+  color: rgba(204, 251, 241, 0.68);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.darkroomTopActions {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.darkroomIconBtn,
+.darkroomPillBtn,
+.darkroomSaveBtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+
+.darkroomIconBtn {
+  width: 36px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(16, 23, 22, 0.84);
+  color: #f0fdfa;
+}
+
+.darkroomPillBtn {
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(16, 23, 22, 0.84);
+  color: #f0fdfa;
+}
+
+.darkroomSaveBtn {
+  padding: 0 16px;
+  border: 1px solid #5eead4;
+  background: #5eead4;
+  color: #042f2e;
+  font-weight: 700;
+}
+
+.darkroomSaveBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.darkroomBtnActive {
+  background: rgba(45, 212, 191, 0.18);
+  border-color: rgba(94, 234, 212, 0.65);
+  color: #99f6e4;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .darkroomIconBtn:hover,
+  .darkroomPillBtn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(94, 234, 212, 0.55);
+    color: #ffffff;
+  }
+
+  .darkroomSaveBtn:hover:not(:disabled) {
+    background: #99f6e4;
+    border-color: #99f6e4;
+  }
+}
+
+.darkroomIconBtn:active,
+.darkroomPillBtn:active,
+.darkroomSaveBtn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.darkroomIconBtn:focus-visible,
+.darkroomPillBtn:focus-visible,
+.darkroomSaveBtn:focus-visible,
+.darkroomEdgeNav:focus-visible,
+.darkroomThumbBtn:focus-visible,
+.darkroomRestorePill:focus-visible {
+  outline: 2px solid #5eead4;
+  outline-offset: 2px;
+}
+
+.darkroomMobileOnlyBtn {
+  display: none;
+}
+
+@media (max-width: 768px), (hover: none) {
+  .darkroomMobileOnlyBtn {
+    display: inline-flex;
+  }
+
+  .darkroomIconBtn,
+  .darkroomPillBtn,
+  .darkroomSaveBtn {
+    min-height: 44px;
+    height: 44px;
+  }
+
+  .darkroomIconBtn {
+    width: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .darkroomBtnLabelDesktop {
+    display: none;
+  }
+}
+
+.darkroomMain {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .darkroomMain {
+    position: static;
+  }
+}
+
+.darkroomStage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 56px;
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .darkroomStage {
+    padding: 8px 12px;
+  }
+}
+
+.darkroomEdgeNav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(16, 23, 22, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f0fdfa;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 180ms ease;
+}
+
+.darkroomEdgeNavPrev {
+  left: 16px;
+}
+
+.darkroomEdgeNavNext {
+  right: 16px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .darkroomEdgeNav:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(94, 234, 212, 0.55);
+  }
+}
+
+@media (max-width: 768px), (hover: none) {
+  .darkroomEdgeNav {
+    display: none;
+  }
+}
+
+.darkroomImageScroll {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.darkroomImage {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #041412;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+}
+
+.darkroomAudioCard {
+  width: 100%;
+  max-width: 440px;
+  padding: 24px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0d1312;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+}
+
+.darkroomAudioIcon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(20, 184, 166, 0.14);
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  color: #5eead4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.darkroomAudioTitle {
+  width: 100%;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f0fdfa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.darkroomAudioMeta {
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+  color: rgba(204, 251, 241, 0.68);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.darkroomAudio {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.darkroomVideo {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  border-radius: 12px;
+  background: #000000;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+}
+
+.darkroomPdfFrame,
+.darkroomEmbedFrame {
+  width: 100%;
+  max-width: 980px;
+  height: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.darkroomEmbedFrame {
+  max-width: 1040px;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  max-height: 100%;
+  background: #000000;
+}
+
+.darkroomCodeCard {
+  width: 100%;
+  max-width: 900px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #080d0c;
+  overflow: hidden;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+}
+
+.darkroomCodeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0d1312;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.darkroomCodeFile {
+  color: #f0fdfa;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.darkroomCodeMeta {
+  color: #5eead4;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.darkroomCode {
+  margin: 0;
+  padding: 16px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  color: #e6fff9;
+  font-family: var(--font-mono), monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+.darkroomStateCard {
+  min-height: 180px;
+  max-width: 420px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(16, 23, 22, 0.85);
+  color: #ccfbf1;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* Details Inspector Rail (Desktop) / Bottom Sheet (Mobile) */
+.darkroomDetails {
+  width: 296px;
+  flex-shrink: 0;
+  height: 100%;
+  background: #0d1312;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  z-index: 25;
+}
+
+.darkroomSheetHandle {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .darkroomDetails {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: auto;
+    max-height: 68%;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 20px 20px 0 0;
+    padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.6);
+    z-index: 35;
+  }
+
+  .darkroomSheetHandle {
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+    margin: 0 auto 2px;
+    flex-shrink: 0;
+  }
+}
+
+.darkroomDetailsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.darkroomDetailsTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f0fdfa;
+}
+
+.darkroomDetailsOrigin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0a0f0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.darkroomDetailsOriginText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.darkroomDetailsDevice {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f0fdfa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.darkroomDetailsTime {
+  font-size: 11.5px;
+  color: rgba(204, 251, 241, 0.62);
+}
+
+.darkroomSpecGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.darkroomSpecCell {
+  padding: 10px;
+  border-radius: 10px;
+  background: #0a0f0e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.darkroomSpecLabel {
+  font-size: 11px;
+  color: rgba(204, 251, 241, 0.56);
+}
+
+.darkroomSpecValue {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f0fdfa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.darkroomSpecMint {
+  color: #5eead4;
+}
+
+.darkroomSecurityBadge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(20, 184, 166, 0.1);
+  border: 1px solid rgba(45, 212, 191, 0.24);
+  font-size: 11.5px;
+  color: #ccfbf1;
+}
+
+/* Zone 3: Floating Capsule Action Dock */
+.darkroomDockWrap {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  padding: 10px 14px calc(16px + env(safe-area-inset-bottom));
+  transition: opacity 180ms ease;
+}
+
+.darkroomDock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 20px);
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: rgba(16, 23, 22, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+}
+
+.darkroomDockScroll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.darkroomDockScroll::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .darkroomDock {
+    gap: 6px;
+    padding: 5px 6px;
+  }
+
+  .darkroomDock .darkroomPillBtn,
+  .darkroomDock .darkroomSaveBtn {
+    padding: 0 11px;
+  }
+}
+
+.darkroomFilmstrip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.darkroomThumbBtn {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(204, 251, 241, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 140ms ease, transform 100ms ease;
+}
+
+@media (hover: none) {
+  .darkroomThumbBtn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.darkroomThumbImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.darkroomThumbActive {
+  border: 2px solid #5eead4;
+  color: #5eead4;
+}
+
+.darkroomMobileNav {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.darkroomCounter {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: rgba(204, 251, 241, 0.78);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .darkroomFilmstrip {
+    display: none;
+  }
+
+  .darkroomMobileNav {
+    display: inline-flex;
+  }
+}
+
+.darkroomOpenLink {
+  text-decoration: none;
+}
+
+/* Chrome-hidden clean mode */
+.darkroomShell[data-chrome-hidden='true'] .darkroomTopBar,
+.darkroomShell[data-chrome-hidden='true'] .darkroomEdgeNav,
+.darkroomShell[data-chrome-hidden='true'] .darkroomDockWrap {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.darkroomRestorePill {
+  position: absolute;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 30;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(16, 23, 22, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #f0fdfa;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .darkroomTopBar,
+  .darkroomDockWrap,
+  .darkroomEdgeNav,
+  .darkroomIconBtn,
+  .darkroomPillBtn,
+  .darkroomSaveBtn,
+  .darkroomThumbBtn {
+    transition: none;
+  }
+
+  .darkroomIconBtn:active,
+  .darkroomPillBtn:active,
+  .darkroomSaveBtn:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .rail,
 .bubbleCode,
-.previewCode,
 .darkModalBody {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
@@ -4240,7 +4964,6 @@
 
 .rail::-webkit-scrollbar,
 .bubbleCode::-webkit-scrollbar,
-.previewCode::-webkit-scrollbar,
 .darkModalBody::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -4248,14 +4971,12 @@
 
 .rail::-webkit-scrollbar-track,
 .bubbleCode::-webkit-scrollbar-track,
-.previewCode::-webkit-scrollbar-track,
 .darkModalBody::-webkit-scrollbar-track {
   background: transparent;
 }
 
 .rail::-webkit-scrollbar-thumb,
 .bubbleCode::-webkit-scrollbar-thumb,
-.previewCode::-webkit-scrollbar-thumb,
 .darkModalBody::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
   border-radius: 999px;
@@ -4264,8 +4985,7 @@
 }
 
 .rail::-webkit-scrollbar-thumb:hover,
-.bubbleCode::-webkit-scrollbar-thumb:hover,
-.previewCode::-webkit-scrollbar-thumb:hover {
+.bubbleCode::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.22);
   border: 2px solid transparent;
   background-clip: content-box;

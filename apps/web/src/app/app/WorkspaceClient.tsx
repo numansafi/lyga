@@ -538,6 +538,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     getDecryptedBlobUrl,
     requestThumbnail,
     handlePreview,
+    retryVideoStream,
     previewableItems,
     previewIndex,
     stepPreview,
@@ -840,6 +841,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   }, []);
 
   const onOpenDevicesModal = useCallback(() => {
+    setAccountMenuOpen(false);
     setShowQr(true);
     setQrModalOpen(true);
   }, []);
@@ -1373,7 +1375,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       composer={composerSlice}
       rail={railSlice}
     >
-      <div className={styles.appShell}>
+      <div
+        className={styles.appShell}
+        data-workspace-open={qrModalOpen ? 'true' : undefined}
+      >
       <main
         className={styles.chatPane}
         aria-label="Personal encrypted chat"
@@ -1609,27 +1614,38 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         />
       )}
 
-      {previewItem && (
-        <WorkspacePreviewModal
-          previewItem={previewItem}
-          previewText={previewText}
-          previewLoading={previewLoading}
-          previewUrls={previewUrls}
-          previewableCount={previewableItems.length}
-          previewIndex={previewIndex}
-          copiedImageId={copiedImageId}
-          downloadingId={downloadingId}
-          externalLinkPreviews={externalLinkPreviews}
-          onClose={() => {
-            setPreviewItem(null);
-            setPreviewText(null);
-          }}
-          onStep={stepPreview}
-          onCopyImage={(item) => void handleCopyImage(item)}
-          onDownload={(item) => void handleDownload(item)}
-          onRetryStream={(item) => void handlePreview(item)}
-        />
-      )}
+      <WorkspacePreviewModal
+        previewItem={previewItem}
+        previewText={previewText}
+        previewLoading={previewLoading}
+        previewUrls={previewUrls}
+        previewableCount={previewableItems.length}
+        previewIndex={previewIndex}
+        previewableItems={previewableItems}
+        senderLabel={
+          (previewItem
+            ? deviceOptionMap.get(previewItem.meta.senderDeviceId ?? '')?.label ||
+              previewItem.meta.senderLabel
+            : undefined) || 'This device'
+        }
+        senderDotColor={
+          (previewItem
+            ? deviceOptionMap.get(previewItem.meta.senderDeviceId ?? '')?.dotColor
+            : undefined) || '#5eead4'
+        }
+        copiedImageId={copiedImageId}
+        downloadingId={downloadingId}
+        externalLinkPreviews={externalLinkPreviews}
+        onSelectPreview={(item) => void handlePreview(item)}
+        onClose={() => {
+          setPreviewItem(null);
+          setPreviewText(null);
+        }}
+        onStep={stepPreview}
+        onCopyImage={(item) => void handleCopyImage(item)}
+        onDownload={(item) => void handleDownload(item)}
+        onRetryStream={(item) => void retryVideoStream(item)}
+      />
 
       {editingItem && (
         <EditItemModal
