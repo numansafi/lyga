@@ -1863,10 +1863,9 @@
 }
 
 .railHeaderBar .accountMenuWrap {
-  width: auto;
-  max-width: 100%;
+  width: 100%;
   min-width: 0;
-  display: inline-flex;
+  display: flex;
 }
 
 .accountSquircleWrap {
@@ -1911,18 +1910,23 @@
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.09);
   background: rgba(255, 255, 255, 0.035);
-  height: 38px;
-  padding: 4px 10px 4px 4px;
+  min-height: 40px;
+  padding: 4px 10px 4px 5px;
   border-radius: 11px;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
-  width: auto;
-  max-width: 100%;
+  width: 100%;
   min-width: 0;
   cursor: pointer;
   text-align: left;
   transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+@media (hover: none) {
+  .accountTriggerBtn {
+    min-height: 44px;
+  }
 }
 
 .accountTriggerBtn[aria-expanded='true'] {
@@ -1943,6 +1947,7 @@
 }
 
 .accountTriggerName {
+  flex: 1;
   font-size: 13px;
   font-weight: 600;
   color: #f0fdfa;
@@ -2004,7 +2009,7 @@
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: 264px;
+  width: min(264px, calc(100vw - 24px));
   background: var(--dark-popover);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -2029,8 +2034,9 @@
 
 .accountPopoverLeft {
   left: 0;
-  right: auto;
-  transform-origin: top left;
+  right: 0;
+  width: 100%;
+  transform-origin: top center;
 }
 
 .modalStack {
@@ -5395,9 +5401,8 @@
 }
 
 .skeletonAccount {
-  width: 192px;
-  max-width: 100%;
-  height: 38px;
+  width: 100%;
+  height: 40px;
   border-radius: 11px;
 }
 
