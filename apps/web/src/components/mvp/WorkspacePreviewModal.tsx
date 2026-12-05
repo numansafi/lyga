@@ -59,6 +59,21 @@ function readHistoryToken(): string | null {
   return typeof st?.[HISTORY_TOKEN_KEY] === 'string' ? (st[HISTORY_TOKEN_KEY] as string) : null;
 }
 
+function isPreviewBackdropTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.classList.contains(styles.darkroomShell) ||
+    target.classList.contains(styles.darkroomTopBar) ||
+    target.classList.contains(styles.darkroomIdentity) ||
+    target.classList.contains(styles.darkroomMain) ||
+    target.classList.contains(styles.darkroomStage) ||
+    target.classList.contains(styles.darkroomImageScroll) ||
+    target.classList.contains(styles.darkroomDockWrap) ||
+    target.classList.contains(styles.pdfPreviewWrap) ||
+    target.classList.contains(styles.pdfScrollArea)
+  );
+}
+
 export function WorkspacePreviewModal({
   previewItem,
   previewText,
@@ -337,6 +352,11 @@ export function WorkspacePreviewModal({
             <div
               className={styles.darkroomShell}
               data-chrome-hidden={chromeHidden ? 'true' : 'false'}
+              onClick={(e) => {
+                if (isPreviewBackdropTarget(e.target)) {
+                  onClose();
+                }
+              }}
             >
               {/* Zone 1: Quiet Floating Top Identity Bar */}
               <header className={styles.darkroomTopBar} aria-hidden={chromeHidden}>
@@ -401,11 +421,6 @@ export function WorkspacePreviewModal({
               <div className={styles.darkroomMain}>
                 <div
                   className={styles.darkroomStage}
-                  onClick={(e) => {
-                    if (e.target === e.currentTarget) {
-                      onClose();
-                    }
-                  }}
                   onTouchStart={handleTouchStart}
                   onTouchEnd={handleTouchEnd}
                   onTouchCancel={handleTouchCancel}
