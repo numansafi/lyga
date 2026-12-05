@@ -187,11 +187,53 @@ test.describe('1-click HEIC to JPG Pro feature', () => {
     expect(hasOverflow).toBe(false);
 
     // Clicking Save as JPG on an invalid/corrupt HEIC stub surfaces the friendly error banner cleanly
+    // while keeping the primary Save button independent (not stuck on "Saving…")
+    await expect(previewDialog.getByRole('button', { name: /^Save$/i })).toBeEnabled();
     await previewDialog.locator('button[title="Convert and download as JPG"]').click();
+    await expect(previewDialog.getByRole('button', { name: /^Save$/i })).toBeVisible();
     await expect(
       page.getByText('Could not convert this HEIC photo to JPG. Try saving the original file.')
     ).toBeVisible({ timeout: 10_000 });
     await previewDialog.getByRole('button', { name: 'Close modal' }).click();
+    guards.assertClean();
+  });
+
+  test('allows blob: Web Workers and WebAssembly under strict production CSP (no unsafe-eval)', async ({
+    page,
+  }) => {
+    const guards = attachPageGuards(page);
+    const cspViolations: string[] = [];
+    page.on('console', (msg) => {
+      if (/Content Security Policy|Refused to evaluate|unsafe-eval/i.test(msg.text())) {
+        cspViolations.push(msg.text());
+      }
+    });
+
+    await page.route('**/csp-heic-probe', async (route) => {
+      await route.fulfill({
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'content-security-policy':
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:",
+        },
+        body: `<!doctype html><html><body><script>
+          window.__probeResult = new Promise((resolve, reject) => {
+            const code = 'self.onmessage = () => self.postMessage("ok");';
+            const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+            const w = new Worker(url);
+            w.onerror = (e) => reject(e.message || 'worker error');
+            w.onmessage = (e) => { w.terminate(); URL.revokeObjectURL(url); resolve(e.data); };
+            w.postMessage('ping');
+          });
+        </script></body></html>`,
+      });
+    });
+
+    await page.goto('/csp-heic-probe');
+    const result = await page.evaluate(() => (window as unknown as { __probeResult: Promise<string> }).__probeResult);
+    expect(result).toBe('ok');
+    expect(cspViolations, 'Production CSP violations').toEqual([]);
     guards.assertClean();
   });
 

@@ -194,6 +194,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     pct: number;
   } | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [convertingId, setConvertingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pairCopied, setPairCopied] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -734,6 +735,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     setFeedbackSubmitting,
     setDeletingAccount,
     setDownloadingId,
+    setConvertingId,
     setCopiedImageId,
     recoveryDraft,
     setRecoveryDraft,
@@ -1181,6 +1183,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       pinnedIds,
       togglePin,
       downloadingId,
+      convertingId,
       exportingZip,
       copiedId,
       onCopyText: onCopyItemText,
@@ -1216,6 +1219,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       pinnedIds,
       togglePin,
       downloadingId,
+      convertingId,
       exportingZip,
       copiedId,
       onCopyItemText,
@@ -1251,6 +1255,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       selectedBubbleId,
       setSelectedBubbleId,
       downloadingId,
+      convertingId,
       onPreview: onPreviewItem,
       onDownload: onDownloadItem,
       onDownloadAsJpg: onDownloadItemAsJpg,
@@ -1278,6 +1283,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onCopyItemText,
       selectedBubbleId,
       downloadingId,
+      convertingId,
       onPreviewItem,
       onDownloadItem,
       onDownloadItemAsJpg,
@@ -1831,6 +1837,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         }
         copiedImageId={copiedImageId}
         downloadingId={downloadingId}
+        convertingId={convertingId}
         externalLinkPreviews={externalLinkPreviews}
         onClose={() => {
           setPreviewItem(null);

@@ -60,6 +60,7 @@ interface UseWorkspaceActionsArgs {
   setFeedbackSubmitting: Dispatch<SetStateAction<boolean>>;
   setDeletingAccount: Dispatch<SetStateAction<boolean>>;
   setDownloadingId: Dispatch<SetStateAction<string | null>>;
+  setConvertingId?: Dispatch<SetStateAction<string | null>>;
   setCopiedImageId: Dispatch<SetStateAction<string | null>>;
   recoveryDraft: string;
   setRecoveryDraft: Dispatch<SetStateAction<string>>;
@@ -117,6 +118,7 @@ export function useWorkspaceActions({
   setFeedbackSubmitting,
   setDeletingAccount,
   setDownloadingId,
+  setConvertingId,
   setCopiedImageId,
   recoveryDraft,
   setRecoveryDraft,
@@ -341,16 +343,34 @@ export function useWorkspaceActions({
       onRequirePro?.('heic_convert');
       return;
     }
-    setDownloadingId(item.raw.id);
+    const setBusy = setConvertingId ?? setDownloadingId;
+    setBusy(item.raw.id);
     setErrorMsg(null);
     try {
-      const plainBlob = await fetchDecryptedPlainBlob(item);
-      if (!plainBlob) {
-        setErrorMsg('Failed to decrypt downloaded file.');
-        return;
+      let jpgBlob: Blob | null = null;
+      const cachedPreviewUrl = previewUrlsRef.current[item.raw.id];
+      if (cachedPreviewUrl?.startsWith('blob:')) {
+        try {
+          const cachedRes = await fetch(cachedPreviewUrl);
+          const candidate = await cachedRes.blob();
+          if (candidate.type === 'image/jpeg' && candidate.size > 0) {
+            jpgBlob = candidate;
+          }
+        } catch {
+          // Ignore stale preview URL and fall back to fresh decrypt + convert
+        }
       }
-      const { convertHeicBlobToJpeg } = await import('@/lib/mvp/workspace-blobs');
-      const jpgBlob = await convertHeicBlobToJpeg(plainBlob);
+
+      if (!jpgBlob) {
+        const plainBlob = await fetchDecryptedPlainBlob(item);
+        if (!plainBlob) {
+          setErrorMsg('Failed to decrypt downloaded file.');
+          return;
+        }
+        const { convertHeicBlobToJpeg } = await import('@/lib/mvp/workspace-blobs');
+        jpgBlob = await convertHeicBlobToJpeg(plainBlob);
+      }
+
       const objectUrl = URL.createObjectURL(jpgBlob);
       const a = document.createElement('a');
       a.href = objectUrl;
@@ -365,7 +385,7 @@ export function useWorkspaceActions({
       }
       setErrorMsg('Could not convert this HEIC photo to JPG. Try saving the original file.');
     } finally {
-      setDownloadingId(null);
+      setBusy(null);
     }
   };
 

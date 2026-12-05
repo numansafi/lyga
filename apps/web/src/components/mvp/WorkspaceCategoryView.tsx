@@ -64,6 +64,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     pinnedIds,
     togglePin,
     downloadingId,
+    convertingId,
     exportingZip,
     copiedId,
     onCopyText,
@@ -594,10 +595,10 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                 <Menu.Item
                                   className={styles.bubbleMenuItem}
                                   leftSection={<ArrowDownToLine size={13} />}
-                                  disabled={downloadingId === item.raw.id}
+                                  disabled={convertingId === item.raw.id}
                                   onClick={() => onDownloadAsJpg(item)}
                                 >
-                                  Save as JPG
+                                  {convertingId === item.raw.id ? 'Converting…' : 'Save as JPG'}
                                 </Menu.Item>
                               )}
                               <Menu.Item
@@ -905,10 +906,10 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                     <Menu.Item
                                       className={styles.bubbleMenuItem}
                                       leftSection={<ArrowDownToLine size={13} />}
-                                      disabled={isDownloading}
+                                      disabled={convertingId === item.raw.id}
                                       onClick={() => onDownloadAsJpg(item)}
                                     >
-                                      Save as JPG
+                                      {convertingId === item.raw.id ? 'Converting…' : 'Save as JPG'}
                                     </Menu.Item>
                                   )}
                                   {!isFile && (
