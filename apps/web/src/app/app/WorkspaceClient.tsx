@@ -206,6 +206,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     return () => window.clearTimeout(timer);
   }, [infoMsg]);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+  const mobilePairBtnRef = useRef<HTMLButtonElement | null>(null);
   const [copiedImageId, setCopiedImageId] = useState<string | null>(null);
   const [recoveryCopied, setRecoveryCopied] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
@@ -525,8 +527,25 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     };
   }, [accountMenuOpen]);
 
+  useIsomorphicLayoutEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 920px)');
+    const sync = () => {
+      setIsCompactViewport(mq.matches);
+      if (!mq.matches) {
+        setQrModalOpen(false);
+      }
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  const isMobileWorkspaceOpen = qrModalOpen && isCompactViewport;
+
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
+      if (isMobileWorkspaceOpen) return;
       if (e.key === 'Escape' && allSearchOpen) {
         setAllSearchOpen(false);
         setSearchQuery('');
@@ -551,7 +570,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
-  }, [allSearchOpen]);
+  }, [allSearchOpen, isMobileWorkspaceOpen]);
 
   const {
     previewUrls,
@@ -566,6 +585,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     getDecryptedBlobUrl,
     requestThumbnail,
     handlePreview,
+    retryVideoStream,
     previewableItems,
     previewIndex,
     stepPreview,
@@ -929,7 +949,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   }, []);
 
   const onOpenDevicesModal = useCallback(() => {
-    setShowQr(true);
+    setAccountMenuOpen(false);
     setQrModalOpen(true);
   }, []);
 
@@ -1316,12 +1336,14 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       pairUrl,
       pairCopied,
       onCopyPairUrl,
-      qrModalOpen,
+      qrModalOpen: isMobileWorkspaceOpen,
       onCloseQrModal,
       dropLinks,
       items,
       onCopyDropLink,
       onRevokeDropLink,
+      isCompactViewport,
+      mobilePairBtnRef,
     }),
     [
       desktopMenuProps,
@@ -1340,12 +1362,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       pairUrl,
       pairCopied,
       onCopyPairUrl,
-      qrModalOpen,
+      isMobileWorkspaceOpen,
       onCloseQrModal,
       dropLinks,
       items,
       onCopyDropLink,
       onRevokeDropLink,
+      isCompactViewport,
     ]
   );
 
@@ -1480,10 +1503,15 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       composer={composerSlice}
       rail={railSlice}
     >
-      <div className={styles.appShell}>
+      <div
+        className={styles.appShell}
+        data-workspace-open={isMobileWorkspaceOpen ? 'true' : undefined}
+      >
       <main
         className={styles.chatPane}
         aria-label="Personal encrypted chat"
+        aria-hidden={isMobileWorkspaceOpen}
+        inert={isMobileWorkspaceOpen}
         onDragOver={(e) => {
           if (missingKey) return;
           e.preventDefault();
@@ -1743,28 +1771,37 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         />
       )}
 
-      {previewItem && (
-        <WorkspacePreviewModal
-          previewItem={previewItem}
-          previewText={previewText}
-          previewLoading={previewLoading}
-          previewUrls={previewUrls}
-          previewableCount={previewableItems.length}
-          previewIndex={previewIndex}
-          copiedImageId={copiedImageId}
-          downloadingId={downloadingId}
-          externalLinkPreviews={externalLinkPreviews}
-          onClose={() => {
-            setPreviewItem(null);
-            setPreviewText(null);
-          }}
-          onStep={stepPreview}
-          onCopyImage={(item) => void handleCopyImage(item)}
-          onDownload={(item) => void handleDownload(item)}
-          onShare={handleShareItem}
-          onRetryStream={(item) => void handlePreview(item)}
-        />
-      )}
+      <WorkspacePreviewModal
+        previewItem={previewItem}
+        previewText={previewText}
+        previewLoading={previewLoading}
+        previewUrls={previewUrls}
+        previewableCount={previewableItems.length}
+        previewIndex={previewIndex}
+        senderLabel={
+          (previewItem
+            ? deviceOptionMap.get(previewItem.meta.senderDeviceId ?? '')?.label ||
+              previewItem.meta.senderLabel
+            : undefined) || 'This device'
+        }
+        senderDotColor={
+          (previewItem
+            ? deviceOptionMap.get(previewItem.meta.senderDeviceId ?? '')?.dotColor
+            : undefined) || '#5eead4'
+        }
+        copiedImageId={copiedImageId}
+        downloadingId={downloadingId}
+        externalLinkPreviews={externalLinkPreviews}
+        onClose={() => {
+          setPreviewItem(null);
+          setPreviewText(null);
+        }}
+        onStep={stepPreview}
+        onCopyImage={(item) => void handleCopyImage(item)}
+        onDownload={(item) => void handleDownload(item)}
+        onShare={handleShareItem}
+        onRetryStream={(item) => void retryVideoStream(item)}
+      />
 
       {editingItem && (
         <EditItemModal

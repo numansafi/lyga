@@ -144,6 +144,8 @@ export interface WorkspaceRailSlice {
   items: DecryptedFeedItem[];
   onCopyDropLink: (dropLink: DropLinkSummary) => Promise<boolean>;
   onRevokeDropLink: (dropLinkId: string) => Promise<void>;
+  isCompactViewport: boolean;
+  mobilePairBtnRef: RefObject<HTMLButtonElement | null>;
 }
 
 const CategoryContext = createContext<WorkspaceCategorySlice | null>(null);

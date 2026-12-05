@@ -1,9 +1,11 @@
 'use client';
 
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ArrowLeft, Search, Smartphone } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
+import { PLANS } from '@/lib/pricingplan';
 import type { FeedItemKind } from '@/lib/mvp/constants';
-import type { TabFilter } from '@/lib/mvp/feed-selectors';
+import { orderDevicesCurrentFirst, type TabFilter } from '@/lib/mvp/feed-selectors';
+import { useWorkspaceRail } from '@/lib/mvp/workspace-client-store';
 import styles from '@/app/app/Workspace.module.css';
 
 interface WorkspaceHeaderProps {
@@ -38,6 +40,29 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const headerRightRef = useRef<HTMLDivElement>(null);
   const [morphSize, setMorphSize] = useState<{ width: number; height: number } | null>(null);
+  const {
+    devices,
+    deviceId,
+    deviceOptionMap,
+    usedBytes,
+    workspaceLimits,
+    vaultBreakdown,
+    mobilePairBtnRef,
+  } = useWorkspaceRail();
+
+  const orderedDevices = orderDevicesCurrentFirst(devices, deviceId);
+  const maxDevices =
+    workspaceLimits.plan === 'pro' ? PLANS.pro.maxDevices : PLANS.free.maxDevices;
+  const maxBytes = Math.max(1, workspaceLimits.maxStorageBytes);
+  const usedPct = Math.min(100, (usedBytes / maxBytes) * 100);
+  const hasStorageAlert = usedPct >= 80;
+  const gaugeScale = usedPct > 0 && usedPct < 4 ? 14 : 1;
+  const gaugeSegments = [
+    { key: 'media', bytes: vaultBreakdown.mediaBytes, color: '#2dd4bf' },
+    { key: 'file', bytes: vaultBreakdown.fileBytes, color: '#60a5fa' },
+    { key: 'link', bytes: vaultBreakdown.linkBytes, color: '#fbbf24' },
+    { key: 'note', bytes: vaultBreakdown.noteBytes, color: '#cbd5e1' },
+  ].filter((seg) => seg.bytes > 0);
 
   useLayoutEffect(() => {
     if (searchOpen) return;
@@ -233,13 +258,43 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
 
         <div className={styles.headerActions}>
           <button
+            ref={mobilePairBtnRef}
             type="button"
             className={styles.mobilePairBtn}
-            aria-label="Open workspace devices, storage, and recent items"
+            data-alert={hasStorageAlert ? 'true' : undefined}
+            aria-label="Open workspace devices and storage"
             onClick={onOpenDevicesModal}
           >
-            <Smartphone size={14} aria-hidden="true" />
-            <span>Workspace</span>
+            <span className={styles.relayNodes} aria-hidden="true">
+              {orderedDevices.slice(0, 5).map((dev) => {
+                const isCurrent = dev.id === deviceId;
+                const dotColor =
+                  deviceOptionMap.get(dev.id)?.dotColor ?? (isCurrent ? '#2dd4bf' : '#7dd3fc');
+                return (
+                  <span
+                    key={dev.id}
+                    className={`${styles.relayDot} ${isCurrent ? styles.relayDotCurrent : ''}`}
+                    style={{ backgroundColor: dotColor }}
+                  />
+                );
+              })}
+            </span>
+            <span className={styles.relayRatio}>
+              {devices.length}/{maxDevices}
+            </span>
+            <ChevronRight size={13} className={styles.relayChevron} aria-hidden="true" />
+            <span className={styles.relayGaugeTrack} aria-hidden="true">
+              {gaugeSegments.map((seg) => {
+                const widthPct = Math.max(3, Math.min(100, (seg.bytes / maxBytes) * 100 * gaugeScale));
+                return (
+                  <span
+                    key={seg.key}
+                    className={styles.relayGaugeSeg}
+                    style={{ width: `${widthPct.toFixed(1)}%`, backgroundColor: seg.color }}
+                  />
+                );
+              })}
+            </span>
           </button>
           <div className={styles.mobileAccountWrap}>{mobileAccountMenu}</div>
         </div>
