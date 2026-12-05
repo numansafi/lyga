@@ -649,3 +649,14 @@ export function deduplicateZipPath(path: string, usedPaths: Set<string>): string
     n += 1;
   }
 }
+
+const MAX_THUMB_DATA_URL_LENGTH = 24_000;
+
+/** Strictly validates an embedded micro-thumbnail data URL (JPEG/WebP base64 only, <= 24 KB). */
+export function isSafeImageThumbDataUrl(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= MAX_THUMB_DATA_URL_LENGTH &&
+    /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
+  );
+}

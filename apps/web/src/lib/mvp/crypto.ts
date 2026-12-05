@@ -9,6 +9,7 @@ export interface DecryptedItemMeta {
   senderLabel?: string;
   formatVersion?: 1 | 2;
   totalChunks?: number;
+  thumbDataUrl?: string;
 }
 
 export function toBase64Url(bytes: Uint8Array): string {
