@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import {
-  ChevronsUpDown,
+  ChevronDown,
   CreditCard,
   Download,
   LogOut,
@@ -10,6 +10,7 @@ import {
   Settings,
   ShieldCheck,
 } from 'lucide-react';
+import { CipherSealAvatar } from '@/components/mvp/CipherSealAvatar';
 import { type WorkspaceRecord } from '@/lib/mvp/constants';
 import styles from '@/app/app/Workspace.module.css';
 
@@ -101,7 +102,13 @@ export function WorkspaceAccountMenu({
         onClick={() => setAccountMenuOpen((prev) => !prev)}
       >
         <span className={styles.accountSquircleWrap}>
-          <span className={showLabel ? styles.avatarSquircleInner : undefined}>{accountInitial}</span>
+          <CipherSealAvatar
+            seed={userEmail ?? 'lyga'}
+            initial={accountInitial}
+            isPro={workspacePlan === 'pro'}
+            size={showLabel ? 30 : 34}
+            ringClassName={styles.cipherSealRing}
+          />
           {showRecoveryNudge && (
             <span
               className={styles.accountRecDot}
@@ -112,23 +119,19 @@ export function WorkspaceAccountMenu({
         </span>
         {showLabel && (
           <>
-            <span className={styles.accountTriggerMeta}>
-              <span className={styles.accountTriggerTopRow}>
-                <span className={styles.accountTriggerName} title={userEmail ?? undefined}>
-                  {accountHandle}
-                </span>
-                <span
-                  className={`${styles.accountTriggerPlanBadge} ${
-                    workspacePlan === 'pro' ? styles.accountTriggerPlanBadgePro : ''
-                  }`}
-                >
-                  {planLabel}
-                </span>
-              </span>
-              <span className={styles.accountTriggerPlan}>Encrypted workspace</span>
+            <span className={styles.accountTriggerName} title={userEmail ?? undefined}>
+              {accountHandle}
             </span>
-            <ChevronsUpDown
-              size={14}
+            <span className={styles.accountTriggerDivider} aria-hidden="true" />
+            <span
+              className={`${styles.accountTriggerPlanBadge} ${
+                workspacePlan === 'pro' ? styles.accountTriggerPlanBadgePro : ''
+              }`}
+            >
+              {planLabel}
+            </span>
+            <ChevronDown
+              size={13}
               className={styles.accountTriggerChevron}
               aria-hidden="true"
             />

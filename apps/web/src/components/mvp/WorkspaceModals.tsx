@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@mantine/core';
 import { Check, Eye, EyeOff, ShieldCheck, Sparkles } from 'lucide-react';
+import { CipherSealAvatar } from '@/components/mvp/CipherSealAvatar';
 import { type WorkspaceRecord } from '@/lib/mvp/constants';
 import { wrapWorkspaceKey } from '@/lib/mvp/crypto';
 import { getWorkspaceKey } from '@/lib/mvp/key-store';
@@ -411,7 +412,12 @@ export function SettingsModal({
         <div className={styles.settingsCard}>
           <div className={styles.settingsCardRow}>
             <div className={styles.settingsAccountIdentity}>
-              <span className={styles.avatarSquircleInner}>{accountInitial}</span>
+              <CipherSealAvatar
+                seed={userEmail ?? 'lyga'}
+                initial={accountInitial}
+                isPro={workspacePlan === 'pro'}
+                size={36}
+              />
               <div className={styles.settingsTextCol}>
                 <div className={styles.settingsCardTitle}>{userEmail ?? 'Signed in'}</div>
                 <div className={styles.settingsCardSub}>{storageSummary}</div>
@@ -425,8 +431,11 @@ export function SettingsModal({
 
         <div className={styles.settingsSection}>
           <div className={styles.settingsSectionLabel}>Preferences</div>
-          <div className={styles.settingsCard}>
-            <div className={styles.settingsCardRow}>
+          <div className={styles.settingsLedger}>
+            <div
+              className={styles.settingsLedgerRow}
+              data-on={externalLinkPreviews ? 'true' : 'false'}
+            >
               <div className={styles.settingsTextCol}>
                 <div className={styles.settingsCardTitle}>Link previews &amp; favicons</div>
                 <div className={styles.settingsCardSub}>
