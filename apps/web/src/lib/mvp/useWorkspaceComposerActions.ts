@@ -18,6 +18,7 @@ import {
 import { uploadFileMultipart } from '@/lib/mvp/multipart-client';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { isRasterImageFile, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
+import type { UpgradeContext } from '@/lib/mvp/upgrade-context';
 
 export interface UploadStatusState {
   fileName: string;
@@ -32,6 +33,9 @@ interface UseWorkspaceComposerActionsArgs {
   hkdfKey: CryptoKey | null;
   deviceId: string | null;
   myDeviceName: string;
+  maxFileBytes: number;
+  maxStorageBytes: number;
+  usedBytes: number;
   sending: boolean;
   setSending: Dispatch<SetStateAction<boolean>>;
   setUploadStatus: Dispatch<SetStateAction<UploadStatusState | null>>;
@@ -44,6 +48,7 @@ interface UseWorkspaceComposerActionsArgs {
   notifyPeers?: () => void;
   markLocalMutation?: () => void;
   onSeedLocalPreview?: (item: FeedItemRecord, file: File, meta: DecryptedItemMeta) => void;
+  onRequirePro?: (context: UpgradeContext) => void;
 }
 
 export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArgs) {
@@ -63,6 +68,9 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
       hkdfKey,
       deviceId,
       myDeviceName,
+      maxFileBytes,
+      maxStorageBytes,
+      usedBytes,
       sending,
       setSending,
       setUploadStatus,
@@ -72,16 +80,47 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
       notifyPeers,
       markLocalMutation,
       onSeedLocalPreview,
+      onRequirePro,
     } = argsRef.current;
     if (!cryptoKey || !fileList || fileList.length === 0 || sending || uploadingRef.current) return;
     setErrorMsg(null);
 
     let uploadedAny = false;
+    let runningUsedBytes = usedBytes;
     uploadCancelledRef.current = false;
     uploadingRef.current = true;
     setSending(true);
     try {
       for (const file of Array.from(fileList)) {
+        const isProPlan = workspace?.plan === 'pro';
+        if (file.size > maxFileBytes) {
+          if (!isProPlan && onRequirePro) {
+            onRequirePro({
+              reason: 'file_size',
+              fileName: file.name,
+              fileBytes: file.size,
+              maxBytes: maxFileBytes,
+            });
+          } else {
+            setErrorMsg(`${file.name} exceeds the ${PLANS.pro.maxFileLabel} per-file limit.`);
+          }
+          break;
+        }
+        if (runningUsedBytes + file.size > maxStorageBytes) {
+          if (!isProPlan && onRequirePro) {
+            onRequirePro({
+              reason: 'storage',
+              usedBytes: runningUsedBytes,
+              maxBytes: maxStorageBytes,
+              fileName: file.name,
+              fileBytes: file.size,
+            });
+          } else {
+            setErrorMsg(`Vault storage limit (${PLANS.pro.maxStorageLabel}) reached.`);
+          }
+          break;
+        }
+
         setUploadStatus({
           fileName: file.name,
           sizeBytes: file.size,
@@ -137,11 +176,27 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
           uploadAbortRef.current = null;
           if (mpResult.ok) {
             onSeedLocalPreview?.(mpResult.item, file, meta);
+            runningUsedBytes += file.size;
             uploadedAny = true;
             continue;
           }
           if (mpResult.cancelled || uploadCancelledRef.current) {
             setInfoMsg('Upload cancelled.');
+          } else if (mpResult.code === 'FILE_TOO_LARGE' && !isProPlan && onRequirePro) {
+            onRequirePro({
+              reason: 'file_size',
+              fileName: file.name,
+              fileBytes: file.size,
+              maxBytes: maxFileBytes,
+            });
+          } else if (mpResult.code === 'STORAGE_FULL' && !isProPlan && onRequirePro) {
+            onRequirePro({
+              reason: 'storage',
+              usedBytes: runningUsedBytes,
+              maxBytes: maxStorageBytes,
+              fileName: file.name,
+              fileBytes: file.size,
+            });
           } else {
             setErrorMsg(mpResult.error);
           }
@@ -167,13 +222,23 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
             error?: string;
             code?: string;
           } | null;
-          setErrorMsg(err?.error ?? 'Upload limit reached.');
-          if (err?.code === 'FILE_TOO_LARGE' || err?.code === 'STORAGE_FULL') {
-            setErrorMsg(
-              workspace?.plan === 'pro'
-                ? (err?.error ?? 'Vault storage limit reached.')
-                : `${err?.error ?? 'Free limit reached.'} Upgrade to Pro (${PLANS.pro.yearlyMonthlyLabel}/mo yearly) for ${PLANS.pro.maxFileLabel} files & ${PLANS.pro.maxStorageLabel} vault.`
-            );
+          if (err?.code === 'FILE_TOO_LARGE' && !isProPlan && onRequirePro) {
+            onRequirePro({
+              reason: 'file_size',
+              fileName: file.name,
+              fileBytes: file.size,
+              maxBytes: maxFileBytes,
+            });
+          } else if (err?.code === 'STORAGE_FULL' && !isProPlan && onRequirePro) {
+            onRequirePro({
+              reason: 'storage',
+              usedBytes: runningUsedBytes,
+              maxBytes: maxStorageBytes,
+              fileName: file.name,
+              fileBytes: file.size,
+            });
+          } else {
+            setErrorMsg(err?.error ?? 'Upload limit reached.');
           }
           break;
         }
@@ -269,6 +334,7 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
           onSeedLocalPreview?.(savePayload.item, file, meta);
         }
 
+        runningUsedBytes += file.size;
         uploadedAny = true;
         setUploadStatus({
           fileName: file.name,

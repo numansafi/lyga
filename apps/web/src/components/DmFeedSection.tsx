@@ -667,6 +667,12 @@ export function DmFeedSection() {
                       </span>
                       <span>Share encrypted public links up to {PLANS.pro.maxFileLabel}</span>
                     </li>
+                    <li>
+                      <span className={styles.checkTick} aria-hidden="true">
+                        ✓✓
+                      </span>
+                      <span>1-click HEIC → JPG conversion for Windows</span>
+                    </li>
                   </ul>
                 </div>
                 <div>
