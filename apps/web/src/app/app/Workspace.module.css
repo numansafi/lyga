@@ -1666,6 +1666,7 @@
 }
 
 .railHeaderBar {
+  min-height: 68px;
   padding: 12px 14px;
   display: flex;
   align-items: center;
@@ -1862,8 +1863,10 @@
 }
 
 .railHeaderBar .accountMenuWrap {
-  width: 100%;
-  display: flex;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  display: inline-flex;
 }
 
 .accountSquircleWrap {
@@ -1876,8 +1879,8 @@
 
 .accountRecDot {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: -1px;
+  right: -1px;
   width: 9px;
   height: 9px;
   border-radius: 999px;
@@ -1885,40 +1888,37 @@
   box-shadow: 0 0 0 2px #0d1312;
 }
 
+.cipherSealRing {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .avatarSquircle {
   appearance: none;
   position: relative;
   width: 34px;
   height: 34px;
-  border-radius: 12px;
-  background: linear-gradient(145deg, #115e59, #0b2f2a);
-  border: 1px solid rgba(94, 234, 212, 0.3);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   color: #ecfdf5;
-  font-family: inherit;
-  font-size: 14.5px;
-  font-weight: 750;
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .avatarSquircle:hover {
-    border-color: rgba(94, 234, 212, 0.55);
-  }
 }
 
 .accountTriggerBtn {
   appearance: none;
-  border: 1px solid transparent;
-  background: transparent;
-  padding: 5px 8px 5px 5px;
-  border-radius: 12px;
-  display: flex;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.035);
+  height: 38px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 11px;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  width: 100%;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
   min-width: 0;
   cursor: pointer;
   text-align: left;
@@ -1926,44 +1926,20 @@
 }
 
 .accountTriggerBtn[aria-expanded='true'] {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.065);
+  border-color: rgba(45, 212, 191, 0.28);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .accountTriggerBtn:hover {
-    background: rgba(255, 255, 255, 0.05);
-    border-color: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.065);
+    border-color: rgba(45, 212, 191, 0.28);
   }
-}
 
-.avatarSquircleInner {
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
-  background: linear-gradient(145deg, #115e59, #0b2f2a);
-  border: 1px solid rgba(94, 234, 212, 0.3);
-  color: #ecfdf5;
-  font-size: 14.5px;
-  font-weight: 750;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.accountTriggerMeta {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  line-height: 1.2;
-}
-
-.accountTriggerTopRow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+  .accountTriggerBtn:hover .cipherSealRing,
+  .avatarSquircle:hover .cipherSealRing {
+    transform: rotate(15deg);
+  }
 }
 
 .accountTriggerName {
@@ -1976,12 +1952,21 @@
   min-width: 0;
 }
 
+.accountTriggerDivider {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
 .accountTriggerPlanBadge {
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.2;
   color: #94a3b8;
   background: rgba(255, 255, 255, 0.08);
-  padding: 1px 6px;
+  border: 1px solid transparent;
+  padding: 2px 6px;
   border-radius: 6px;
   flex-shrink: 0;
 }
@@ -1989,20 +1974,30 @@
 .accountTriggerPlanBadgePro {
   color: #2dd4bf;
   background: rgba(20, 184, 166, 0.16);
-}
-
-.accountTriggerPlan {
-  font-size: 11.5px;
-  color: var(--app-text-muted);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  border-color: rgba(45, 212, 191, 0.18);
 }
 
 .accountTriggerChevron {
   color: #94a3b8;
   flex-shrink: 0;
+  transition: transform 150ms ease;
+}
+
+.accountTriggerBtn[aria-expanded='true'] .accountTriggerChevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cipherSealRing,
+  .accountTriggerBtn,
+  .accountTriggerChevron {
+    transition: none;
+  }
+
+  .accountTriggerBtn:hover .cipherSealRing,
+  .avatarSquircle:hover .cipherSealRing {
+    transform: none;
+  }
 }
 
 .accountPopover {
@@ -4898,37 +4893,108 @@
   overflow-wrap: anywhere;
 }
 
-.settingsSwitch {
-  appearance: none;
-  border: 0;
+.settingsLedger {
+  border-radius: 10px;
+  background: #0d1312;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.settingsLedgerRow {
   position: relative;
-  width: 30px;
-  height: 18px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  flex-shrink: 0;
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  min-width: 0;
   transition: background-color 150ms ease;
 }
 
+.settingsLedgerRow + .settingsLedgerRow {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.settingsLedgerRow::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: rgba(255, 255, 255, 0.08);
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.settingsLedgerRow[data-on='true']::before {
+  background: #2dd4bf;
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.45);
+}
+
+.settingsSwitch {
+  appearance: none;
+  position: relative;
+  width: 42px;
+  height: 22px;
+  padding: 0;
+  border-radius: 7px;
+  background: #090d0c;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
 .settingsSwitch[data-on='true'] {
-  background: #14b8a6;
+  background: rgba(20, 184, 166, 0.16);
+  border-color: rgba(45, 212, 191, 0.45);
 }
 
 .settingsSwitchThumb {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 999px;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  width: 18px;
+  height: 16px;
+  border-radius: 5px;
+  background: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+}
+
+.settingsSwitchThumb::after {
+  content: '';
+  width: 2px;
+  height: 8px;
+  border-radius: 1px;
+  background: rgba(10, 15, 14, 0.55);
 }
 
 .settingsSwitch[data-on='true'] .settingsSwitchThumb {
-  transform: translateX(12px);
+  transform: translateX(18px);
+  background: #2dd4bf;
+}
+
+@media (hover: none) {
+  .settingsSwitch::before {
+    content: '';
+    position: absolute;
+    inset: -11px -4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settingsLedgerRow,
+  .settingsLedgerRow::before,
+  .settingsSwitch,
+  .settingsSwitchThumb {
+    transition: none;
+  }
 }
 
 .settingsActionCard {
@@ -5329,9 +5395,10 @@
 }
 
 .skeletonAccount {
-  width: 100%;
-  height: 42px;
-  border-radius: 12px;
+  width: 192px;
+  max-width: 100%;
+  height: 38px;
+  border-radius: 11px;
 }
 
 .skeletonCard {
