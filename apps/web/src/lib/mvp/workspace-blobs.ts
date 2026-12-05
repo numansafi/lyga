@@ -1,9 +1,9 @@
 'use client';
 
 import { decryptFileChunked } from './crypto';
-import { getFileExtension, type DecryptedFeedItem } from './feed-selectors';
+import { getFileExtension, ZIP32_MAX_BYTES, type DecryptedFeedItem } from './feed-selectors';
 import { downloadV2Streamed } from './multipart-client';
-import { buildZipBlobAsync, type ZipEntryInput } from './zip';
+import { buildZipBlobAsync, sanitizeZipSegment, type ZipEntryInput } from './zip';
 
 const ZIP_FETCH_CONCURRENCY = 3;
 
@@ -76,11 +76,12 @@ export async function exportItemsToZip(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const entries: ZipEntryInput[] = [];
   const notesLines: string[] = [];
+  const linksLines: string[] = [];
   const enc = new TextEncoder();
 
   const fileItems = items.filter((item) => item.raw.kind === 'media' || item.raw.kind === 'file');
   const estimatedFileBytes = fileItems.reduce((sum, item) => sum + Number(item.raw.size_bytes || 0), 0);
-  if (estimatedFileBytes > 0xffffffff) {
+  if (estimatedFileBytes > ZIP32_MAX_BYTES) {
     return {
       ok: false,
       error: 'Export exceeds 4 GB ZIP limit. Download large files individually.',
@@ -94,8 +95,15 @@ export async function exportItemsToZip(
       const plainBlob = await fetchDecryptedPlainBlob(cryptoKey, item, hkdfKey);
       if (!plainBlob) return null;
       const buf = new Uint8Array(await plainBlob.arrayBuffer());
+      const folder = item.raw.kind === 'media' ? 'Media' : 'Files';
+      const rawFileName = item.meta.fileName || item.meta.title || `${item.raw.id}.bin`;
+      const sanitized = sanitizeZipSegment(rawFileName.replace(/\//g, '_'));
+      const safeFileName =
+        sanitized && sanitized !== '.' && sanitized !== '..'
+          ? sanitized
+          : `${item.raw.id}.bin`;
       return {
-        name: item.meta.fileName || item.meta.title || `${item.raw.id}.bin`,
+        name: `${folder}/${safeFileName}`,
         data: buf,
       };
     }
@@ -105,17 +113,28 @@ export async function exportItemsToZip(
     if (entry) entries.push(entry);
   }
   for (const item of items) {
-    if (item.raw.kind !== 'media' && item.raw.kind !== 'file' && item.bodyText) {
-      notesLines.push(
-        `[${new Date(item.raw.created_at).toISOString()}] (${item.raw.kind})\n${item.bodyText}\n`
-      );
+    if (item.raw.kind === 'media' || item.raw.kind === 'file') continue;
+    const content = item.bodyText ?? item.meta.title;
+    if (!content) continue;
+    const line = `[${new Date(item.raw.created_at).toISOString()}] (${item.raw.kind})\n${content}\n`;
+    if (item.raw.kind === 'link') {
+      linksLines.push(line);
+    } else {
+      notesLines.push(line);
     }
   }
 
   if (notesLines.length > 0) {
     entries.push({
-      name: 'lyga-notes.txt',
+      name: 'Notes/lyga-notes.txt',
       data: enc.encode(notesLines.join('\n---\n\n')),
+    });
+  }
+
+  if (linksLines.length > 0) {
+    entries.push({
+      name: 'Links/lyga-links.txt',
+      data: enc.encode(linksLines.join('\n---\n\n')),
     });
   }
 

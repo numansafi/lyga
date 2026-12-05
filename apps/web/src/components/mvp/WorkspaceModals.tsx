@@ -2,10 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@mantine/core';
-import { Check, Eye, EyeOff, ShieldCheck, Sparkles } from 'lucide-react';
+import { Check, Eye, EyeOff, FileArchive, ShieldCheck, Sparkles } from 'lucide-react';
 import { CipherSealAvatar } from '@/components/mvp/CipherSealAvatar';
 import { type WorkspaceRecord } from '@/lib/mvp/constants';
 import { wrapWorkspaceKey } from '@/lib/mvp/crypto';
+import {
+  EXPORT_ZIP_CATEGORIES,
+  formatBytes,
+  summarizeExportSelection,
+  type DecryptedFeedItem,
+  type ExportZipCategory,
+} from '@/lib/mvp/feed-selectors';
 import { getWorkspaceKey } from '@/lib/mvp/key-store';
 import { PLANS } from '@/lib/pricingplan';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
@@ -802,6 +809,142 @@ export function SecurityModal({
               <ShieldCheck size={14} aria-hidden="true" />
             )}
             <span>{recoveryCopied ? 'Recovery link copied' : 'Copy recovery link'}</span>
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function ExportZipModal({
+  opened,
+  items,
+  exporting,
+  onClose,
+  onExport,
+}: {
+  opened: boolean;
+  items: DecryptedFeedItem[];
+  exporting: boolean;
+  onClose: () => void;
+  onExport: (selectedItems: DecryptedFeedItem[]) => Promise<boolean>;
+}) {
+  const [selected, setSelected] = useState<Set<ExportZipCategory>>(() => {
+    const initial = new Set<ExportZipCategory>();
+    const summary = summarizeExportSelection(
+      items,
+      new Set<ExportZipCategory>(['text', 'media', 'link', 'file'])
+    );
+    for (const cat of EXPORT_ZIP_CATEGORIES) {
+      if (summary.byCategory[cat.key].count > 0) {
+        initial.add(cat.key);
+      }
+    }
+    return initial;
+  });
+
+  const summary = summarizeExportSelection(items, selected);
+
+  const toggleCategory = (cat: ExportZipCategory) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(cat)) {
+        next.delete(cat);
+      } else {
+        next.add(cat);
+      }
+      return next;
+    });
+  };
+
+  const handleExport = () => {
+    if (exporting || summary.selectedCount === 0 || summary.exceedsZipLimit) return;
+    void onExport(summary.selectedItems).finally(() => {
+      onClose();
+    });
+  };
+
+  return (
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title="Export to ZIP"
+      centered
+      classNames={DARK_MODAL_CLASSNAMES}
+      closeButtonProps={{ 'aria-label': 'Close modal' }}
+    >
+      <div className={styles.modalStack}>
+        <p className={styles.modalConfirmCopy}>
+          Choose which categories to include. Each category is placed in its own folder inside the ZIP.
+        </p>
+
+        <div className={styles.exportZipList} role="group" aria-label="Export categories">
+          {EXPORT_ZIP_CATEGORIES.map(({ key, label }) => {
+            const info = summary.byCategory[key];
+            const empty = info.count === 0;
+            const checked = !empty && selected.has(key);
+            const countLabel = `${info.count} ${info.count === 1 ? 'item' : 'items'}`;
+            const sizeLabel =
+              (key === 'media' || key === 'file') && info.bytes > 0
+                ? ` · ${formatBytes(info.bytes)}`
+                : '';
+
+            return (
+              <label
+                key={key}
+                className={`${styles.exportZipRow} ${empty ? styles.exportZipRowDisabled : ''}`}
+              >
+                <span className={styles.exportZipRowLeft}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={empty || exporting}
+                    onChange={() => toggleCategory(key)}
+                  />
+                  <span className={styles.exportZipLabel}>{label}</span>
+                </span>
+                <span className={styles.exportZipMeta}>
+                  {countLabel}
+                  {sizeLabel}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+
+        <div className={styles.exportZipSummary}>
+          <span>
+            Selected: {summary.selectedCount}{' '}
+            {summary.selectedCount === 1 ? 'item' : 'items'}
+          </span>
+          {summary.estimatedFileBytes > 0 && (
+            <span>{formatBytes(summary.estimatedFileBytes)}</span>
+          )}
+        </div>
+
+        {summary.exceedsZipLimit && (
+          <p className={styles.exportZipWarn}>
+            Selection exceeds the 4 GB browser ZIP limit. Uncheck Media or Files, or select specific items in the tab instead.
+          </p>
+        )}
+
+        <div className={styles.modalActions}>
+          <button
+            type="button"
+            className={styles.secondaryBtn}
+            onClick={onClose}
+            disabled={exporting}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles.primaryBtn}
+            disabled={exporting || summary.selectedCount === 0 || summary.exceedsZipLimit}
+            onClick={handleExport}
+          >
+            <FileArchive size={14} className={styles.inlineBtnIcon} aria-hidden="true" />
+            <span>{exporting ? 'Exporting…' : 'Export ZIP'}</span>
           </button>
         </div>
       </div>

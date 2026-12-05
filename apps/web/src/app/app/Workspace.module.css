@@ -2053,6 +2053,80 @@
   text-wrap: pretty;
 }
 
+.exportZipList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.exportZipRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #101716;
+  cursor: pointer;
+}
+
+.exportZipRowDisabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.exportZipRowLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.exportZipRowLeft input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #14b8a6;
+  cursor: pointer;
+}
+
+.exportZipRowDisabled .exportZipRowLeft input[type='checkbox'] {
+  cursor: default;
+}
+
+.exportZipLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dark-text, #f0fdfa);
+}
+
+.exportZipMeta {
+  font-size: 12.5px;
+  color: var(--dark-text-muted, #94a3b8);
+  white-space: nowrap;
+}
+
+.exportZipSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--dark-text-muted, #94a3b8);
+  padding: 2px 2px 0;
+}
+
+.exportZipWarn {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.09);
+  color: #fde68a;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .feedbackPills {
   display: flex;
   flex-wrap: wrap;
@@ -4205,6 +4279,7 @@
 
 .bulkBar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;

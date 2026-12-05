@@ -34,11 +34,13 @@ export interface WorkspaceCategorySlice {
   pinnedIds: string[];
   togglePin: (id: string) => void;
   downloadingId: string | null;
+  exportingZip: boolean;
   copiedId: string | null;
   onCopyText: (id: string, value: string) => void;
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
   onBulkDownload: () => void;
+  onBulkExportZip: () => void;
   onBulkDelete: () => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;

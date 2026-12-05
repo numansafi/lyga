@@ -78,6 +78,10 @@ const ClearFeedModal = dynamic(
   () => import('@/components/mvp/WorkspaceModals').then((m) => m.ClearFeedModal),
   { ssr: false }
 );
+const ExportZipModal = dynamic(
+  () => import('@/components/mvp/WorkspaceModals').then((m) => m.ExportZipModal),
+  { ssr: false }
+);
 const DeleteAccountModal = dynamic(
   () => import('@/components/mvp/WorkspaceModals').then((m) => m.DeleteAccountModal),
   { ssr: false }
@@ -212,6 +216,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [recoveryBackedUp, setRecoveryBackedUp] = useState(false);
   const [exportingZip, setExportingZip] = useState(false);
+  const [exportZipOpen, setExportZipOpen] = useState(false);
   const [clearFeedOpen, setClearFeedOpen] = useState(false);
   const [clearingFeed, setClearingFeed] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -646,6 +651,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleBulkDelete,
     handleClearCategory,
     handleBulkDownload,
+    handleBulkExportZip,
     handleDelete,
     handleUndoDelete,
     handleUnlockWithLink,
@@ -733,6 +739,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handlePreview,
     handleDownload,
     handleBulkDownload,
+    handleBulkExportZip,
     handleBulkDelete,
     handleClearCategory,
     handleDelete,
@@ -745,6 +752,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handlePreview,
     handleDownload,
     handleBulkDownload,
+    handleBulkExportZip,
     handleBulkDelete,
     handleClearCategory,
     handleDelete,
@@ -772,6 +780,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const onBulkDownloadItems = useCallback(() => {
     void latestActionsRef.current.handleBulkDownload();
+  }, []);
+
+  const onBulkExportZipItems = useCallback(() => {
+    void latestActionsRef.current.handleBulkExportZip();
   }, []);
 
   const onBulkDeleteItems = useCallback(() => {
@@ -946,7 +958,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       },
       itemsCount: summaryItems.length,
       exportingZip,
-      onExportZip: () => void latestActionsRef.current.handleExportZip(),
+      onExportZip: () => {
+        setAccountMenuOpen(false);
+        setExportZipOpen(true);
+      },
       onOpenSettings: () => setSettingsModalOpen(true),
       onOpenSecurity: () => setSecurityModalOpen(true),
       onOpenFeedback: () => setFeedbackOpen(true),
@@ -1044,11 +1059,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       pinnedIds,
       togglePin,
       downloadingId,
+      exportingZip,
       copiedId,
       onCopyText: onCopyItemText,
       onPreview: onPreviewItem,
       onDownload: onDownloadItem,
       onBulkDownload: onBulkDownloadItems,
+      onBulkExportZip: onBulkExportZipItems,
       onBulkDelete: onBulkDeleteItems,
       onEditItem: onEditItemModal,
       onDeleteItem: onDeleteItemById,
@@ -1074,11 +1091,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       pinnedIds,
       togglePin,
       downloadingId,
+      exportingZip,
       copiedId,
       onCopyItemText,
       onPreviewItem,
       onDownloadItem,
       onBulkDownloadItems,
+      onBulkExportZipItems,
       onBulkDeleteItems,
       onEditItemModal,
       onDeleteItemById,
@@ -1523,7 +1542,10 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           onToggleExternalLinkPreviews={handleToggleExternalLinkPreviews}
           itemsCount={summaryItems.length}
           exportingZip={exportingZip}
-          onExportZip={() => void latestActionsRef.current.handleExportZip()}
+          onExportZip={() => {
+            setSettingsModalOpen(false);
+            setExportZipOpen(true);
+          }}
           onOpenClearFeed={() => setClearFeedOpen(true)}
           onOpenDeleteAccount={() => setDeleteAccountOpen(true)}
         />
@@ -1557,6 +1579,16 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           clearing={clearingFeed}
           onClose={() => setClearFeedOpen(false)}
           onConfirm={() => void handleClearFeed()}
+        />
+      )}
+
+      {exportZipOpen && (
+        <ExportZipModal
+          opened={exportZipOpen}
+          items={items}
+          exporting={exportingZip}
+          onClose={() => setExportZipOpen(false)}
+          onExport={(selectedItems) => latestActionsRef.current.handleExportZip(selectedItems)}
         />
       )}
 

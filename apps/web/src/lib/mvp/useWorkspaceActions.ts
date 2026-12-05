@@ -171,19 +171,22 @@ export function useWorkspaceActions({
     }
   };
 
-  const handleExportZip = async () => {
-    if (!cryptoKey || items.length === 0 || exportingZip) return;
+  const handleExportZip = async (targetItems: DecryptedFeedItem[] = items): Promise<boolean> => {
+    if (!cryptoKey || targetItems.length === 0 || exportingZip) return false;
     setAccountMenuOpen(false);
     setExportingZip(true);
     setErrorMsg(null);
     try {
       const { exportItemsToZip } = await import('@/lib/mvp/workspace-blobs');
-      const result = await exportItemsToZip(cryptoKey, items, hkdfKey);
+      const result = await exportItemsToZip(cryptoKey, targetItems, hkdfKey);
       if (!result.ok) {
         setErrorMsg(result.error);
+        return false;
       }
+      return true;
     } catch {
       setErrorMsg('Failed to export workspace ZIP.');
+      return false;
     } finally {
       setExportingZip(false);
     }
@@ -530,6 +533,16 @@ export function useWorkspaceActions({
     setSelectedIds([]);
   };
 
+  const handleBulkExportZip = async () => {
+    const selectedSet = new Set(selectedIds);
+    const targetItems = items.filter((it) => selectedSet.has(it.raw.id));
+    if (targetItems.length === 0) return;
+    const ok = await handleExportZip(targetItems);
+    if (ok) {
+      setSelectedIds([]);
+    }
+  };
+
   const handleDelete = (id: string) => {
     const target = items.find((it) => it.raw.id === id);
     if (!target) return;
@@ -661,6 +674,7 @@ export function useWorkspaceActions({
     handleBulkDelete,
     handleClearCategory,
     handleBulkDownload,
+    handleBulkExportZip,
     handleDelete,
     handleUndoDelete,
     handleUnlockWithLink,
