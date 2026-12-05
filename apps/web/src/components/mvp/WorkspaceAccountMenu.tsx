@@ -7,11 +7,14 @@ import {
   Download,
   LogOut,
   MessageSquare,
+  Moon,
   Settings,
   ShieldCheck,
+  Sun,
 } from 'lucide-react';
 import { CipherSealAvatar } from '@/components/mvp/CipherSealAvatar';
 import { type WorkspaceRecord } from '@/lib/mvp/constants';
+import { type WorkspaceTheme } from '@/lib/mvp/workspace-theme';
 import styles from '@/app/app/Workspace.module.css';
 
 interface BeforeInstallPromptLike {
@@ -46,6 +49,8 @@ export interface WorkspaceAccountMenuProps {
   onOpenDeleteAccount?: () => void;
   externalLinkPreviews?: boolean;
   onToggleExternalLinkPreviews?: () => void;
+  workspaceTheme?: WorkspaceTheme;
+  onSetTheme?: (theme: WorkspaceTheme) => void;
 }
 
 export function WorkspaceAccountMenu({
@@ -66,6 +71,8 @@ export function WorkspaceAccountMenu({
   onManageBilling,
   onOpenUpgradeModal,
   onSignOut,
+  workspaceTheme = 'dark',
+  onSetTheme,
 }: WorkspaceAccountMenuProps) {
   const accountInitial = (userEmail?.trim()?.[0] || 'L').toUpperCase();
   const accountHandle = userEmail?.split('@')[0] || 'Account';
@@ -184,6 +191,36 @@ export function WorkspaceAccountMenu({
               <Download size={15} className={styles.accountPopIcon} aria-hidden="true" />
               <span>Install Lyga app</span>
             </button>
+          )}
+
+          {onSetTheme && (
+            <div className={styles.accountThemeRow} role="group" aria-label="Theme">
+              <span className={styles.accountThemeLabel}>Theme</span>
+              <div className={styles.accountThemeSeg}>
+                <button
+                  type="button"
+                  aria-pressed={workspaceTheme === 'dark'}
+                  className={`${styles.accountThemeSegBtn} ${
+                    workspaceTheme === 'dark' ? styles.accountThemeSegBtnActive : ''
+                  }`}
+                  onClick={() => onSetTheme('dark')}
+                >
+                  <Moon size={12} aria-hidden="true" />
+                  <span>Dark</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={workspaceTheme === 'light'}
+                  className={`${styles.accountThemeSegBtn} ${
+                    workspaceTheme === 'light' ? styles.accountThemeSegBtnActive : ''
+                  }`}
+                  onClick={() => onSetTheme('light')}
+                >
+                  <Sun size={12} aria-hidden="true" />
+                  <span>Light</span>
+                </button>
+              </div>
+            </div>
           )}
 
           <button
