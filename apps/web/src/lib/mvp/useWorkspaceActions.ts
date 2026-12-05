@@ -24,6 +24,7 @@ import { toJpegFileName, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors
 import type { ExportZipOptions } from '@/lib/mvp/workspace-blobs';
 import type { WorkspaceDeviceSummary } from '@/lib/mvp/useWorkspaceSync';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
+import { clearFolderSyncStorage } from '@/lib/mvp/folder-sync-store';
 import {
   clearSharedDeviceSessionState,
   deleteLocalDropKey,
@@ -290,6 +291,7 @@ export function useWorkspaceActions({
       if (workspace?.id) {
         await deleteWorkspaceKey(workspace.id);
         await clearWorkspacePreviewCache(workspace.id).catch(() => undefined);
+        await clearFolderSyncStorage(workspace.id).catch(() => undefined);
       }
       for (const dl of dropLinks) {
         await deleteLocalDropKey(dl.token).catch(() => undefined);

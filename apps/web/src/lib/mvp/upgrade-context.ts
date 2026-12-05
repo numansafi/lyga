@@ -13,7 +13,8 @@ export type UpgradeContext =
       fileBytes?: number;
     }
   | { reason: 'devices'; connectedCount: number; maxDevices: number }
-  | { reason: 'expiry'; fileName: string; expiresAt: string };
+  | { reason: 'expiry'; fileName: string; expiresAt: string }
+  | { reason: 'folder_sync' };
 
 export type UpgradeContextReason = UpgradeContext['reason'];
 
@@ -129,6 +130,15 @@ export function buildUpgradePromptCopy(
         detail: 'Convert iPhone HEIC photos to universal JPG in one click with Lyga Pro.',
         ctaLabel: 'Unlock 1-click JPG →',
         analyticsReason: 'heic_convert',
+      };
+
+    case 'folder_sync':
+      return {
+        headline: 'Save incoming drops straight to a folder',
+        detail:
+          'Save incoming phone drops straight to a local folder on your PC with Lyga Pro.',
+        ctaLabel: 'Unlock Save to Folder →',
+        analyticsReason: 'folder_sync',
       };
   }
 }
