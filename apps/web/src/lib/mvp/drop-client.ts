@@ -1,6 +1,7 @@
 'use client';
 
 import type { DropLinkExpiry, DropLinkSummary } from './constants.ts';
+import { workspaceFetch } from './client-auth.ts';
 import { deriveFileKeyBytes, encryptFileChunked, toBase64Url } from './crypto.ts';
 import {
   buildDropLinkUrl,
@@ -46,7 +47,7 @@ async function mapApiErrorResponse(
 async function postDropLink(
   payload: Record<string, unknown>
 ): Promise<{ ok: true; dropLink: DropLinkSummary } | { ok: false; code?: 'pro_required'; error: string }> {
-  const res = await fetch('/api/mvp/drop-links', {
+  const res = await workspaceFetch('/api/mvp/drop-links', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -113,7 +114,7 @@ export async function createDropLinkForItem(params: {
     const file = new File([plainBlob], fileName, { type: mimeType });
     const { blob: encryptedBlob, chunkCount } = await encryptFileChunked(dropKey, file, onProgress);
 
-    const prepRes = await fetch('/api/mvp/drop-links/upload-url', {
+    const prepRes = await workspaceFetch('/api/mvp/drop-links/upload-url', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sizeBytes: file.size }),

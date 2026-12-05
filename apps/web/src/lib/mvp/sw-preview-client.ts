@@ -8,7 +8,7 @@ import type { DecryptedFeedItem } from './feed-selectors.ts';
 const SW_SCRIPT_PATH = '/sw-preview.js';
 const SW_READY_TIMEOUT_MS = 1500;
 const SW_DOWNLOAD_ENDPOINT_RE =
-  /^\/api\/(?:mvp\/download-url\?id=[A-Za-z0-9_-]+|drop\/[A-Za-z0-9_-]{16,64}\/download-url)$/;
+  /^\/api\/(?:mvp\/download-url\?id=[A-Za-z0-9_-]+|drop\/[A-Za-z0-9_-]{16,64}\/download-url(?:\?refresh=1)?)$/;
 
 export function isAllowedSwDownloadEndpoint(endpoint: string): boolean {
   return typeof endpoint === 'string' && SW_DOWNLOAD_ENDPOINT_RE.test(endpoint);
@@ -182,21 +182,23 @@ async function registerDropStreamWithOptions(
   meta: DropLinkMeta,
   totalChunks: number,
   options: {
+    streamPrefix: 'drop-preview' | 'drop-dl';
     disposition: 'inline' | 'attachment';
     mimeType: string;
     fileName?: string;
     query?: string;
+    downloadUrlQuery?: string;
   }
 ): Promise<string | null> {
   return postRegisterStream({
-    streamId: `drop:${token}`,
+    streamId: `${options.streamPrefix}:${token}`,
     totalPlainBytes: meta.sizeBytes ?? 0,
     totalChunks,
     mimeType: options.mimeType,
     disposition: options.disposition,
     fileName: options.fileName,
     fileKey,
-    downloadUrlEndpoint: `/api/drop/${token}/download-url`,
+    downloadUrlEndpoint: `/api/drop/${token}/download-url${options.downloadUrlQuery ?? ''}`,
     query: options.query,
   });
 }
@@ -208,8 +210,10 @@ export async function registerDropVideoStream(
   totalChunks: number
 ): Promise<string | null> {
   return registerDropStreamWithOptions(token, fileKey, meta, totalChunks, {
+    streamPrefix: 'drop-preview',
     disposition: 'inline',
     mimeType: meta.mimeType || 'video/mp4',
+    downloadUrlQuery: '?refresh=1',
   });
 }
 
@@ -220,6 +224,7 @@ export async function registerDropDownloadStream(
   totalChunks: number
 ): Promise<string | null> {
   return registerDropStreamWithOptions(token, fileKey, meta, totalChunks, {
+    streamPrefix: 'drop-dl',
     disposition: 'attachment',
     mimeType: meta.mimeType || 'application/octet-stream',
     fileName: meta.fileName || meta.title || 'lyga-download',

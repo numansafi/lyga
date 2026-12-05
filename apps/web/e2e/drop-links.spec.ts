@@ -340,9 +340,14 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     await incogPage.goto(codeShareUrl);
     await expect(incogPage.locator('pre', { hasText: codeNote })).toBeVisible();
 
-    // 5. Open /drop/[token] without #key= in incognito
+    // 5. Open /drop/[token] without #key= or with wrong 32-byte #key= in incognito
     await incogPage.goto(`${parsedFileUrl.origin}${parsedFileUrl.pathname}`);
     await expect(incogPage.getByRole('heading', { level: 1, name: 'Decryption key missing' })).toBeVisible();
+    await expect(incogPage.getByRole('button', { name: /Download/i })).toHaveCount(0);
+
+    const wrongKey = Buffer.alloc(32, 0xaa).toString('base64url');
+    await incogPage.goto(`${parsedFileUrl.origin}${parsedFileUrl.pathname}#key=${wrongKey}`);
+    await expect(incogPage.getByRole('heading', { level: 1, name: 'Unable to decrypt' })).toBeVisible();
     await expect(incogPage.getByRole('button', { name: /Download/i })).toHaveCount(0);
 
     // 6. Back on Pro /app: reload, check Shared links download count (1 download), and Revoke

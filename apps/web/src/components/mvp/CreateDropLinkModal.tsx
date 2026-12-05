@@ -234,11 +234,15 @@ export function CreateDropLinkModal({
   return (
     <Modal
       opened={opened}
-      onClose={onClose}
+      onClose={() => {
+        if (!creating) onClose();
+      }}
+      closeOnEscape={!creating}
+      closeOnClickOutside={!creating}
       title="Share encrypted Drop Link"
       centered
       classNames={DARK_MODAL_CLASSNAMES}
-      closeButtonProps={{ 'aria-label': 'Close modal' }}
+      closeButtonProps={{ 'aria-label': 'Close modal', disabled: creating }}
     >
       <div className={styles.modalStack}>
         <div className={styles.dropModalSummary}>

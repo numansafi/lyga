@@ -28,9 +28,10 @@ afterEach(() => {
 });
 
 describe('sw-preview-client isAllowedSwDownloadEndpoint', () => {
-  it('accepts valid workspace and drop download-url endpoints', () => {
+  it('accepts valid workspace and drop download-url endpoints (with optional ?refresh=1)', () => {
     assert.equal(isAllowedSwDownloadEndpoint('/api/mvp/download-url?id=123'), true);
     assert.equal(isAllowedSwDownloadEndpoint('/api/drop/abcDEF_1234567890/download-url'), true);
+    assert.equal(isAllowedSwDownloadEndpoint('/api/drop/abcDEF_1234567890/download-url?refresh=1'), true);
   });
 
   it('rejects absolute URLs, protocol-relative URLs, path traversal, and invalid drop routes', () => {
@@ -89,14 +90,16 @@ describe('sw-preview-client drop stream registration & sw-preview.js refresh beh
     const dlUrl = await registerDropDownloadStream(token, fileKey, meta, 1);
     const rejectedUrl = await registerDropVideoStream('short', fileKey, meta, 1);
 
-    assert.equal(videoUrl, `/sw-preview/${encodeURIComponent(`drop:${token}`)}`);
-    assert.equal(dlUrl, `/sw-preview/${encodeURIComponent(`drop:${token}`)}?download=1`);
+    assert.equal(videoUrl, `/sw-preview/${encodeURIComponent(`drop-preview:${token}`)}`);
+    assert.equal(dlUrl, `/sw-preview/${encodeURIComponent(`drop-dl:${token}`)}?download=1`);
     assert.equal(rejectedUrl, null);
     assert.equal(messages.length, 2);
-    assert.equal(messages[0].itemId, `drop:${token}`);
-    assert.equal(messages[0].downloadUrlEndpoint, `/api/drop/${token}/download-url`);
+    assert.equal(messages[0].itemId, `drop-preview:${token}`);
+    assert.equal(messages[0].downloadUrlEndpoint, `/api/drop/${token}/download-url?refresh=1`);
     assert.equal(messages[0].disposition, 'inline');
     assert.equal(messages[0].fileKey, fileKey);
+    assert.equal(messages[1].itemId, `drop-dl:${token}`);
+    assert.equal(messages[1].downloadUrlEndpoint, `/api/drop/${token}/download-url`);
     assert.equal(messages[1].disposition, 'attachment');
   });
 
@@ -275,6 +278,38 @@ describe('sw-preview-client drop stream registration & sw-preview.js refresh beh
     assert.deepEqual(requestedUrls.slice(2), [
       `/api/drop/${token}/download-url`,
       'https://r2.test/drop-1',
+      `/api/drop/${token}/download-url?refresh=1`,
+      'https://r2.test/drop-2',
+    ]);
+
+    // 5. Preview stream configured with ?refresh=1 does not double-append ?refresh=1 on 403
+    const prevCount = requestedUrls.length;
+    onMessage({
+      data: {
+        type: 'REGISTER_STREAM',
+        itemId: `drop-preview:${token}`,
+        totalPlainBytes: 9,
+        totalChunks: 1,
+        mimeType: 'video/mp4',
+        disposition: 'inline',
+        fileKey,
+        downloadUrlEndpoint: `/api/drop/${token}/download-url?refresh=1`,
+      },
+      ports: [{ postMessage: () => {} }],
+    });
+    let previewResPromise: Promise<Response> | null = null;
+    onFetch({
+      request: new Request(`https://uselyga.com/sw-preview/${encodeURIComponent(`drop-preview:${token}`)}`, {
+        headers: { Range: 'bytes=0-8' },
+      }),
+      respondWith: (p: Promise<Response>) => {
+        previewResPromise = p;
+      },
+    });
+    assert.ok(previewResPromise);
+    const previewRes = await (previewResPromise as Promise<Response>);
+    assert.equal(previewRes.status, 206);
+    assert.deepEqual(requestedUrls.slice(prevCount), [
       `/api/drop/${token}/download-url?refresh=1`,
       'https://r2.test/drop-2',
     ]);

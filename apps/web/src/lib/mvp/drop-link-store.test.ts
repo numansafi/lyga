@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import {
+  cleanupLocalDropLinksForItems,
+  cleanupLocalDropLinksForWorkspace,
   computeDropExpiresAt,
   createDropLink,
   getPublicDropLink,
@@ -217,8 +219,9 @@ describe('drop-link-store (local JSON backend)', () => {
       nowMs: t0,
     });
 
+    const mvpPath = path.join(tempDir, 'mvp.json');
     await writeFile(
-      path.join(tempDir, 'mvp.json'),
+      mvpPath,
       JSON.stringify({
         workspaces: [{ id: wsId }],
         devices: [],
@@ -231,17 +234,21 @@ describe('drop-link-store (local JSON backend)', () => {
       'utf8'
     );
 
-    const cascadeDeleted = await getPublicDropLink('pub-cascade-deleted', t0 + 1000);
-    assert.deepEqual(cascadeDeleted, { ok: false, reason: 'not_found' });
+    try {
+      const cascadeDeleted = await getPublicDropLink('pub-cascade-deleted', t0 + 1000);
+      assert.deepEqual(cascadeDeleted, { ok: false, reason: 'not_found' });
 
-    const stillPresent = await getPublicDropLink('pub-active', t0 + 1000);
-    assert.equal(stillPresent.ok, true);
+      const stillPresent = await getPublicDropLink('pub-active', t0 + 1000);
+      assert.equal(stillPresent.ok, true);
 
-    const listedAfterDelete = await listWorkspaceDropLinks(wsId, t0 + 1000);
-    assert.deepEqual(
-      listedAfterDelete.map((entry) => entry.id),
-      [active.id]
-    );
+      const listedAfterDelete = await listWorkspaceDropLinks(wsId, t0 + 1000);
+      assert.deepEqual(
+        listedAfterDelete.map((entry) => entry.id),
+        [active.id]
+      );
+    } finally {
+      await rm(mvpPath, { force: true });
+    }
   });
 
   it('createDropLink rejects duplicate token in local JSON backend', async () => {
@@ -350,5 +357,66 @@ describe('drop-link-store (local JSON backend)', () => {
     if (afterTwo.ok) {
       assert.equal(afterTwo.record.download_count, 2);
     }
+  });
+
+  it('cleanupLocalDropLinksForItems / ForWorkspace returns owned blobs and deleted workspace in mvp.json fails closed', async () => {
+    const wsId = '88888888-8888-4888-8888-888888888888';
+    const itemA = '1111aaaa-1111-4111-8111-111111111111';
+    const itemB = '2222bbbb-2222-4222-8222-222222222222';
+
+    await createDropLink({
+      workspaceId: wsId,
+      itemId: itemA,
+      token: 'tok-cleanup-owned-a',
+      kind: 'file',
+      formatVersion: 1,
+      encryptedMeta: 'meta-a',
+      blobKey: `drop_${wsId}_tok-cleanup-owned-a`,
+      ownsBlob: true,
+      sizeBytes: 120,
+      chunkCount: 1,
+      expiry: 'never',
+    });
+
+    await createDropLink({
+      workspaceId: wsId,
+      itemId: itemB,
+      token: 'tok-cleanup-shared-b',
+      kind: 'text',
+      formatVersion: 0,
+      encryptedMeta: 'meta-b',
+      encryptedBody: 'body-b',
+      ownsBlob: false,
+      sizeBytes: 0,
+      chunkCount: 0,
+      expiry: 'never',
+    });
+
+    const itemOwned = await cleanupLocalDropLinksForItems(wsId, [itemA]);
+    assert.deepEqual(itemOwned, [`drop_${wsId}_tok-cleanup-owned-a`]);
+    assert.deepEqual(await getPublicDropLink('tok-cleanup-owned-a'), {
+      ok: false,
+      reason: 'not_found',
+    });
+
+    // When mvp.json exists without wsId (deleted workspace), remaining link fails closed with not_found
+    const mvpPath = path.join(tempDir, 'mvp.json');
+    await writeFile(
+      mvpPath,
+      JSON.stringify({ workspaces: [], devices: [], items: [] }),
+      'utf8'
+    );
+    try {
+      assert.deepEqual(await getPublicDropLink('tok-cleanup-shared-b'), {
+        ok: false,
+        reason: 'not_found',
+      });
+    } finally {
+      await rm(mvpPath, { force: true });
+    }
+
+    const wsOwned = await cleanupLocalDropLinksForWorkspace(wsId);
+    assert.deepEqual(wsOwned, []);
+    assert.deepEqual(await listWorkspaceDropLinks(wsId), []);
   });
 });

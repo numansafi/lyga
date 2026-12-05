@@ -288,6 +288,7 @@ export function useWorkspaceSync({
 
       if (res.status === 304) {
         consecutiveBackgroundFailuresRef.current = 0;
+        onWorkspaceHydratedRef.current?.();
         return;
       }
 

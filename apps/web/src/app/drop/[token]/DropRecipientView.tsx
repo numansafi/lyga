@@ -168,7 +168,8 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
 
   const rawPlainBlobRef = useRef<Blob | null>(null);
   const previewObjectUrlRef = useRef<string | null>(null);
-  const swRegisteredRef = useRef(false);
+  const swPreviewRegisteredRef = useRef(false);
+  const swDownloadRegisteredRef = useRef(false);
   const copyTimerRef = useRef<number | null>(null);
 
   const revokePreviewUrl = useCallback(() => {
@@ -298,11 +299,11 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
         const totalChunks = payload.chunkCount || meta.totalChunks || 1;
         const swUrl = await registerDropVideoStream(token, key, { ...meta, sizeBytes }, totalChunks);
         if (cancelled) {
-          if (swUrl) void unregisterVideoStream(`drop:${token}`);
+          if (swUrl) void unregisterVideoStream(`drop-preview:${token}`);
           return;
         }
         if (swUrl) {
-          swRegisteredRef.current = true;
+          swPreviewRegisteredRef.current = true;
           setPreview({ kind: 'video', url: swUrl, isSwStream: true });
           return;
         }
@@ -401,12 +402,21 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
     return () => {
       cancelled = true;
       revokePreviewUrl();
-      if (swRegisteredRef.current) {
-        swRegisteredRef.current = false;
-        void unregisterVideoStream(`drop:${token}`);
+      if (swPreviewRegisteredRef.current) {
+        swPreviewRegisteredRef.current = false;
+        void unregisterVideoStream(`drop-preview:${token}`);
       }
     };
   }, [revokePreviewUrl, state, syntheticItem, token]);
+
+  useEffect(() => {
+    return () => {
+      if (swDownloadRegisteredRef.current) {
+        swDownloadRegisteredRef.current = false;
+        void unregisterVideoStream(`drop-dl:${token}`);
+      }
+    };
+  }, [token]);
 
   const handleCopyText = useCallback(async (text: string) => {
     try {
@@ -445,7 +455,7 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
                 { ...meta, sizeBytes: meta.sizeBytes ?? payload.sizeBytes },
                 totalChunks
               );
-              if (swUrl) swRegisteredRef.current = true;
+              if (swUrl) swDownloadRegisteredRef.current = true;
               return swUrl;
             },
           },
@@ -700,7 +710,9 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
             <div className={styles.progressTrack}>
               <div
                 className={styles.progressFill}
-                style={{ width: `${Math.max(4, Math.min(100, downloadProgress))}%` }}
+                style={{
+                  transform: `scaleX(${Math.max(0.04, Math.min(1, downloadProgress / 100))})`,
+                }}
               />
             </div>
             <span className={styles.progressLabel}>

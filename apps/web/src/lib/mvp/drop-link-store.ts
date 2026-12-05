@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createJsonFileStore } from '../local-json-store.ts';
 import { getSupabaseAdmin } from '../supabase-admin.ts';
 import type {
@@ -98,9 +99,11 @@ async function getLocalActiveItemIdsForWorkspace(
   workspaceId: string
 ): Promise<Set<string> | null> {
   const mvp = await mvpCascadeStore.read();
-  const workspaces = Array.isArray(mvp.workspaces) ? mvp.workspaces : [];
-  if (!workspaces.some((ws) => ws.id === workspaceId)) {
+  if (!Array.isArray(mvp.workspaces)) {
     return null;
+  }
+  if (!mvp.workspaces.some((ws) => ws.id === workspaceId)) {
+    return new Set<string>();
   }
   const items = Array.isArray(mvp.items) ? mvp.items : [];
   return new Set(
@@ -318,4 +321,79 @@ export async function incrementDropDownloadCount(dropLinkId: string): Promise<vo
     target.download_count += 1;
     await dropLinksStore.write(data);
   });
+}
+
+export async function cleanupLocalDropLinksForItems(
+  workspaceId: string,
+  itemIds: readonly string[]
+): Promise<string[]> {
+  const idSet = new Set(itemIds.map((id) => id.trim()).filter(Boolean));
+  if (idSet.size === 0) return [];
+  return dropLinksStore.withLock(async () => {
+    const data = await dropLinksStore.read();
+    const ownedBlobKeys: string[] = [];
+    const remaining: DropLinkRecord[] = [];
+    for (const link of data.links) {
+      if (link.workspace_id === workspaceId && idSet.has(link.item_id)) {
+        if (link.owns_blob && link.blob_key) {
+          ownedBlobKeys.push(link.blob_key);
+        }
+      } else {
+        remaining.push(link);
+      }
+    }
+    if (remaining.length !== data.links.length) {
+      data.links = remaining;
+      await dropLinksStore.write(data);
+    }
+    return ownedBlobKeys;
+  });
+}
+
+export async function cleanupLocalDropLinksForWorkspace(
+  workspaceId: string
+): Promise<string[]> {
+  return dropLinksStore.withLock(async () => {
+    const data = await dropLinksStore.read();
+    const ownedBlobKeys: string[] = [];
+    const remaining: DropLinkRecord[] = [];
+    for (const link of data.links) {
+      if (link.workspace_id === workspaceId) {
+        if (link.owns_blob && link.blob_key) {
+          ownedBlobKeys.push(link.blob_key);
+        }
+      } else {
+        remaining.push(link);
+      }
+    }
+    if (remaining.length !== data.links.length) {
+      data.links = remaining;
+      await dropLinksStore.write(data);
+    }
+    return ownedBlobKeys;
+  });
+}
+
+export async function collectOwnedDropBlobKeysForSupabase(
+  supabase: SupabaseClient,
+  workspaceId: string,
+  itemIds?: readonly string[]
+): Promise<string[]> {
+  let query = supabase
+    .from('drop_links')
+    .select('blob_key')
+    .eq('workspace_id', workspaceId)
+    .eq('owns_blob', true);
+  if (itemIds !== undefined) {
+    const ids = Array.from(new Set(itemIds.map((id) => id.trim()).filter(Boolean)));
+    if (ids.length === 0) return [];
+    query = query.in('item_id', ids);
+  }
+  const { data, error } = await query;
+  if (error) {
+    throw new Error(`Failed to collect owned drop blobs: ${error.message}`);
+  }
+  return (data ?? [])
+    .map((row) => (row as { blob_key?: string | null }).blob_key)
+    .filter((k): k is string => Boolean(k));
 }

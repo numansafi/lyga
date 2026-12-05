@@ -8,7 +8,7 @@ const MAX_RANGE_WINDOW_BYTES = 8 * 1024 * 1024;
 const MAX_CACHED_CHUNKS = 2;
 const URL_TTL_MS = 4 * 60 * 1000;
 const SW_DOWNLOAD_ENDPOINT_RE =
-  /^\/api\/(?:mvp\/download-url\?id=[A-Za-z0-9_-]+|drop\/[A-Za-z0-9_-]{16,64}\/download-url)$/;
+  /^\/api\/(?:mvp\/download-url\?id=[A-Za-z0-9_-]+|drop\/[A-Za-z0-9_-]{16,64}\/download-url(?:\?refresh=1)?)$/;
 
 function isAllowedSwDownloadEndpoint(endpoint) {
   return typeof endpoint === 'string' && SW_DOWNLOAD_ENDPOINT_RE.test(endpoint);
@@ -174,7 +174,8 @@ async function getDownloadUrl(stream, forceRefresh = false) {
   const baseEndpoint =
     stream.downloadUrlEndpoint || `/api/mvp/download-url?id=${encodeURIComponent(stream.itemId)}`;
   const isDropEndpoint = baseEndpoint.startsWith('/api/drop/');
-  const useRefresh = isDropEndpoint && (forceRefresh || stream.urlFetchedAt > 0);
+  const alreadyHasRefresh = baseEndpoint.endsWith('?refresh=1');
+  const useRefresh = isDropEndpoint && !alreadyHasRefresh && (forceRefresh || stream.urlFetchedAt > 0);
   const requestUrl = useRefresh ? `${baseEndpoint}?refresh=1` : baseEndpoint;
   const res = await fetch(requestUrl, {
     credentials: 'same-origin',
