@@ -170,10 +170,11 @@ test.describe('Desktop Save to Folder & Auto-Save', () => {
     // 3. Connect mock folder
     await page.getByRole('button', { name: /Save to folder/i }).click();
     await expect(page.getByText('Lyga Drops', { exact: true })).toBeVisible();
-    const autoSaveToggle = page.getByLabel(/Auto-save incoming drops/i);
+    const autoSaveToggle = page.getByRole('switch', { name: /Auto-save new files/i });
     await expect(autoSaveToggle).toBeVisible();
-    await autoSaveToggle.check();
-    await expect(page.getByLabel(/Convert HEIC → JPG automatically/i)).toBeVisible();
+    await autoSaveToggle.click();
+    await expect(autoSaveToggle).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('switch', { name: /Save HEIC photos as JPG/i })).toBeVisible();
 
     // 4. Upload a file and save it directly to the connected folder via item menu
     const fileInput = page.locator('input[type="file"]').first();
