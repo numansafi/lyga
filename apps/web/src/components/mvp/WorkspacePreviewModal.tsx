@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader, Modal } from '@mantine/core';
 import {
   ArrowDownToLine,
@@ -11,10 +11,6 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  FileCode2,
-  FileText,
-  Film,
-  Image as ImageIcon,
   Info,
   Link2,
   Lock,
@@ -44,10 +40,8 @@ interface WorkspacePreviewModalProps {
   copiedImageId: string | null;
   downloadingId: string | null;
   externalLinkPreviews: boolean;
-  previewableItems?: DecryptedFeedItem[];
   senderLabel?: string;
   senderDotColor?: string;
-  onSelectPreview?: (item: DecryptedFeedItem) => void;
   onClose: () => void;
   onStep: (delta: -1 | 1) => void;
   onCopyImage: (item: DecryptedFeedItem) => void;
@@ -65,32 +59,6 @@ function readHistoryToken(): string | null {
   return typeof st?.[HISTORY_TOKEN_KEY] === 'string' ? (st[HISTORY_TOKEN_KEY] as string) : null;
 }
 
-function renderFilmstripIcon(item: DecryptedFeedItem) {
-  if (item.raw.kind === 'link') {
-    return <Link2 size={14} aria-hidden="true" />;
-  }
-  const kind = getPreviewKind(item);
-  if (kind === 'image') return <ImageIcon size={14} aria-hidden="true" />;
-  if (kind === 'video') return <Film size={14} aria-hidden="true" />;
-  if (kind === 'audio') return <Music size={14} aria-hidden="true" />;
-  if (kind === 'text') return <FileCode2 size={14} aria-hidden="true" />;
-  return <FileText size={14} aria-hidden="true" />;
-}
-
-function getWindowedFilmstrip(items: DecryptedFeedItem[], activeIndex: number, maxCount = 7) {
-  if (items.length <= maxCount) {
-    return items.map((item, index) => ({ item, index }));
-  }
-  const half = Math.floor(maxCount / 2);
-  let start = Math.max(0, activeIndex - half);
-  let end = start + maxCount;
-  if (end > items.length) {
-    end = items.length;
-    start = Math.max(0, end - maxCount);
-  }
-  return items.slice(start, end).map((item, offset) => ({ item, index: start + offset }));
-}
-
 export function WorkspacePreviewModal({
   previewItem,
   previewText,
@@ -101,10 +69,8 @@ export function WorkspacePreviewModal({
   copiedImageId,
   downloadingId,
   externalLinkPreviews,
-  previewableItems,
   senderLabel,
   senderDotColor,
-  onSelectPreview,
   onClose,
   onStep,
   onCopyImage,
@@ -332,11 +298,6 @@ export function WorkspacePreviewModal({
   const handleTouchCancel = useCallback(() => {
     touchStartRef.current = null;
   }, []);
-
-  const filmstripItems = useMemo(() => {
-    if (!previewableItems || previewableItems.length <= 1 || previewIndex < 0) return [];
-    return getWindowedFilmstrip(previewableItems, previewIndex, 7);
-  }, [previewIndex, previewableItems]);
 
   const computedDims =
     mediaDims ||
@@ -688,45 +649,8 @@ export function WorkspacePreviewModal({
               <div className={styles.darkroomDockWrap} aria-hidden={chromeHidden}>
                 <div className={styles.darkroomDock}>
                   <div className={styles.darkroomDockScroll}>
-                    {filmstripItems.length > 1 && onSelectPreview && (
-                      <div
-                        role="group"
-                        className={styles.darkroomFilmstrip}
-                        aria-label="Preview queue"
-                      >
-                        {filmstripItems.map(({ item, index }) => {
-                          const thumbUrl = previewUrls[item.raw.id];
-                          const isImageThumb =
-                            item.raw.kind !== 'link' &&
-                            getPreviewKind(item) === 'image' &&
-                            Boolean(thumbUrl) &&
-                            !thumbUrl.startsWith('/sw-preview/');
-                          const isActive = index === previewIndex;
-                          return (
-                            <button
-                              key={item.raw.id}
-                              type="button"
-                              className={`${styles.darkroomThumbBtn} ${
-                                isActive ? styles.darkroomThumbActive : ''
-                              }`}
-                              title={item.meta.fileName || item.meta.title || `Item ${index + 1}`}
-                              aria-label={`Preview ${item.meta.fileName || item.meta.title || index + 1}`}
-                              aria-current={isActive ? 'true' : undefined}
-                              onClick={() => onSelectPreview(item)}
-                            >
-                              {isImageThumb ? (
-                                <img src={thumbUrl} alt="" className={styles.darkroomThumbImg} />
-                              ) : (
-                                renderFilmstripIcon(item)
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
                     {previewableCount > 1 && (
-                      <div className={styles.darkroomMobileNav}>
+                      <div className={styles.darkroomStepper} role="group" aria-label="Preview navigation">
                         <button
                           type="button"
                           className={styles.darkroomIconBtn}
@@ -737,7 +661,7 @@ export function WorkspacePreviewModal({
                           <ChevronLeft size={16} aria-hidden="true" />
                         </button>
                         <span className={styles.darkroomCounter}>
-                          {previewIndex + 1} / {previewableCount}
+                          <strong>{previewIndex + 1}</strong> / {previewableCount}
                         </span>
                         <button
                           type="button"
