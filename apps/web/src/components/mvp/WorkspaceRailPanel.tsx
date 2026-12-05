@@ -623,9 +623,21 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                 <span className={styles.mobileStorageHeroNum}>{formatStorageBytes(usedBytes)}</span>
                 <span className={styles.mobileStorageHeroOf}>of {planConfig.maxStorageLabel}</span>
               </div>
-              <span className={styles.mobileStoragePct}>
-                {usedPct < 1 && usedBytes > 0 ? '<1' : Math.round(usedPct)}% used
-              </span>
+              <button
+                type="button"
+                className={`${styles.mobileStoragePct} ${styles.mobileStoragePctBtn}`}
+                aria-expanded={categoriesOpen}
+                aria-controls={categoriesListId}
+                onClick={() => setCategoriesOpen((prev) => !prev)}
+              >
+                <span>{usedPct < 1 && usedBytes > 0 ? '<1' : Math.round(usedPct)}% used</span>
+                <ChevronDown
+                  size={13}
+                  aria-hidden="true"
+                  className={styles.storageCategoriesChevron}
+                  data-open={categoriesOpen ? 'true' : undefined}
+                />
+              </button>
             </div>
 
             <div
@@ -669,22 +681,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                 </button>
               </div>
             )}
-
-            <button
-              type="button"
-              className={styles.storageCategoriesToggle}
-              aria-expanded={categoriesOpen}
-              aria-controls={categoriesListId}
-              onClick={() => setCategoriesOpen((prev) => !prev)}
-            >
-              <span>Categories ({totalItemsCount.toLocaleString()})</span>
-              <ChevronDown
-                size={14}
-                aria-hidden="true"
-                className={styles.storageCategoriesChevron}
-                data-open={categoriesOpen ? 'true' : undefined}
-              />
-            </button>
 
             {categoriesOpen && (
               <div
