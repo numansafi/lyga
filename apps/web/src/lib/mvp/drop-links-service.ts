@@ -10,13 +10,17 @@ import {
 } from './blob-store.ts';
 import {
   computeSinglePartEncryptedBytes,
+  MAX_DROP_CUSTOM_SECONDS,
+  MIN_DROP_CUSTOM_SECONDS,
   MULTIPART_THRESHOLD_BYTES,
   type DropLinkExpiry,
+  type DropLinkExpiryInput,
 } from './constants.ts';
 import {
   createDropLink,
   listWorkspaceDropLinks,
   revokeDropLink,
+  updateDropLinkExpiry,
 } from './drop-link-store.ts';
 import {
   getWorkspaceQuotaSummary,
@@ -26,8 +30,28 @@ import {
 
 const PRIVATE_NO_STORE = { 'Cache-Control': 'private, no-store' } as const;
 const DROP_TOKEN_REGEX = /^[A-Za-z0-9_-]{16,64}$/;
-const VALID_EXPIRIES = new Set<DropLinkExpiry>(['24h', '7d', 'never']);
+const VALID_EXPIRIES = new Set<DropLinkExpiry>(['1h', '24h', '7d', 'never']);
 const VALID_TEXT_KINDS = new Set(['text', 'link', 'code']);
+
+export function parseDropExpiryInput(payload: {
+  expiry?: unknown;
+  customSeconds?: unknown;
+}): DropLinkExpiryInput | null {
+  if (typeof payload.expiry !== 'string') return null;
+  if (VALID_EXPIRIES.has(payload.expiry as DropLinkExpiry)) {
+    return payload.expiry as DropLinkExpiry;
+  }
+  if (
+    payload.expiry === 'custom' &&
+    typeof payload.customSeconds === 'number' &&
+    Number.isInteger(payload.customSeconds) &&
+    payload.customSeconds >= MIN_DROP_CUSTOM_SECONDS &&
+    payload.customSeconds <= MAX_DROP_CUSTOM_SECONDS
+  ) {
+    return { customSeconds: payload.customSeconds };
+  }
+  return null;
+}
 
 export const MAX_DROP_UPLOAD_WIRE_BYTES = computeSinglePartEncryptedBytes(MULTIPART_THRESHOLD_BYTES);
 
@@ -150,17 +174,18 @@ export async function handleCreateDropLink(
     itemId?: unknown;
     token?: unknown;
     expiry?: unknown;
+    customSeconds?: unknown;
     formatVersion?: unknown;
     encryptedMeta?: unknown;
     encryptedBody?: unknown;
     dropBlobKey?: unknown;
   };
 
+  const parsedExpiry = parseDropExpiryInput(payload);
   if (
     typeof payload.itemId !== 'string' ||
     !payload.itemId.trim() ||
-    typeof payload.expiry !== 'string' ||
-    !VALID_EXPIRIES.has(payload.expiry as DropLinkExpiry) ||
+    !parsedExpiry ||
     (payload.formatVersion !== 0 && payload.formatVersion !== 1 && payload.formatVersion !== 2) ||
     typeof payload.encryptedMeta !== 'string' ||
     !payload.encryptedMeta
@@ -169,7 +194,7 @@ export async function handleCreateDropLink(
   }
 
   const itemId = payload.itemId.trim();
-  const expiry = payload.expiry as DropLinkExpiry;
+  const expiry = parsedExpiry;
   const formatVersion = payload.formatVersion;
   const encryptedMeta = payload.encryptedMeta;
 
@@ -291,4 +316,38 @@ export async function handleRevokeDropLink(
   }
 
   return jsonNoStore({ ok: true }, 200);
+}
+
+export async function handleUpdateDropLink(
+  session: SessionPayload,
+  dropLinkId: string,
+  body: unknown
+): Promise<NextResponse> {
+  const quota = await getWorkspaceQuotaSummary(session.workspaceId, session.deviceId);
+  if (!quota.ok) {
+    return mapStoreError('unauthorized');
+  }
+  if (quota.workspace.plan !== 'pro') {
+    return proRequiredResponse();
+  }
+
+  const cleanId = dropLinkId.trim();
+  if (!cleanId) {
+    return jsonNoStore({ error: 'Drop link ID is required.' }, 400);
+  }
+
+  if (typeof body !== 'object' || body === null) {
+    return jsonNoStore({ error: 'Invalid drop link expiry payload.' }, 400);
+  }
+  const parsedExpiry = parseDropExpiryInput(body as { expiry?: unknown; customSeconds?: unknown });
+  if (!parsedExpiry) {
+    return jsonNoStore({ error: 'Invalid drop link expiry.' }, 400);
+  }
+
+  const res = await updateDropLinkExpiry(session.workspaceId, cleanId, parsedExpiry);
+  if (!res.ok) {
+    return jsonNoStore({ error: 'Drop link not found.' }, 404);
+  }
+
+  return jsonNoStore({ dropLink: res.dropLink }, 200);
 }

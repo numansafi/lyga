@@ -1,6 +1,21 @@
 import { after } from 'next/server';
 import { withWorkspaceSession } from '@/lib/mvp/api-context';
-import { handleRevokeDropLink } from '@/lib/mvp/drop-links-service';
+import { handleRevokeDropLink, handleUpdateDropLink } from '@/lib/mvp/drop-links-service';
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  return withWorkspaceSession(
+    'mvp drop-links PATCH',
+    'Unable to update drop link.',
+    async ({ session }) => {
+      const { id } = await context.params;
+      const body = await req.json().catch(() => null);
+      return handleUpdateDropLink(session, id, body);
+    }
+  );
+}
 
 export async function DELETE(
   _req: Request,

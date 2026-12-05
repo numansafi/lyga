@@ -265,12 +265,12 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     await openShareModalForItemDesktop(page, 'deliverable.txt');
     let dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: '7 days' }).click();
+    await dialog.getByRole('button', { name: '7d' }).click();
     await dialog.getByRole('button', { name: 'Create & copy link' }).click();
 
-    const urlInput = dialog.getByLabel('Shareable encrypted link');
-    await expect(urlInput).toBeVisible();
-    const fileShareUrl = await urlInput.inputValue();
+    const urlDisplay = dialog.getByLabel('Shareable encrypted link');
+    await expect(urlDisplay).toBeVisible();
+    const fileShareUrl = (await urlDisplay.getAttribute('title')) ?? '';
     expect(fileShareUrl).toMatch(/^https?:\/\/.+\/drop\/[A-Za-z0-9_-]+#key=[A-Za-z0-9_-]+$/);
 
     const parsedFileUrl = new URL(fileShareUrl);
@@ -278,7 +278,7 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     expect(fileKeyParam).toBeTruthy();
     expect(fileKeyParam).not.toBe(wmk);
 
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Close modal', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     // 2. Create Drop Link for code/text item
@@ -286,11 +286,11 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Create & copy link' }).click();
-    const codeUrlInput = dialog.getByLabel('Shareable encrypted link');
-    await expect(codeUrlInput).toBeVisible();
-    const codeShareUrl = await codeUrlInput.inputValue();
+    const codeUrlDisplay = dialog.getByLabel('Shareable encrypted link');
+    await expect(codeUrlDisplay).toBeVisible();
+    const codeShareUrl = (await codeUrlDisplay.getAttribute('title')) ?? '';
     expect(codeShareUrl).toMatch(/^https?:\/\/.+\/drop\/[A-Za-z0-9_-]+#key=[A-Za-z0-9_-]+$/);
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Close modal', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     // 3. Fresh incognito context (no cookies, no IndexedDB)
@@ -416,10 +416,10 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Create & copy link' }).click();
-    const urlInput = dialog.getByLabel('Shareable encrypted link');
-    await expect(urlInput).toBeVisible();
-    const svgShareUrl = await urlInput.inputValue();
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    const urlDisplay = dialog.getByLabel('Shareable encrypted link');
+    await expect(urlDisplay).toBeVisible();
+    const svgShareUrl = (await urlDisplay.getAttribute('title')) ?? '';
+    await dialog.getByRole('button', { name: 'Close modal', exact: true }).click();
 
     const incogContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const incogPage = await incogContext.newPage();
@@ -539,16 +539,22 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     );
     expect(modalOverflow).toBe(false);
 
+    // Verify 16px input font-size on mobile when Custom duration is opened
+    await dialog.getByRole('button', { name: 'Custom' }).click();
+    const customInput = dialog.getByLabel('Custom expiration duration');
+    await expect(customInput).toBeVisible();
+    const customFontSize = await customInput.evaluate((el) =>
+      parseFloat(getComputedStyle(el).fontSize)
+    );
+    expect(customFontSize).toBeGreaterThanOrEqual(16);
+    await dialog.getByRole('button', { name: '24h' }).click();
+
     await createBtn.click();
-    const urlInput = dialog.getByLabel('Shareable encrypted link');
-    await expect(urlInput).toBeVisible();
-    const mobileShareUrl = await urlInput.inputValue();
+    const urlDisplay = dialog.getByLabel('Shareable encrypted link');
+    await expect(urlDisplay).toBeVisible();
+    const mobileShareUrl = (await urlDisplay.getAttribute('title')) ?? '';
 
-    // Verify 16px input font-size on mobile so iOS Safari does not auto-zoom
-    const urlFontSize = await urlInput.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    expect(urlFontSize).toBeGreaterThanOrEqual(16);
-
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Close modal', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     // Open mobile incognito context to verify /drop/[token]#key= layout & >=44px primary CTA

@@ -1762,6 +1762,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
             setDropLinks((curr) => [dropLink, ...curr.filter((d) => d.id !== dropLink.id)]);
             notifyPeers();
           }}
+          onUpdated={(dropLink) => {
+            setDropLinks((curr) =>
+              curr.map((d) => (d.id === dropLink.id ? dropLink : d))
+            );
+            notifyPeers();
+          }}
           onRevoke={onRevokeDropLink}
           onRequirePro={() => {
             setShareItemTarget(null);

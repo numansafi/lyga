@@ -63,10 +63,13 @@ export async function createDropLinkForItem(params: {
   item: DecryptedFeedItem;
   cryptoKey: CryptoKey;
   hkdfKey: CryptoKey | null;
-  expiry: DropLinkExpiry;
+  expiry: DropLinkExpiry | 'custom';
+  customSeconds?: number;
   onProgress?: (pct: number) => void;
 }): Promise<CreateDropLinkResult> {
-  const { item, cryptoKey, hkdfKey, expiry, onProgress } = params;
+  const { item, cryptoKey, hkdfKey, expiry, customSeconds, onProgress } = params;
+  const expiryPayload =
+    expiry === 'custom' ? { expiry: 'custom', customSeconds } : { expiry };
 
   if (item.meta.formatVersion === 2 && item.raw.blob_key) {
     if (!hkdfKey) {
@@ -88,7 +91,7 @@ export async function createDropLinkForItem(params: {
     const created = await postDropLink({
       itemId: item.raw.id,
       token,
-      expiry,
+      ...expiryPayload,
       formatVersion: 2,
       encryptedMeta,
     });
@@ -150,7 +153,7 @@ export async function createDropLinkForItem(params: {
     const created = await postDropLink({
       itemId: item.raw.id,
       token,
-      expiry,
+      ...expiryPayload,
       formatVersion: 1,
       encryptedMeta,
       dropBlobKey: blobKey,
@@ -184,7 +187,7 @@ export async function createDropLinkForItem(params: {
   const created = await postDropLink({
     itemId: item.raw.id,
     token,
-    expiry,
+    ...expiryPayload,
     formatVersion: 0,
     encryptedMeta,
     encryptedBody,
@@ -198,6 +201,27 @@ export async function createDropLinkForItem(params: {
     shareUrl: buildDropLinkUrl(getClientOrigin(), created.dropLink.token, keyBase64Url),
     keyBase64Url,
   };
+}
+
+export async function updateDropLinkExpiryForItem(params: {
+  dropLinkId: string;
+  expiry: DropLinkExpiry | 'custom';
+  customSeconds?: number;
+}): Promise<{ ok: true; dropLink: DropLinkSummary } | { ok: false; code?: 'pro_required'; error: string }> {
+  const res = await workspaceFetch(`/api/mvp/drop-links/${encodeURIComponent(params.dropLinkId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(
+      params.expiry === 'custom'
+        ? { expiry: 'custom', customSeconds: params.customSeconds }
+        : { expiry: params.expiry }
+    ),
+  });
+  if (!res.ok) {
+    return mapApiErrorResponse(res, 'Unable to update share link expiry.');
+  }
+  const data = (await res.json()) as { dropLink: DropLinkSummary };
+  return { ok: true, dropLink: data.dropLink };
 }
 
 export async function resolveShareUrlForActiveDropLink(params: {
