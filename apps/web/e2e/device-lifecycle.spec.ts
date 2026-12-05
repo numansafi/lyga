@@ -81,7 +81,7 @@ test.describe('Device Identity, Auth, QR Pairing & Shared-Device Lifecycle', () 
     await desktopPage.getByLabel('Local dev email').fill(email);
     await desktopPage.getByRole('button', { name: /Continue in local dev/i }).click();
     await expect(desktopPage).toHaveURL(/\/app$/, { timeout: 15_000 });
-    await expect(desktopPage.getByText('2 / 2', { exact: true })).toBeVisible();
+    await expect(desktopPage.getByText('2 of 2 connected', { exact: true })).toBeVisible();
 
     const desktopWs1 = (await (await desktopPage.request.get('/api/mvp/workspace')).json()) as {
       deviceId: string;
@@ -108,7 +108,7 @@ test.describe('Device Identity, Auth, QR Pairing & Shared-Device Lifecycle', () 
     await desktopPage.getByLabel('Local dev email').fill(email);
     await desktopPage.getByRole('button', { name: /Continue in local dev/i }).click();
     await expect(desktopPage).toHaveURL(/\/app$/, { timeout: 15_000 });
-    await expect(desktopPage.getByText('2 / 2', { exact: true })).toBeVisible();
+    await expect(desktopPage.getByText('2 of 2 connected', { exact: true })).toBeVisible();
     await expect(desktopPage.getByText('Studio Desktop')).toBeVisible();
 
     const desktopWsAfterEmail = (await (
@@ -261,7 +261,7 @@ test.describe('Device Identity, Auth, QR Pairing & Shared-Device Lifecycle', () 
     await page1.getByRole('link', { name: 'Go to My Lyga' }).click();
 
     await expect(page2).toHaveURL(/\/app$/, { timeout: 15_000 });
-    await expect(page2.getByText('2 / 2', { exact: true })).toBeVisible();
+    await expect(page2.getByText('2 of 2 connected', { exact: true })).toBeVisible();
 
     const qrSharedCookies = await ctx2.cookies();
     expect(qrSharedCookies.some((c) => c.name === 'lyga_shared' && c.value === '1')).toBe(true);
@@ -285,10 +285,10 @@ test.describe('Device Identity, Auth, QR Pairing & Shared-Device Lifecycle', () 
     await page2.getByLabel('Local dev email').fill(email);
     await page2.getByRole('button', { name: /Continue in local dev/i }).click();
     await expect(page2).toHaveURL(/\/app$/, { timeout: 15_000 });
-    await expect(page2.getByText('2 / 2', { exact: true })).toBeVisible();
+    await expect(page2.getByText('2 of 2 connected', { exact: true })).toBeVisible();
 
     await page1.reload();
-    await expect(page1.getByText('2 / 2', { exact: true })).toBeVisible();
+    await expect(page1.getByText('2 of 2 connected', { exact: true })).toBeVisible();
     const removeBtn = page1.getByRole('button', { name: /^Disconnect / }).first();
     await removeBtn.click({ force: true });
     await page1.getByRole('button', { name: /^Confirm disconnect / }).first().click({ force: true });
