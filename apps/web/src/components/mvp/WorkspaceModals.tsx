@@ -16,6 +16,8 @@ import {
 } from '@/lib/mvp/feed-selectors';
 import { getWorkspaceKey } from '@/lib/mvp/key-store';
 import { PLANS } from '@/lib/pricingplan';
+import { trackEvent } from '@/lib/analytics';
+import { buildUpgradePromptCopy, type UpgradeContext } from '@/lib/mvp/upgrade-context';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import styles from '@/app/app/Workspace.module.css';
 
@@ -294,49 +296,60 @@ export function EditItemModal({
   );
 }
 
-export type UpgradeContextReason =
-  | 'drop_link'
-  | 'file_size'
-  | 'storage'
-  | 'devices'
-  | 'heic_convert';
-
-const UPGRADE_CONTEXT_COPY: Record<UpgradeContextReason, string> = {
-  drop_link: `Share encrypted public Drop Links up to ${PLANS.pro.maxFileLabel} with Lyga Pro.`,
-  file_size: `Send files up to ${PLANS.pro.maxFileLabel} each at original quality with Lyga Pro.`,
-  storage: `Unlock ${PLANS.pro.maxStorageLabel} of persistent encrypted storage with Lyga Pro.`,
-  devices: `Pair up to ${PLANS.pro.maxDevices} devices with Lyga Pro.`,
-  heic_convert: 'Convert iPhone HEIC photos to universal JPG in one click with Lyga Pro.',
-};
-
 export function ProUpgradeModal({
   opened,
-  contextReason = null,
+  context = null,
   onClose,
   onContinue,
 }: {
   opened: boolean;
-  contextReason?: UpgradeContextReason | null;
+  context?: UpgradeContext | null;
   onClose: () => void;
   onContinue: (interval: 'monthly' | 'yearly') => void;
 }) {
   const [interval, setInterval] = useState<'monthly' | 'yearly'>('yearly');
+  const copy = buildUpgradePromptCopy(context);
+
+  useEffect(() => {
+    if (!opened) return;
+    trackEvent('pro_modal_opened', { reason: copy.analyticsReason });
+  }, [opened, copy.analyticsReason]);
+
+  const handleDismiss = () => {
+    trackEvent('pro_modal_dismissed', { reason: copy.analyticsReason, interval });
+    onClose();
+  };
 
   return (
     <Modal
       opened={opened}
-      onClose={onClose}
+      onClose={handleDismiss}
       title="Upgrade to Lyga Pro"
       centered
       classNames={DARK_MODAL_CLASSNAMES}
       closeButtonProps={{ 'aria-label': 'Close modal' }}
     >
       <div className={styles.modalStack}>
-        {contextReason && (
-          <p className={styles.proContextCallout} role="note">
-            {UPGRADE_CONTEXT_COPY[contextReason]}
-          </p>
-        )}
+        <div className={styles.proContextCallout} role="note">
+          <div className={styles.proContextHeadline}>{copy.headline}</div>
+          <p className={styles.proContextDetail}>{copy.detail}</p>
+        </div>
+
+        <div className={styles.proRateRow}>
+          <span className={styles.proFounderBadge}>Founder Rate</span>
+          <span className={styles.proRateText}>
+            <strong className={styles.proRatePrice}>
+              {interval === 'yearly' ? PLANS.pro.yearlyMonthlyLabel : PLANS.pro.priceLabel}/mo
+            </strong>{' '}
+            <span className={styles.proRateStrike}>
+              {interval === 'yearly' ? `${PLANS.pro.priceLabel}/mo` : PLANS.pro.regularPriceLabel}
+            </span>
+            {interval === 'yearly' && (
+              <span className={styles.proRateBilled}> · Billed {PLANS.pro.yearlyTotalLabel}</span>
+            )}
+          </span>
+        </div>
+
         <div className={styles.feedbackPills} role="group" aria-label="Billing interval">
           <button
             type="button"
@@ -388,21 +401,28 @@ export function ProUpgradeModal({
         </ul>
 
         <div className={styles.modalActions}>
-          <button type="button" className={styles.secondaryBtn} onClick={onClose}>
+          <button type="button" className={styles.secondaryBtn} onClick={handleDismiss}>
             Cancel
           </button>
           <button
             type="button"
             className={styles.primaryBtn}
             onClick={() => {
+              trackEvent('pro_checkout_clicked', {
+                reason: copy.analyticsReason,
+                interval,
+              });
               onClose();
               onContinue(interval);
             }}
           >
             <Sparkles size={13} className={styles.inlineBtnIcon} aria-hidden="true" />
-            <span>Continue to checkout →</span>
+            <span>{copy.ctaLabel}</span>
           </button>
         </div>
+        <p className={styles.proReassurance}>
+          Cancel anytime in 1 click from Settings. Secure checkout via Stripe.
+        </p>
       </div>
     </Modal>
   );
