@@ -440,6 +440,11 @@ export function WorkspacePreviewModal({
               <div className={styles.darkroomMain}>
                 <div
                   className={styles.darkroomStage}
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) {
+                      onClose();
+                    }
+                  }}
                   onTouchStart={handleTouchStart}
                   onTouchEnd={handleTouchEnd}
                   onTouchCancel={handleTouchCancel}
