@@ -572,22 +572,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                         <LygaQrCode value={pairUrl} size={152} />
                       </div>
                     </div>
-                    <div>
-                      <div className={styles.mobileQrCopyTitle}>Scan with your phone or tablet</div>
-                      <p className={styles.mobileQrCopyNote}>
-                        The encryption key stays inside the link fragment and never reaches our servers.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className={styles.mobileQrFullCopyBtn}
-                      data-copied={pairCopied ? 'true' : undefined}
-                      disabled={!pairUrl}
-                      onClick={onCopyPairUrl}
-                    >
-                      {pairCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                      <span>{pairCopied ? 'Pairing link copied to clipboard' : 'Copy pairing link'}</span>
-                    </button>
+                    <div className={styles.mobileQrCopyTitle}>Scan with your phone or tablet</div>
                   </div>
                 ) : null}
               </div>
