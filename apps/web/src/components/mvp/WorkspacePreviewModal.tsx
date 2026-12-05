@@ -840,7 +840,7 @@ export function WorkspacePreviewModal({
                   {!isLink && folderName && onSaveToFolder && (
                     <button
                       type="button"
-                      className={styles.darkroomActionBtn}
+                      className={styles.darkroomPillBtn}
                       onClick={() => onSaveToFolder(previewItem)}
                     >
                       <FolderDown size={15} aria-hidden="true" />
