@@ -12,6 +12,7 @@ import type { DropLinkSummary } from '@/lib/mvp/constants';
 import type { DecryptedFeedItem, DeviceOption, TabFilter } from '@/lib/mvp/feed-selectors';
 import type { WorkspaceAccountMenuProps } from '@/components/mvp/WorkspaceRailPanel';
 import type { UpgradeContext } from '@/lib/mvp/upgrade-context';
+import type { FolderSyncApi } from '@/lib/mvp/useFolderAutoSave';
 
 export interface WorkspaceCategorySlice {
   filter: TabFilter;
@@ -45,6 +46,9 @@ export interface WorkspaceCategorySlice {
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
   onDownloadAsJpg: (item: DecryptedFeedItem) => void;
+  connectedFolderName?: string | null;
+  onSaveToFolder?: (item: DecryptedFeedItem) => void;
+  onBulkSaveToFolder?: () => void;
   onBulkDownload: () => void;
   onBulkExportZip: () => void;
   onBulkDelete: () => void;
@@ -79,6 +83,8 @@ export interface WorkspaceStreamSlice {
   onPreview: (item: DecryptedFeedItem) => void;
   onDownload: (item: DecryptedFeedItem) => void;
   onDownloadAsJpg: (item: DecryptedFeedItem) => void;
+  connectedFolderName?: string | null;
+  onSaveToFolder?: (item: DecryptedFeedItem) => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
   activeDropLinkItemIds: ReadonlySet<string>;
@@ -167,25 +173,30 @@ const CategoryContext = createContext<WorkspaceCategorySlice | null>(null);
 const StreamContext = createContext<WorkspaceStreamSlice | null>(null);
 const ComposerContext = createContext<WorkspaceComposerSlice | null>(null);
 const RailContext = createContext<WorkspaceRailSlice | null>(null);
+const FolderSyncContext = createContext<FolderSyncApi | null>(null);
 
 export function WorkspaceStoreProvider({
   category,
   stream,
   composer,
   rail,
+  folderSync,
   children,
 }: {
   category: WorkspaceCategorySlice;
   stream: WorkspaceStreamSlice;
   composer: WorkspaceComposerSlice;
   rail: WorkspaceRailSlice;
+  folderSync: FolderSyncApi;
   children: ReactNode;
 }) {
   return (
     <CategoryContext.Provider value={category}>
       <StreamContext.Provider value={stream}>
         <ComposerContext.Provider value={composer}>
-          <RailContext.Provider value={rail}>{children}</RailContext.Provider>
+          <RailContext.Provider value={rail}>
+            <FolderSyncContext.Provider value={folderSync}>{children}</FolderSyncContext.Provider>
+          </RailContext.Provider>
         </ComposerContext.Provider>
       </StreamContext.Provider>
     </CategoryContext.Provider>
@@ -213,5 +224,11 @@ export function useWorkspaceComposer(): WorkspaceComposerSlice {
 export function useWorkspaceRail(): WorkspaceRailSlice {
   const ctx = useContext(RailContext);
   if (!ctx) throw new Error('useWorkspaceRail must be used inside WorkspaceStoreProvider');
+  return ctx;
+}
+
+export function useWorkspaceFolderSync(): FolderSyncApi {
+  const ctx = useContext(FolderSyncContext);
+  if (!ctx) throw new Error('useWorkspaceFolderSync must be used inside WorkspaceStoreProvider');
   return ctx;
 }

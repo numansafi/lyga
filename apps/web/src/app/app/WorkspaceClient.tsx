@@ -42,6 +42,8 @@ import {
 import { useWorkspaceActions } from '@/lib/mvp/useWorkspaceActions';
 import { useWorkspaceComposerActions } from '@/lib/mvp/useWorkspaceComposerActions';
 import { useWorkspacePreview } from '@/lib/mvp/useWorkspacePreview';
+import { useFolderAutoSave } from '@/lib/mvp/useFolderAutoSave';
+import { clearFolderSyncStorage } from '@/lib/mvp/folder-sync-store';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import {
   clearSharedDeviceSessionState,
@@ -796,6 +798,17 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     },
   });
 
+  const folderSync = useFolderAutoSave({
+    workspaceId: workspace?.id ?? '',
+    deviceId: deviceId ?? '',
+    plan: workspaceLimits.plan,
+    cryptoKey,
+    hkdfKey,
+    items,
+    onRequirePro: openProUpgrade,
+    onStatusToast: setInfoMsg,
+  });
+
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
   const chronologicalItems = useMemo(() => {
@@ -1074,6 +1087,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     if (isSharedDeviceMode()) {
       if (workspace?.id) {
         await deleteWorkspaceKey(workspace.id).catch(() => undefined);
+        await clearFolderSyncStorage(workspace.id).catch(() => undefined);
       }
       await clearSharedDeviceSessionState().catch(() => undefined);
     }
@@ -1193,6 +1207,27 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     }
   };
 
+  const connectedFolderName =
+    folderSync.supported &&
+    workspaceLimits.plan === 'pro' &&
+    folderSync.config?.permission === 'granted'
+      ? folderSync.config.folderName
+      : null;
+
+  const onSaveToFolderItem = useCallback(
+    (item: DecryptedFeedItem) => {
+      void folderSync.saveItemToFolder(item);
+    },
+    [folderSync.saveItemToFolder]
+  );
+
+  const onBulkSaveToFolderItems = useCallback(() => {
+    const selectedSet = new Set(selectedIds);
+    const chosen = items.filter((it) => selectedSet.has(it.raw.id));
+    if (chosen.length === 0) return;
+    void folderSync.saveItemsToFolder(chosen);
+  }, [folderSync.saveItemsToFolder, items, selectedIds]);
+
   const categorySlice = useMemo(
     () => ({
       filter,
@@ -1226,6 +1261,9 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onPreview: onPreviewItem,
       onDownload: onDownloadItem,
       onDownloadAsJpg: onDownloadItemAsJpg,
+      connectedFolderName,
+      onSaveToFolder: onSaveToFolderItem,
+      onBulkSaveToFolder: onBulkSaveToFolderItems,
       onBulkDownload: onBulkDownloadItems,
       onBulkExportZip: onBulkExportZipItems,
       onBulkDelete: onBulkDeleteItems,
@@ -1273,6 +1311,9 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onPreviewItem,
       onDownloadItem,
       onDownloadItemAsJpg,
+      connectedFolderName,
+      onSaveToFolderItem,
+      onBulkSaveToFolderItems,
       onBulkDownloadItems,
       onBulkExportZipItems,
       onBulkDeleteItems,
@@ -1312,6 +1353,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onPreview: onPreviewItem,
       onDownload: onDownloadItem,
       onDownloadAsJpg: onDownloadItemAsJpg,
+      connectedFolderName,
+      onSaveToFolder: onSaveToFolderItem,
       onEditItem: onEditItemModal,
       onDeleteItem: onDeleteItemById,
       activeDropLinkItemIds,
@@ -1353,6 +1396,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onPreviewItem,
       onDownloadItem,
       onDownloadItemAsJpg,
+      connectedFolderName,
+      onSaveToFolderItem,
       onEditItemModal,
       onDeleteItemById,
       activeDropLinkItemIds,
@@ -1628,6 +1673,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       stream={streamSlice}
       composer={composerSlice}
       rail={railSlice}
+      folderSync={folderSync}
     >
       <div
         className={styles.appShell}
@@ -1943,6 +1989,14 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         onStep={stepPreview}
         onCopyImage={(item) => void handleCopyImage(item)}
         onDownload={(item) => void handleDownload(item)}
+        folderName={
+          folderSync.supported &&
+          workspaceLimits.plan === 'pro' &&
+          folderSync.config?.permission === 'granted'
+            ? folderSync.config.folderName
+            : null
+        }
+        onSaveToFolder={(item) => void folderSync.saveItemToFolder(item)}
         onDownloadAsJpg={(item) => {
           if (workspace?.plan !== 'pro') {
             setPreviewItem(null);

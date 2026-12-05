@@ -38,6 +38,7 @@ import {
   type WorkspaceAccountMenuProps,
 } from '@/components/mvp/WorkspaceAccountMenu';
 import { SharedLinksSheet } from '@/components/mvp/SharedLinksSheet';
+import { DesktopFolderSyncCard } from '@/components/mvp/DesktopFolderSyncCard';
 import { PLANS } from '@/lib/pricingplan';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { saveDeviceName } from '@/lib/mvp/device-label';
@@ -768,6 +769,10 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               <span>Up to {planConfig.maxFileLabel} per file</span>
             </div>
           </section>
+
+          {!isMobileOverlay && !isCompactViewport && (
+            <DesktopFolderSyncCard plan={workspaceLimits.plan} />
+          )}
 
           {renderSharedLinksCard()}
         </div>
