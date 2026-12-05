@@ -421,4 +421,52 @@ describe('multipart-client upload & download resilience', () => {
     );
     assert.equal(fetchCalls, 0);
   });
+
+  it('downloadV2Streamed coalesces concurrent 403 URL refreshes across parallel chunks', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const blobKey = 'ws_test_coalesce_01';
+    const fileKey = await deriveFileKey(hkdfKey, blobKey);
+
+    const frames = [
+      await encryptFileFrameV2(fileKey, new TextEncoder().encode('C0-'), 0, 3),
+      await encryptFileFrameV2(fileKey, new TextEncoder().encode('C1-'), 1, 3),
+      await encryptFileFrameV2(fileKey, new TextEncoder().encode('C2'), 2, 3),
+    ];
+
+    let refreshCount = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === 'https://r2.test/expired') {
+        await new Promise((r) => origSetTimeout(r, 10));
+        return new Response(null, { status: 403 });
+      }
+      if (url === 'https://r2.test/fresh') {
+        const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
+        const match = rangeHeader.match(/bytes=(\d+)-/);
+        const start = match ? Number(match[1]) : 0;
+        const chunkIdx = Math.round(start / (16 * 1024 * 1024 + 32));
+        return new Response(Uint8Array.from(frames[chunkIdx]), { status: 206 });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await downloadV2Streamed(hkdfKey, makeV2Item(blobKey, 3), {
+      resolveDownloadUrl: async (refresh) => {
+        if (refresh) {
+          refreshCount += 1;
+          await new Promise((r) => origSetTimeout(r, 10));
+          return 'https://r2.test/fresh';
+        }
+        return 'https://r2.test/expired';
+      },
+    });
+
+    assert.equal(refreshCount, 1);
+    assert.equal(result.streamedToDisk, false);
+    if (!result.streamedToDisk) {
+      assert.equal(await result.blob.text(), 'C0-C1-C2');
+    }
+  });
 });

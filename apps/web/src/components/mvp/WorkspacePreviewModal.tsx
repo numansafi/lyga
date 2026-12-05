@@ -141,6 +141,7 @@ export function WorkspacePreviewModal({
     (previewItem?.raw.size_bytes ?? 0) > maxPreviewBytes;
   const canOpenBlob =
     Boolean(url) &&
+    !url?.startsWith('data:') &&
     !isSwStream &&
     isSafeExternalOpenMime(previewItem?.meta.mimeType, previewItem?.meta.fileName || previewItem?.meta.title);
   const openHref = isLink ? (linkInfo?.safeHref ?? undefined) : canOpenBlob ? url : undefined;

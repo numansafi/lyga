@@ -7,6 +7,7 @@ import {
 } from './feed-selectors.ts';
 import {
   convertHeicBlobToJpeg,
+  decodeHeicInWorkerOrMainThread,
   exportItemsToZip,
   generateHeicMicroThumbDataUrl,
   generateImageMicroThumbDataUrl,
@@ -172,6 +173,115 @@ describe('HEIC conversion & ZIP export', () => {
     releaseFirst();
     await Promise.all([p1, p2, p3]);
     assert.deepEqual(order, ['low-1', 'high-1', 'low-2']);
+  });
+
+  it('convertHeicBlobToJpeg promotes queued low task to high via priorityRef', async () => {
+    const input = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/heic' });
+    const order: string[] = [];
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+
+    const p1 = convertHeicBlobToJpeg(
+      input,
+      0.92,
+      async () => {
+        order.push('active');
+        await firstGate;
+        return new Blob([new Uint8Array([0xff, 0xd8])], { type: 'image/jpeg' });
+      },
+      1000,
+      'low'
+    );
+
+    await new Promise((r) => setTimeout(r, 5));
+
+    const p2 = convertHeicBlobToJpeg(
+      input,
+      0.92,
+      async () => {
+        order.push('still-low');
+        return new Blob([new Uint8Array([0xff, 0xd8])], { type: 'image/jpeg' });
+      },
+      1000,
+      'low'
+    );
+
+    const priorityRef: { current: 'high' | 'low' } = { current: 'low' };
+    const p3 = convertHeicBlobToJpeg(
+      input,
+      0.92,
+      async () => {
+        order.push('promoted');
+        return new Blob([new Uint8Array([0xff, 0xd8])], { type: 'image/jpeg' });
+      },
+      1000,
+      priorityRef
+    );
+
+    priorityRef.current = 'high';
+    releaseFirst();
+    await Promise.all([p1, p2, p3]);
+    assert.deepEqual(order, ['active', 'promoted', 'still-low']);
+  });
+
+  it('decodeHeicInWorkerOrMainThread rejects worker decode errors without main-thread fallback, but falls back on worker error event', async () => {
+    const input = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/heic' });
+    let mainThreadCalls = 0;
+
+    class MockDecodeErrorWorker {
+      private listeners = new Map<string, Set<(ev: unknown) => void>>();
+      addEventListener(type: string, cb: (ev: unknown) => void) {
+        const set = this.listeners.get(type) ?? new Set();
+        set.add(cb);
+        this.listeners.set(type, set);
+      }
+      removeEventListener(type: string, cb: (ev: unknown) => void) {
+        this.listeners.get(type)?.delete(cb);
+      }
+      postMessage(msg: { id: number }) {
+        queueMicrotask(() => {
+          for (const cb of this.listeners.get('message') ?? []) {
+            cb({ data: { id: msg.id, ok: false, error: 'corrupt heic stream' } });
+          }
+        });
+      }
+      terminate() {}
+    }
+
+    await assert.rejects(
+      () =>
+        decodeHeicInWorkerOrMainThread(input, 0.9, 1000, {
+          createWorker: () => new MockDecodeErrorWorker() as unknown as Worker,
+          mainThreadFallback: async () => {
+            mainThreadCalls += 1;
+            return new Blob([new Uint8Array([0xff, 0xd8])], { type: 'image/jpeg' });
+          },
+        }),
+      /corrupt heic stream/
+    );
+    assert.equal(mainThreadCalls, 0);
+
+    class MockCrashWorker extends MockDecodeErrorWorker {
+      override postMessage() {
+        queueMicrotask(() => {
+          for (const cb of (this as unknown as { listeners: Map<string, Set<(ev: unknown) => void>> }).listeners.get('error') ?? []) {
+            cb(new Error('worker crashed'));
+          }
+        });
+      }
+    }
+
+    const fallbackOut = await decodeHeicInWorkerOrMainThread(input, 0.9, 1000, {
+      createWorker: () => new MockCrashWorker() as unknown as Worker,
+      mainThreadFallback: async () => {
+        mainThreadCalls += 1;
+        return new Blob([new Uint8Array([0xff, 0xd8])], { type: 'image/jpeg' });
+      },
+    });
+    assert.equal(mainThreadCalls, 1);
+    assert.equal(fallbackOut.type, 'image/jpeg');
   });
 
   it('exportItemsToZip converts HEIC items when enabled, deduplicates collisions, and falls back on corrupt HEIC', async () => {

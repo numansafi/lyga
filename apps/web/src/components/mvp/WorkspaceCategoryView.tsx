@@ -147,7 +147,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     );
     targets.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [categoryItemById, filter, mediaView, onRequestThumbnail, previewUrls]);
+  }, [categoryItemById, filter, mediaView, onRequestThumbnail]);
   const activeDevice = deviceFilter === 'all' ? null : deviceOptionMap.get(deviceFilter) ?? null;
   const hasLargestSort = filter === 'file' || filter === 'media';
   const sortLabel = sortBy === 'newest' ? 'Newest' : sortBy === 'oldest' ? 'Oldest' : 'Largest';
@@ -549,7 +549,11 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                         }
                         onPointerDown={
                           pKind === 'image'
-                            ? () => onPrefetchPreview?.(item, { immediate: true })
+                            ? (e) => {
+                                if (e.pointerType !== 'touch') {
+                                  onPrefetchPreview?.(item, { immediate: true });
+                                }
+                              }
                             : undefined
                         }
                         onClick={() => onPreview(item)}
@@ -744,7 +748,11 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                     }
                                     onPointerDown={
                                       pKind === 'image'
-                                        ? () => onPrefetchPreview?.(item, { immediate: true })
+                                        ? (e) => {
+                                            if (e.pointerType !== 'touch') {
+                                              onPrefetchPreview?.(item, { immediate: true });
+                                            }
+                                          }
                                         : undefined
                                     }
                                     onClick={() => onPreview(item)}
@@ -863,7 +871,11 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                         }
                                         onPointerDown={
                                           pKind === 'image'
-                                            ? () => onPrefetchPreview?.(item, { immediate: true })
+                                            ? (e) => {
+                                                if (e.pointerType !== 'touch') {
+                                                  onPrefetchPreview?.(item, { immediate: true });
+                                                }
+                                              }
                                             : undefined
                                         }
                                         onClick={() => onPreview(item)}
