@@ -572,7 +572,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                         <LygaQrCode value={pairUrl} size={152} />
                       </div>
                     </div>
-                    <div className={styles.mobileQrCopyTitle}>Scan with your phone or tablet</div>
+                    <div className={styles.mobileQrCopyTitle}>Scan to connect another device</div>
                   </div>
                 ) : null}
               </div>
