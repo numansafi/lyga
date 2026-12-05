@@ -399,7 +399,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                         <div className={styles.mobileDevInfo}>
                           <div className={styles.mobileDevNameLine}>
                             <span className={styles.mobileDevName}>{label}</span>
-                            {isCurrent && <span className={styles.mobileThisDeviceTag}>This device</span>}
                           </div>
                           <div className={styles.mobileDevSub}>
                             <span
@@ -408,6 +407,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                               aria-hidden="true"
                             />
                             <span>{isCurrent ? 'Active now' : 'Connected'}</span>
+                            {isCurrent && <span className={styles.mobileThisDeviceTag}>This device</span>}
                           </div>
                         </div>
                       </div>
@@ -590,57 +590,73 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               </div>
             )}
 
-            <div className={styles.mobileVaultGrid}>
-              {categories.map((cat) => {
-                const isConfirmingClear = confirmClearCategory === cat.filter;
-                const showClearBtn = cleanupMode && cat.count > 0 && Boolean(onClearCategory);
-                return (
-                  <div
-                    key={cat.filter}
-                    className={styles.mobileVaultTile}
-                    data-cleanup={showClearBtn ? 'true' : undefined}
-                  >
-                    <button
-                      type="button"
-                      className={styles.mobileVaultTileBtn}
-                      onClick={() => handleSelectFilter(cat.filter)}
-                    >
-                      <div className={styles.mobileVaultTileTop}>
-                        <span className={styles.mobileVaultTileIdentity}>
+            {cleanupMode && totalItemsCount > 0 && onClearCategory ? (
+              <div className={styles.mobileCleanupList} role="list" aria-label="Clear storage by category">
+                {categories
+                  .filter((cat) => cat.count > 0)
+                  .map((cat) => {
+                    const isConfirmingClear = confirmClearCategory === cat.filter;
+                    return (
+                      <div key={cat.filter} className={styles.mobileCleanupRow} role="listitem">
+                        <div className={styles.mobileCleanupLeft}>
                           <span
                             className={`${styles.mobileVaultTileIcon} ${cat.mobileIconToneClass}`}
                             aria-hidden="true"
                           >
                             <cat.icon size={14} />
                           </span>
-                          <span className={styles.mobileVaultTileLabel}>{cat.label}</span>
-                        </span>
-                        {!showClearBtn && (
-                          <ChevronRight size={13} className={styles.mobileVaultChevron} aria-hidden="true" />
-                        )}
+                          <div className={styles.mobileCleanupMeta}>
+                            <span className={styles.mobileCleanupLabel}>{cat.label}</span>
+                            <span className={styles.mobileCleanupSub}>
+                              {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'} ·{' '}
+                              {formatStorageBytes(cat.bytes)}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className={styles.mobileCleanupClearBtn}
+                          data-confirm={isConfirmingClear ? 'true' : undefined}
+                          aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
+                          onClick={() => handleClearCategoryClick(cat.filter)}
+                        >
+                          {isConfirmingClear ? 'Confirm?' : 'Clear'}
+                        </button>
                       </div>
-                      <div className={styles.mobileVaultTileStats}>
-                        <span>
-                          {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'}
+                    );
+                  })}
+              </div>
+            ) : (
+              <div className={styles.mobileVaultGrid}>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.filter}
+                    type="button"
+                    className={styles.mobileVaultTileBtn}
+                    onClick={() => handleSelectFilter(cat.filter)}
+                  >
+                    <div className={styles.mobileVaultTileTop}>
+                      <span className={styles.mobileVaultTileIdentity}>
+                        <span
+                          className={`${styles.mobileVaultTileIcon} ${cat.mobileIconToneClass}`}
+                          aria-hidden="true"
+                        >
+                          <cat.icon size={14} />
                         </span>
-                        <span className={styles.mobileVaultTileSize}>{formatStorageBytes(cat.bytes)}</span>
-                      </div>
-                    </button>
-                    {showClearBtn && (
-                      <button
-                        type="button"
-                        className={styles.mobileVaultTileClear}
-                        data-confirm={isConfirmingClear ? 'true' : undefined}
-                        aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
-                        onClick={() => handleClearCategoryClick(cat.filter)}
-                      >
-                        {isConfirmingClear ? 'Confirm?' : 'Clear'}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                        <span className={styles.mobileVaultTileLabel}>{cat.label}</span>
+                      </span>
+                      <ChevronRight size={13} className={styles.mobileVaultChevron} aria-hidden="true" />
+                    </div>
+                    <div className={styles.mobileVaultTileStats}>
+                      <span>
+                        {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'}
+                      </span>
+                      <span className={styles.mobileVaultTileSize}>{formatStorageBytes(cat.bytes)}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className={styles.mobileStorageFoot}>
               <span>Up to {planConfig.maxFileLabel} per file</span>
