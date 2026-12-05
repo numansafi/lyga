@@ -1,14 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader } from '@mantine/core';
-import { Minus, Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Minus, Plus, RotateCw } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   PDF_ZOOM_MAX,
   PDF_ZOOM_MIN,
   PDF_ZOOM_STEP,
+  type PdfFitMode,
+  type PdfRotation,
   computePdfPageViewportScale,
+  findCurrentPdfPage,
+  rotatePdfClockwise,
   stepPdfZoom,
 } from '@/lib/mvp/pdf-preview';
 import styles from '@/app/app/Workspace.module.css';
@@ -22,10 +26,21 @@ interface PdfPageCanvasProps {
   pdfDoc: PDFDocumentProxy;
   pageNumber: number;
   containerWidth: number;
+  containerHeight: number;
+  fitMode: PdfFitMode;
+  rotation: PdfRotation;
   zoom: number;
 }
 
-function PdfPageCanvas({ pdfDoc, pageNumber, containerWidth, zoom }: PdfPageCanvasProps) {
+function PdfPageCanvas({
+  pdfDoc,
+  pageNumber,
+  containerWidth,
+  containerHeight,
+  fitMode,
+  rotation,
+  zoom,
+}: PdfPageCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -40,12 +55,16 @@ function PdfPageCanvas({ pdfDoc, pageNumber, containerWidth, zoom }: PdfPageCanv
         const page = await pdfDoc.getPage(pageNumber);
         if (cancelled) return;
 
-        const baseViewport = page.getViewport({ scale: 1 });
+        const effectiveRotation = (page.rotate + rotation) % 360;
+        const baseViewport = page.getViewport({ scale: 1, rotation: effectiveRotation });
         const usableWidth = Math.max(200, containerWidth - 24);
+        const usableHeight = Math.max(200, containerHeight - 24);
         const scale = computePdfPageViewportScale({
           pageWidth: baseViewport.width,
           pageHeight: baseViewport.height,
           containerWidth: usableWidth,
+          containerHeight: usableHeight,
+          fitMode,
           zoom,
           devicePixelRatio: typeof window !== 'undefined' ? window.devicePixelRatio : 1,
         });
@@ -58,7 +77,10 @@ function PdfPageCanvas({ pdfDoc, pageNumber, containerWidth, zoom }: PdfPageCanv
         const ctx = canvas.getContext('2d');
         if (!ctx || cancelled) return;
 
-        const renderViewport = page.getViewport({ scale: scale.renderScale });
+        const renderViewport = page.getViewport({
+          scale: scale.renderScale,
+          rotation: effectiveRotation,
+        });
         renderTask = page.render({
           canvas,
           canvasContext: ctx,
@@ -76,11 +98,12 @@ function PdfPageCanvas({ pdfDoc, pageNumber, containerWidth, zoom }: PdfPageCanv
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [pdfDoc, pageNumber, containerWidth, zoom]);
+  }, [pdfDoc, pageNumber, containerWidth, containerHeight, fitMode, rotation, zoom]);
 
   return (
     <canvas
       ref={canvasRef}
+      data-pdf-page={pageNumber}
       className={styles.pdfPageCanvas}
       aria-label={`Page ${pageNumber}`}
     />
@@ -91,23 +114,31 @@ export function PdfPreview({ url, fileName }: PdfPreviewProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [containerWidth, setContainerWidth] = useState(0);
+  const [fitMode, setFitMode] = useState<PdfFitMode>('width');
+  const [rotation, setRotation] = useState<PdfRotation>(0);
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
 
-    const updateWidth = () => {
-      const next = Math.floor(el.clientWidth);
-      setContainerWidth((prev) => (Math.abs(prev - next) > 2 ? next : prev));
+    const updateSize = () => {
+      const nextW = Math.floor(el.clientWidth);
+      const nextH = Math.floor(el.clientHeight);
+      setContainerSize((prev) =>
+        Math.abs(prev.width - nextW) > 2 || Math.abs(prev.height - nextH) > 2
+          ? { width: nextW, height: nextH }
+          : prev
+      );
     };
 
-    updateWidth();
+    updateSize();
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(updateWidth);
+    const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
@@ -120,7 +151,10 @@ export function PdfPreview({ url, fileName }: PdfPreviewProps) {
     setError(null);
     setPdfDoc(null);
     setNumPages(0);
+    setCurrentPage(1);
     setZoom(1);
+    setFitMode('width');
+    setRotation(0);
 
     void (async () => {
       try {
@@ -159,21 +193,102 @@ export function PdfPreview({ url, fileName }: PdfPreviewProps) {
     };
   }, [url]);
 
+  const handleScroll = useCallback(() => {
+    const container = scrollRef.current;
+    if (!container || numPages <= 1) return;
+    const canvases = container.querySelectorAll<HTMLCanvasElement>('[data-pdf-page]');
+    const offsets = Array.from(canvases).map((canvas) => ({
+      pageNumber: Number(canvas.dataset.pdfPage || 1),
+      top: canvas.offsetTop - container.offsetTop,
+      height: canvas.offsetHeight,
+    }));
+    const nextPage = findCurrentPdfPage(offsets, container.scrollTop, container.clientHeight);
+    setCurrentPage((prev) => (prev === nextPage ? prev : nextPage));
+  }, [numPages]);
+
+  const jumpToPage = useCallback(
+    (targetPage: number) => {
+      const container = scrollRef.current;
+      if (!container) return;
+      const clamped = Math.max(1, Math.min(numPages, targetPage));
+      const target = container.querySelector<HTMLCanvasElement>(`[data-pdf-page="${clamped}"]`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setCurrentPage(clamped);
+      }
+    },
+    [numPages]
+  );
+
+  const toggleFitMode = useCallback(() => {
+    setFitMode((prev) => (prev === 'width' ? 'page' : 'width'));
+    setZoom(1);
+  }, []);
+
   const zoomPercent = Math.round(zoom * 100);
+  const controlsDisabled = loading || Boolean(error);
 
   return (
     <div className={styles.pdfPreviewWrap} aria-label={fileName || 'PDF preview'}>
       <div className={styles.pdfToolbar}>
-        <span className={styles.previewMetaText}>
-          {numPages > 0 ? `${numPages} ${numPages === 1 ? 'page' : 'pages'}` : 'PDF'}
-        </span>
+        <div className={styles.pdfNavGroup}>
+          {numPages > 1 && (
+            <button
+              type="button"
+              className={styles.previewBtn}
+              aria-label="Previous page"
+              title="Previous page"
+              disabled={controlsDisabled || currentPage <= 1}
+              onClick={() => jumpToPage(currentPage - 1)}
+            >
+              <ChevronUp size={14} aria-hidden="true" />
+            </button>
+          )}
+          <span className={styles.previewMetaText}>
+            {numPages > 0 ? `${currentPage} / ${numPages}` : 'PDF'}
+          </span>
+          {numPages > 1 && (
+            <button
+              type="button"
+              className={styles.previewBtn}
+              aria-label="Next page"
+              title="Next page"
+              disabled={controlsDisabled || currentPage >= numPages}
+              onClick={() => jumpToPage(currentPage + 1)}
+            >
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
         <div className={styles.pdfZoomGroup}>
+          <button
+            type="button"
+            className={`${styles.previewBtn} ${fitMode === 'page' ? styles.pdfBtnActive : ''}`}
+            aria-pressed={fitMode === 'page'}
+            aria-label={fitMode === 'page' ? 'Switch to fit width' : 'Switch to fit page'}
+            title={fitMode === 'page' ? 'Fit page active (click for fit width)' : 'Fit whole page'}
+            disabled={controlsDisabled}
+            onClick={toggleFitMode}
+          >
+            {fitMode === 'page' ? 'Fit page' : 'Fit width'}
+          </button>
+          <button
+            type="button"
+            className={styles.previewBtn}
+            aria-label="Rotate 90 degrees clockwise"
+            title="Rotate 90°"
+            disabled={controlsDisabled}
+            onClick={() => setRotation((r) => rotatePdfClockwise(r))}
+          >
+            <RotateCw size={14} aria-hidden="true" />
+          </button>
           <button
             type="button"
             className={styles.previewBtn}
             aria-label="Zoom out"
             title="Zoom out"
-            disabled={loading || Boolean(error) || zoom <= PDF_ZOOM_MIN}
+            disabled={controlsDisabled || zoom <= PDF_ZOOM_MIN}
             onClick={() => setZoom((z) => stepPdfZoom(z, -PDF_ZOOM_STEP))}
           >
             <Minus size={14} aria-hidden="true" />
@@ -181,9 +296,9 @@ export function PdfPreview({ url, fileName }: PdfPreviewProps) {
           <button
             type="button"
             className={styles.previewBtn}
-            aria-label="Reset zoom to fit width"
-            title="Fit width (100%)"
-            disabled={loading || Boolean(error) || zoom === 1}
+            aria-label="Reset zoom"
+            title="Reset zoom (100%)"
+            disabled={controlsDisabled || zoom === 1}
             onClick={() => setZoom(1)}
           >
             {zoomPercent}%
@@ -193,7 +308,7 @@ export function PdfPreview({ url, fileName }: PdfPreviewProps) {
             className={styles.previewBtn}
             aria-label="Zoom in"
             title="Zoom in"
-            disabled={loading || Boolean(error) || zoom >= PDF_ZOOM_MAX}
+            disabled={controlsDisabled || zoom >= PDF_ZOOM_MAX}
             onClick={() => setZoom((z) => stepPdfZoom(z, PDF_ZOOM_STEP))}
           >
             <Plus size={14} aria-hidden="true" />
@@ -201,7 +316,7 @@ export function PdfPreview({ url, fileName }: PdfPreviewProps) {
         </div>
       </div>
 
-      <div ref={scrollRef} className={styles.pdfScrollArea}>
+      <div ref={scrollRef} className={styles.pdfScrollArea} onScroll={handleScroll}>
         {loading ? (
           <div className={styles.darkroomStateCard}>
             <Loader color="#5eead4" size="md" />
@@ -211,13 +326,16 @@ export function PdfPreview({ url, fileName }: PdfPreviewProps) {
           <div className={styles.darkroomStateCard}>
             <span>{error}</span>
           </div>
-        ) : pdfDoc && containerWidth > 0 ? (
+        ) : pdfDoc && containerSize.width > 0 ? (
           Array.from({ length: numPages }, (_, index) => (
             <PdfPageCanvas
               key={index + 1}
               pdfDoc={pdfDoc}
               pageNumber={index + 1}
-              containerWidth={containerWidth}
+              containerWidth={containerSize.width}
+              containerHeight={containerSize.height}
+              fitMode={fitMode}
+              rotation={rotation}
               zoom={zoom}
             />
           ))
