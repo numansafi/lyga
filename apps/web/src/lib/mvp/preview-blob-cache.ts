@@ -1,7 +1,9 @@
 import { isSharedDeviceMode } from './key-store.ts';
 
 export const PREVIEW_CACHE_DB_NAME = 'lyga_preview_cache';
+export const PREVIEW_CACHE_DB_VERSION = 2;
 export const PREVIEW_CACHE_STORE_NAME = 'entries';
+export const PREVIEW_CACHE_META_STORE_NAME = 'meta';
 export const MAX_PREVIEW_ENTRY_BYTES = 15 * 1024 * 1024;
 export const MAX_PREVIEW_CACHE_TOTAL_BYTES = 75 * 1024 * 1024;
 export const MAX_PREVIEW_CACHE_ENTRIES = 50;
@@ -16,9 +18,14 @@ export interface CachedPreviewRecord {
   lastAccessedAt: number;
 }
 
+export type CachedPreviewMeta = Pick<
+  CachedPreviewRecord,
+  'blobKey' | 'workspaceId' | 'byteLength' | 'lastAccessedAt'
+>;
+
 export interface PreviewBlobStorage {
   get: (blobKey: string) => Promise<CachedPreviewRecord | null>;
-  listMeta: () => Promise<Array<Pick<CachedPreviewRecord, 'blobKey' | 'workspaceId' | 'byteLength' | 'lastAccessedAt'>>>;
+  listMeta: () => Promise<CachedPreviewMeta[]>;
   put: (record: CachedPreviewRecord) => Promise<void>;
   touch: (blobKey: string, lastAccessedAt: number) => Promise<void>;
   delete: (blobKey: string) => Promise<void>;
@@ -56,13 +63,19 @@ function openPreviewCacheDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   return new Promise((resolve) => {
     try {
-      const req = indexedDB.open(PREVIEW_CACHE_DB_NAME, 1);
+      const req = indexedDB.open(PREVIEW_CACHE_DB_NAME, PREVIEW_CACHE_DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(PREVIEW_CACHE_STORE_NAME)) {
           const store = db.createObjectStore(PREVIEW_CACHE_STORE_NAME, { keyPath: 'blobKey' });
-          store.createIndex('lastAccessedAt', 'lastAccessedAt', { unique: false });
           store.createIndex('workspaceId', 'workspaceId', { unique: false });
+        }
+        if (!db.objectStoreNames.contains(PREVIEW_CACHE_META_STORE_NAME)) {
+          const metaStore = db.createObjectStore(PREVIEW_CACHE_META_STORE_NAME, {
+            keyPath: 'blobKey',
+          });
+          metaStore.createIndex('lastAccessedAt', 'lastAccessedAt', { unique: false });
+          metaStore.createIndex('workspaceId', 'workspaceId', { unique: false });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -73,159 +86,133 @@ function openPreviewCacheDb(): Promise<IDBDatabase | null> {
   });
 }
 
+async function withPreviewDb<T>(
+  storeNames: string | string[],
+  mode: IDBTransactionMode,
+  fallback: T,
+  run: (tx: IDBTransaction, resolve: (value: T) => void) => void
+): Promise<T> {
+  const db = await openPreviewCacheDb();
+  if (!db) return fallback;
+  return new Promise<T>((resolve) => {
+    let settled = false;
+    const finish = (value: T) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    try {
+      const tx = db.transaction(storeNames, mode);
+      tx.oncomplete = () => {
+        db.close();
+        finish(fallback);
+      };
+      tx.onerror = () => {
+        db.close();
+        finish(fallback);
+      };
+      tx.onabort = () => {
+        db.close();
+        finish(fallback);
+      };
+      run(tx, finish);
+    } catch {
+      db.close();
+      finish(fallback);
+    }
+  });
+}
+
 function createIndexedDbStorage(): PreviewBlobStorage {
   return {
-    async get(blobKey) {
-      const db = await openPreviewCacheDb();
-      if (!db) return null;
-      return new Promise((resolve) => {
-        try {
-          const tx = db.transaction(PREVIEW_CACHE_STORE_NAME, 'readonly');
+    get(blobKey) {
+      return withPreviewDb<CachedPreviewRecord | null>(
+        PREVIEW_CACHE_STORE_NAME,
+        'readonly',
+        null,
+        (tx, finish) => {
           const req = tx.objectStore(PREVIEW_CACHE_STORE_NAME).get(blobKey);
-          req.onsuccess = () => resolve((req.result as CachedPreviewRecord | undefined) ?? null);
-          req.onerror = () => resolve(null);
-          tx.oncomplete = () => db.close();
-          tx.onerror = () => db.close();
-          tx.onabort = () => db.close();
-        } catch {
-          db.close();
-          resolve(null);
+          req.onsuccess = () => finish((req.result as CachedPreviewRecord | undefined) ?? null);
+          req.onerror = () => finish(null);
         }
-      });
+      );
     },
 
-    async listMeta() {
-      const db = await openPreviewCacheDb();
-      if (!db) return [];
-      return new Promise((resolve) => {
-        try {
-          const tx = db.transaction(PREVIEW_CACHE_STORE_NAME, 'readonly');
-          const store = tx.objectStore(PREVIEW_CACHE_STORE_NAME);
-          const entries: Array<
-            Pick<CachedPreviewRecord, 'blobKey' | 'workspaceId' | 'byteLength' | 'lastAccessedAt'>
-          > = [];
-          const req = store.openCursor();
-          req.onsuccess = () => {
-            const cursor = req.result;
-            if (!cursor) {
-              resolve(entries);
-              return;
-            }
-            const val = cursor.value as CachedPreviewRecord;
-            entries.push({
-              blobKey: val.blobKey,
-              workspaceId: val.workspaceId,
-              byteLength: val.byteLength,
-              lastAccessedAt: val.lastAccessedAt,
-            });
-            cursor.continue();
-          };
-          req.onerror = () => resolve([]);
-          tx.oncomplete = () => db.close();
-          tx.onerror = () => db.close();
-          tx.onabort = () => db.close();
-        } catch {
-          db.close();
-          resolve([]);
+    listMeta() {
+      return withPreviewDb<CachedPreviewMeta[]>(
+        PREVIEW_CACHE_META_STORE_NAME,
+        'readonly',
+        [],
+        (tx, finish) => {
+          const req = tx.objectStore(PREVIEW_CACHE_META_STORE_NAME).getAll();
+          req.onsuccess = () => finish((req.result as CachedPreviewMeta[] | undefined) ?? []);
+          req.onerror = () => finish([]);
         }
-      });
+      );
     },
 
-    async put(record) {
-      const db = await openPreviewCacheDb();
-      if (!db) return;
-      await new Promise<void>((resolve) => {
-        try {
-          const tx = db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite');
+    put(record) {
+      const meta: CachedPreviewMeta = {
+        blobKey: record.blobKey,
+        workspaceId: record.workspaceId,
+        byteLength: record.byteLength,
+        lastAccessedAt: record.lastAccessedAt,
+      };
+      return withPreviewDb<void>(
+        [PREVIEW_CACHE_STORE_NAME, PREVIEW_CACHE_META_STORE_NAME],
+        'readwrite',
+        undefined,
+        (tx) => {
           tx.objectStore(PREVIEW_CACHE_STORE_NAME).put(record);
-          tx.oncomplete = () => {
-            db.close();
-            resolve();
-          };
-          tx.onerror = () => {
-            db.close();
-            resolve();
-          };
-          tx.onabort = () => {
-            db.close();
-            resolve();
-          };
-        } catch {
-          db.close();
-          resolve();
+          tx.objectStore(PREVIEW_CACHE_META_STORE_NAME).put(meta);
         }
-      });
+      );
     },
 
-    async touch(blobKey, lastAccessedAt) {
-      const db = await openPreviewCacheDb();
-      if (!db) return;
-      await new Promise<void>((resolve) => {
-        try {
-          const tx = db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite');
-          const store = tx.objectStore(PREVIEW_CACHE_STORE_NAME);
-          const req = store.get(blobKey);
+    touch(blobKey, lastAccessedAt) {
+      return withPreviewDb<void>(
+        PREVIEW_CACHE_META_STORE_NAME,
+        'readwrite',
+        undefined,
+        (tx) => {
+          const metaStore = tx.objectStore(PREVIEW_CACHE_META_STORE_NAME);
+          const req = metaStore.get(blobKey);
           req.onsuccess = () => {
-            const existing = req.result as CachedPreviewRecord | undefined;
+            const existing = req.result as CachedPreviewMeta | undefined;
             if (existing) {
-              store.put({ ...existing, lastAccessedAt });
+              metaStore.put({ ...existing, lastAccessedAt });
             }
           };
-          tx.oncomplete = () => {
-            db.close();
-            resolve();
-          };
-          tx.onerror = () => {
-            db.close();
-            resolve();
-          };
-          tx.onabort = () => {
-            db.close();
-            resolve();
-          };
-        } catch {
-          db.close();
-          resolve();
         }
-      });
+      );
     },
 
-    async delete(blobKey) {
-      const db = await openPreviewCacheDb();
-      if (!db) return;
-      await new Promise<void>((resolve) => {
-        try {
-          const tx = db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite');
+    delete(blobKey) {
+      return withPreviewDb<void>(
+        [PREVIEW_CACHE_STORE_NAME, PREVIEW_CACHE_META_STORE_NAME],
+        'readwrite',
+        undefined,
+        (tx) => {
           tx.objectStore(PREVIEW_CACHE_STORE_NAME).delete(blobKey);
-          tx.oncomplete = () => {
-            db.close();
-            resolve();
-          };
-          tx.onerror = () => {
-            db.close();
-            resolve();
-          };
-          tx.onabort = () => {
-            db.close();
-            resolve();
-          };
-        } catch {
-          db.close();
-          resolve();
+          tx.objectStore(PREVIEW_CACHE_META_STORE_NAME).delete(blobKey);
         }
-      });
+      );
     },
 
-    async clearWorkspace(workspaceId) {
-      const db = await openPreviewCacheDb();
-      if (!db) return;
-      await new Promise<void>((resolve) => {
-        try {
-          const tx = db.transaction(PREVIEW_CACHE_STORE_NAME, 'readwrite');
-          const store = tx.objectStore(PREVIEW_CACHE_STORE_NAME);
+    clearWorkspace(workspaceId) {
+      return withPreviewDb<void>(
+        [PREVIEW_CACHE_STORE_NAME, PREVIEW_CACHE_META_STORE_NAME],
+        'readwrite',
+        undefined,
+        (tx) => {
+          const entryStore = tx.objectStore(PREVIEW_CACHE_STORE_NAME);
+          const metaStore = tx.objectStore(PREVIEW_CACHE_META_STORE_NAME);
           if (!workspaceId) {
-            store.clear();
-          } else {
+            entryStore.clear();
+            metaStore.clear();
+            return;
+          }
+          for (const store of [entryStore, metaStore]) {
             const idx = store.index('workspaceId');
             const req = idx.openKeyCursor(IDBKeyRange.only(workspaceId));
             req.onsuccess = () => {
@@ -235,23 +222,8 @@ function createIndexedDbStorage(): PreviewBlobStorage {
               cursor.continue();
             };
           }
-          tx.oncomplete = () => {
-            db.close();
-            resolve();
-          };
-          tx.onerror = () => {
-            db.close();
-            resolve();
-          };
-          tx.onabort = () => {
-            db.close();
-            resolve();
-          };
-        } catch {
-          db.close();
-          resolve();
         }
-      });
+      );
     },
   };
 }
@@ -263,6 +235,16 @@ export function createPreviewBlobCache(options: PreviewBlobCacheOptions = {}) {
   const maxEntries = options.maxEntries ?? MAX_PREVIEW_CACHE_ENTRIES;
   const isShared = options.isSharedMode ?? isSharedDeviceMode;
   const nowFn = options.nowFn ?? Date.now;
+
+  let writeChain: Promise<void> = Promise.resolve();
+  function withWriteLock<T>(fn: () => Promise<T>): Promise<T> {
+    const next = writeChain.then(fn, fn);
+    writeChain = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
+  }
 
   async function get(
     workspaceId: string,
@@ -286,7 +268,7 @@ export function createPreviewBlobCache(options: PreviewBlobCacheOptions = {}) {
       void storage.touch(blobKey, nowFn()).catch(() => undefined);
       return new Blob([plainBuf], { type: record.mimeType || 'application/octet-stream' });
     } catch {
-      await storage.delete(blobKey).catch(() => undefined);
+      await remove(blobKey);
       return null;
     }
   }
@@ -299,6 +281,7 @@ export function createPreviewBlobCache(options: PreviewBlobCacheOptions = {}) {
   ): Promise<void> {
     if (!workspaceId || !blobKey || isShared()) return;
     if (blob.size <= 0 || blob.size > maxEntryBytes) return;
+    let encryptedRecord: CachedPreviewRecord;
     try {
       const plainBuf = await blob.arrayBuffer();
       const iv = new Uint8Array(12);
@@ -314,25 +297,7 @@ export function createPreviewBlobCache(options: PreviewBlobCacheOptions = {}) {
       );
       const byteLength = ciphertext.byteLength;
       if (byteLength > maxTotalBytes) return;
-
-      const existing = await storage.listMeta();
-      const others = existing
-        .filter((entry) => entry.blobKey !== blobKey)
-        .sort((a, b) => a.lastAccessedAt - b.lastAccessedAt);
-
-      let totalBytes = others.reduce((sum, entry) => sum + entry.byteLength, 0);
-      let count = others.length;
-
-      for (const victim of others) {
-        if (totalBytes + byteLength <= maxTotalBytes && count < maxEntries) {
-          break;
-        }
-        await storage.delete(victim.blobKey);
-        totalBytes -= victim.byteLength;
-        count -= 1;
-      }
-
-      await storage.put({
+      encryptedRecord = {
         blobKey,
         workspaceId,
         mimeType: blob.type || 'application/octet-stream',
@@ -340,27 +305,60 @@ export function createPreviewBlobCache(options: PreviewBlobCacheOptions = {}) {
         ciphertext,
         byteLength,
         lastAccessedAt: nowFn(),
-      });
+      };
     } catch {
-      // Silently ignore quota or private-browsing storage failures
+      return;
     }
+
+    await withWriteLock(async () => {
+      if (isShared()) return;
+      try {
+        const existing = await storage.listMeta();
+        const others = existing
+          .filter((entry) => entry.blobKey !== blobKey)
+          .sort((a, b) => a.lastAccessedAt - b.lastAccessedAt);
+
+        let totalBytes = others.reduce((sum, entry) => sum + entry.byteLength, 0);
+        let count = others.length;
+
+        for (const victim of others) {
+          if (totalBytes + encryptedRecord.byteLength <= maxTotalBytes && count < maxEntries) {
+            break;
+          }
+          await storage.delete(victim.blobKey);
+          totalBytes -= victim.byteLength;
+          count -= 1;
+        }
+
+        await storage.put({
+          ...encryptedRecord,
+          lastAccessedAt: nowFn(),
+        });
+      } catch {
+        // Silently ignore quota or private-browsing storage failures
+      }
+    });
   }
 
   async function remove(blobKey: string): Promise<void> {
     if (!blobKey) return;
-    try {
-      await storage.delete(blobKey);
-    } catch {
-      // Ignore storage cleanup errors
-    }
+    await withWriteLock(async () => {
+      try {
+        await storage.delete(blobKey);
+      } catch {
+        // Ignore storage cleanup errors
+      }
+    });
   }
 
   async function clear(workspaceId?: string): Promise<void> {
-    try {
-      await storage.clearWorkspace(workspaceId);
-    } catch {
-      // Ignore storage cleanup errors
-    }
+    await withWriteLock(async () => {
+      try {
+        await storage.clearWorkspace(workspaceId);
+      } catch {
+        // Ignore storage cleanup errors
+      }
+    });
   }
 
   return { get, put, remove, clear };

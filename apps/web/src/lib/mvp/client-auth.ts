@@ -1,5 +1,6 @@
 import { getSupabaseBrowser } from '../supabase-browser.ts';
 import { clearSharedDeviceSessionState } from './key-store.ts';
+import { clearWorkspacePreviewCache } from './preview-blob-cache.ts';
 
 let redirectingToLogin = false;
 
@@ -24,6 +25,7 @@ export function handleWorkspaceUnauthorized(status: number): boolean {
     }
     void Promise.allSettled([
       clearSharedDeviceSessionState(),
+      clearWorkspacePreviewCache(),
       getSupabaseBrowser()?.auth.signOut(),
       fetch('/api/auth/session', { method: 'DELETE' }),
     ]).finally(() => {

@@ -139,16 +139,18 @@ export async function generateHeicMicroThumbDataUrl(
 export type HeicDecodePriority = 'high' | 'low';
 
 interface QueuedHeicTask {
+  getPriority: () => HeicDecodePriority;
   run: () => Promise<void>;
 }
 
-const highHeicQueue: QueuedHeicTask[] = [];
-const lowHeicQueue: QueuedHeicTask[] = [];
+const queuedHeicTasks: QueuedHeicTask[] = [];
 let heicDecodeActive = false;
 
 function drainHeicQueue(): void {
-  if (heicDecodeActive) return;
-  const next = highHeicQueue.shift() ?? lowHeicQueue.shift();
+  if (heicDecodeActive || queuedHeicTasks.length === 0) return;
+  let nextIdx = queuedHeicTasks.findIndex((t) => t.getPriority() === 'high');
+  if (nextIdx < 0) nextIdx = 0;
+  const [next] = queuedHeicTasks.splice(nextIdx, 1);
   if (!next) return;
   heicDecodeActive = true;
   void next.run().finally(() => {
@@ -158,11 +160,14 @@ function drainHeicQueue(): void {
 }
 
 function runHeicDecodeWithPriority<T>(
-  priority: HeicDecodePriority,
+  priorityOrRef: HeicDecodePriority | { current: HeicDecodePriority },
   fn: () => Promise<T>
 ): Promise<T> {
+  const getPriority =
+    typeof priorityOrRef === 'string' ? () => priorityOrRef : () => priorityOrRef.current;
   return new Promise<T>((resolve, reject) => {
-    const task: QueuedHeicTask = {
+    queuedHeicTasks.push({
+      getPriority,
       run: async () => {
         try {
           resolve(await fn());
@@ -170,12 +175,7 @@ function runHeicDecodeWithPriority<T>(
           reject(err);
         }
       },
-    };
-    if (priority === 'high') {
-      highHeicQueue.push(task);
-    } else {
-      lowHeicQueue.push(task);
-    }
+    });
     drainHeicQueue();
   });
 }
@@ -190,6 +190,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
   });
 }
 
+class HeicWorkerDecodeError extends Error {}
+
 let sharedHeicWorker: Worker | null = null;
 let heicWorkerSeq = 0;
 
@@ -200,16 +202,22 @@ function resetHeicWorker(): void {
   }
 }
 
-async function decodeHeicInWorkerOrMainThread(
+export async function decodeHeicInWorkerOrMainThread(
   blob: Blob,
   quality: number,
-  timeoutMs: number
+  timeoutMs: number,
+  options?: {
+    createWorker?: () => Worker;
+    mainThreadFallback?: (input: Blob, q: number) => Promise<Blob>;
+  }
 ): Promise<Blob> {
-  if (typeof Worker !== 'undefined') {
+  if (typeof Worker !== 'undefined' || options?.createWorker) {
     try {
       const worker =
-        sharedHeicWorker ??
-        (sharedHeicWorker = new Worker(new URL('./heic-decode.worker.ts', import.meta.url)));
+        options?.createWorker
+          ? options.createWorker()
+          : (sharedHeicWorker ??
+            (sharedHeicWorker = new Worker(new URL('./heic-decode.worker.ts', import.meta.url))));
       const requestId = ++heicWorkerSeq;
       const inputBuffer = await blob.arrayBuffer();
 
@@ -222,12 +230,12 @@ async function decodeHeicInWorkerOrMainThread(
           if (event.data.ok && event.data.buffer && event.data.buffer.byteLength > 0) {
             resolve(new Blob([event.data.buffer], { type: 'image/jpeg' }));
           } else {
-            reject(new Error(event.data?.error || 'HEIC conversion failed.'));
+            reject(new HeicWorkerDecodeError(event.data?.error || 'HEIC conversion failed.'));
           }
         };
         const onError = () => {
           cleanup();
-          resetHeicWorker();
+          if (!options?.createWorker) resetHeicWorker();
           reject(new Error('HEIC worker error.'));
         };
         const cleanup = () => {
@@ -249,15 +257,24 @@ async function decodeHeicInWorkerOrMainThread(
 
       return await withTimeout(workerPromise, timeoutMs, 'HEIC conversion timed out.');
     } catch (err) {
-      if (err instanceof Error && /timed out/i.test(err.message)) {
-        resetHeicWorker();
+      if (err instanceof HeicWorkerDecodeError) {
         throw err;
       }
-      // Fall through to main-thread decoder when Worker creation fails
-      resetHeicWorker();
+      if (err instanceof Error && /timed out/i.test(err.message)) {
+        if (!options?.createWorker) resetHeicWorker();
+        throw err;
+      }
+      if (!options?.createWorker) resetHeicWorker();
     }
   }
 
+  if (options?.mainThreadFallback) {
+    return withTimeout(
+      options.mainThreadFallback(blob, quality),
+      timeoutMs,
+      'HEIC conversion timed out.'
+    );
+  }
   const { heicTo } = await import('heic-to/csp');
   return withTimeout(
     heicTo({
@@ -300,7 +317,7 @@ export async function convertHeicBlobToJpeg(
   quality: number = DEFAULT_JPEG_QUALITY,
   fallbackConverter?: (input: Blob, q: number) => Promise<Blob>,
   timeoutMs: number = HEIC_DECODE_TIMEOUT_MS,
-  priority: HeicDecodePriority = 'high'
+  priority: HeicDecodePriority | { current: HeicDecodePriority } = 'high'
 ): Promise<Blob> {
   const nativeJpg = await tryNativeImageToJpeg(blob, quality);
   if (nativeJpg && nativeJpg.type === 'image/jpeg' && nativeJpg.size > 0) {
@@ -328,7 +345,7 @@ export async function convertHeicBlobToJpeg(
 export async function convertHeicIfNeeded(
   blob: Blob,
   item: DecryptedFeedItem,
-  options?: { priority?: HeicDecodePriority }
+  options?: { priority?: HeicDecodePriority | { current: HeicDecodePriority } }
 ): Promise<Blob> {
   if (!isHeicFile(item.meta.fileName || item.meta.title, item.meta.mimeType)) {
     return blob;

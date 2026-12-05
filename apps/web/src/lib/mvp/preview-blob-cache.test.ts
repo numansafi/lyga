@@ -136,4 +136,31 @@ describe('preview-blob-cache encrypted cache', () => {
     const k4 = await cache.get('ws-2', 'k4', key);
     assert.ok(k4);
   });
+
+  it('enforces maxTotalBytes eviction and serializes concurrent puts at cache bounds', async () => {
+    const { map, storage } = createMemoryStorage();
+    const key = await importWorkspaceKey(generateWorkspaceKey());
+    let tick = 2000;
+    // Plaintext 20 bytes + 16-byte GCM tag = 36 bytes ciphertext per entry.
+    // maxTotalBytes = 80 holds at most 2 entries (72 bytes), 3rd must evict oldest.
+    const cache = createPreviewBlobCache({
+      storage,
+      isSharedMode: () => false,
+      maxEntryBytes: 64,
+      maxTotalBytes: 80,
+      maxEntries: 10,
+      nowFn: () => ++tick,
+    });
+
+    await Promise.all([
+      cache.put('ws-1', 'c1', new Blob([new Uint8Array(20)], { type: 'image/jpeg' }), key),
+      cache.put('ws-1', 'c2', new Blob([new Uint8Array(20)], { type: 'image/jpeg' }), key),
+      cache.put('ws-1', 'c3', new Blob([new Uint8Array(20)], { type: 'image/jpeg' }), key),
+      cache.put('ws-1', 'c4', new Blob([new Uint8Array(20)], { type: 'image/jpeg' }), key),
+    ]);
+
+    const totalStoredBytes = Array.from(map.values()).reduce((sum, r) => sum + r.byteLength, 0);
+    assert.equal(map.size, 2);
+    assert.equal(totalStoredBytes <= 80, true);
+  });
 });

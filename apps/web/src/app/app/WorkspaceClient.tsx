@@ -1689,6 +1689,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
                 setItems([]);
                 setDropLinks([]);
                 setShareItemTarget(null);
+                void clearWorkspacePreviewCache(workspace.id);
               }
               await loadWorkspace();
             }}

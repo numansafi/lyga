@@ -838,7 +838,11 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                           }
                           onPointerDown={
                             pKind === 'image'
-                              ? () => onPrefetchPreview?.(item, { immediate: true })
+                              ? (e) => {
+                                  if (e.pointerType !== 'touch') {
+                                    onPrefetchPreview?.(item, { immediate: true });
+                                  }
+                                }
                               : undefined
                           }
                           onClick={() => onPreview(item)}
