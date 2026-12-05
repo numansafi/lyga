@@ -474,10 +474,10 @@ export function SettingsModal({
           >
             <div className={styles.settingsTextCol}>
               <div className={styles.settingsCardTitle}>
-                {exportingZip ? 'Exporting ZIP…' : 'Export all (.zip)'}
+                {exportingZip ? 'Exporting ZIP…' : 'Export (.zip)'}
               </div>
               <div className={styles.settingsCardSub}>
-                Decrypt and download your entire feed locally.
+                Choose categories to decrypt and download locally.
               </div>
             </div>
             <span className={styles.settingsActionLabel}>
