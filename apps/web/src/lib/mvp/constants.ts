@@ -103,7 +103,12 @@ export interface FeedItemRecord {
   created_at: string;
 }
 
-export type DropLinkExpiry = '24h' | '7d' | 'never';
+export type DropLinkExpiry = '1h' | '24h' | '7d' | 'never';
+
+export type DropLinkExpiryInput = DropLinkExpiry | { customSeconds: number };
+
+export const MIN_DROP_CUSTOM_SECONDS = 60;
+export const MAX_DROP_CUSTOM_SECONDS = 365 * 24 * 60 * 60;
 
 export interface DropLinkRecord {
   id: string;

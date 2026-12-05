@@ -12,6 +12,7 @@ import {
   incrementDropDownloadCount,
   listWorkspaceDropLinks,
   revokeDropLink,
+  updateDropLinkExpiry,
 } from './drop-link-store.ts';
 
 describe('drop-link-store (local JSON backend)', () => {
@@ -42,11 +43,48 @@ describe('drop-link-store (local JSON backend)', () => {
     }
   });
 
-  it('computeDropExpiresAt returns exact ISO timestamps for 24h and 7d and null for never', () => {
+  it('computeDropExpiresAt returns exact ISO timestamps for 1h, 24h, 7d, customSeconds and null for never', () => {
     const baseMs = Date.UTC(2026, 11, 5, 12, 0, 0);
+    assert.equal(computeDropExpiresAt('1h', baseMs), '2026-12-05T13:00:00.000Z');
     assert.equal(computeDropExpiresAt('24h', baseMs), '2026-12-06T12:00:00.000Z');
     assert.equal(computeDropExpiresAt('7d', baseMs), '2026-12-12T12:00:00.000Z');
+    assert.equal(computeDropExpiresAt({ customSeconds: 180 }, baseMs), '2026-12-05T12:03:00.000Z');
     assert.equal(computeDropExpiresAt('never', baseMs), null);
+  });
+
+  it('updateDropLinkExpiry updates active link expiry in place and rejects revoked/other-workspace links', async () => {
+    const wsId = '33333333-3333-4333-8333-333333333333';
+    const otherWsId = '44444444-4444-4444-8444-444444444444';
+    const t0 = Date.UTC(2026, 11, 5, 12, 0, 0);
+
+    const created = await createDropLink({
+      workspaceId: wsId,
+      itemId: 'bbbb1111-1111-4111-8111-111111111111',
+      token: 'tok-update-expiry-1',
+      kind: 'text',
+      formatVersion: 0,
+      encryptedMeta: 'enc-meta',
+      encryptedBody: 'enc-body',
+      ownsBlob: false,
+      sizeBytes: 12,
+      chunkCount: 0,
+      expiry: '24h',
+      nowMs: t0,
+    });
+    assert.equal(created.expiresAt, '2026-12-06T12:00:00.000Z');
+
+    const forbidden = await updateDropLinkExpiry(otherWsId, created.id, '1h', t0 + 1000);
+    assert.deepEqual(forbidden, { ok: false, reason: 'not_found' });
+
+    const updated = await updateDropLinkExpiry(wsId, created.id, { customSeconds: 3 * 3600 }, t0 + 1000);
+    assert.equal(updated.ok, true);
+    if (updated.ok) {
+      assert.equal(updated.dropLink.expiresAt, '2026-12-05T15:00:01.000Z');
+    }
+
+    await revokeDropLink(wsId, created.id);
+    const afterRevoke = await updateDropLinkExpiry(wsId, created.id, '7d', t0 + 2000);
+    assert.deepEqual(afterRevoke, { ok: false, reason: 'not_found' });
   });
 
   it('createDropLink and listWorkspaceDropLinks return newest-first active links and omit blobKey', async () => {
