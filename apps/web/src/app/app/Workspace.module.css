@@ -6001,12 +6001,27 @@
   color: rgba(204, 251, 241, 0.72);
 }
 
+.darkModalInner {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.darkModalInner::-webkit-scrollbar {
+  display: none;
+}
+
 .darkModalContent {
   background: #101716;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 18px;
   color: #f0fdfa;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.darkModalContent::-webkit-scrollbar {
+  display: none;
 }
 
 .darkModalHeader {
@@ -6037,6 +6052,12 @@
 .darkModalBody {
   background: #101716;
   padding-top: 16px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.darkModalBody::-webkit-scrollbar {
+  display: none;
 }
 
 /* Darkroom Loupe full-viewport preview overlay */
@@ -6957,28 +6978,24 @@
 }
 
 .rail,
-.bubbleCode,
-.darkModalBody {
+.bubbleCode {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
 }
 
 .rail::-webkit-scrollbar,
-.bubbleCode::-webkit-scrollbar,
-.darkModalBody::-webkit-scrollbar {
+.bubbleCode::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 .rail::-webkit-scrollbar-track,
-.bubbleCode::-webkit-scrollbar-track,
-.darkModalBody::-webkit-scrollbar-track {
+.bubbleCode::-webkit-scrollbar-track {
   background: transparent;
 }
 
 .rail::-webkit-scrollbar-thumb,
-.bubbleCode::-webkit-scrollbar-thumb,
-.darkModalBody::-webkit-scrollbar-thumb {
+.bubbleCode::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   border: 2px solid transparent;
