@@ -102,7 +102,6 @@ async function resolveShareFactor(params: {
 
 export async function createDropLinkForItem(params: {
   item: DecryptedFeedItem;
-  cryptoKey: CryptoKey;
   hkdfKey: CryptoKey | null;
   expiry: DropLinkExpiry | 'custom';
   customSeconds?: number;

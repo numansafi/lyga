@@ -226,7 +226,6 @@ describe('HEIC conversion & ZIP export', () => {
   });
 
   it('exportItemsToZip converts HEIC items when enabled, deduplicates collisions, and falls back on corrupt HEIC', async () => {
-    const dummyKey = {} as CryptoKey;
     const items: DecryptedFeedItem[] = [
       makeMediaItem('1', 'IMG_1001.HEIC', 'image/heic'),
       makeMediaItem('2', 'IMG_1001.jpg', 'image/jpeg'),
@@ -242,7 +241,7 @@ describe('HEIC conversion & ZIP export', () => {
     ]);
 
     let capturedZip: Blob | null = null;
-    const res = await exportItemsToZip(dummyKey, items, null, {
+    const res = await exportItemsToZip(items, null, {
       convertHeicToJpg: true,
       fetchPlainBlob: async (item) => blobs.get(item.raw.id) ?? null,
       convertHeicBlob: async (blob) => {

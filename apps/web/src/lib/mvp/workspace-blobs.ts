@@ -35,9 +35,8 @@ export async function mapWithConcurrency<T, R>(
 }
 
 export async function fetchDecryptedPlainBlob(
-  _cryptoKey: CryptoKey,
   item: DecryptedFeedItem,
-  hkdfKey?: CryptoKey | null,
+  hkdfKey: CryptoKey | null | undefined,
   options?: { resolveDownloadUrl?: (forceRefresh?: boolean) => Promise<string>; signal?: AbortSignal }
 ): Promise<Blob | null> {
   if (!item.raw.blob_key || item.meta.formatVersion !== 2 || !hkdfKey) return null;
@@ -263,7 +262,6 @@ export interface ExportZipOptions {
 }
 
 export async function exportItemsToZip(
-  cryptoKey: CryptoKey,
   items: DecryptedFeedItem[],
   hkdfKey?: CryptoKey | null,
   options: ExportZipOptions = {}
@@ -285,7 +283,7 @@ export async function exportItemsToZip(
   const convertHeic = Boolean(options.convertHeicToJpg);
   const fetchBlob =
     options.fetchPlainBlob ??
-    ((item: DecryptedFeedItem) => fetchDecryptedPlainBlob(cryptoKey, item, hkdfKey));
+    ((item: DecryptedFeedItem) => fetchDecryptedPlainBlob(item, hkdfKey));
   const convertHeicBlob =
     options.convertHeicBlob ?? ((blob: Blob) => convertHeicBlobToJpeg(blob));
 

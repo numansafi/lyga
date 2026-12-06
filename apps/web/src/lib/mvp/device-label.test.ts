@@ -5,12 +5,10 @@ import {
   clearDeviceIdentityStorage,
   detectDeviceName,
   detectDeviceNameFromUserAgent,
-  getExternalLinkPreviewsEnabled,
   getOrCreateBrowserInstanceId,
   getStoredDeviceId,
   sanitizeClientInstanceId,
   saveDeviceName,
-  setExternalLinkPreviewsEnabled,
   setStoredDeviceId,
 } from './device-label.ts';
 
@@ -115,22 +113,14 @@ describe('device-label', () => {
     assert.equal(sanitizeClientInstanceId('  valid_client-id_123456  '), 'valid_client-id_123456');
   });
 
-  it('manages localStorage preferences and device IDs safely across SSR, normal, and throwing storage', () => {
+  it('manages localStorage device IDs safely across SSR, normal, and throwing storage', () => {
     delete g.localStorage;
-    assert.equal(getExternalLinkPreviewsEnabled(), false);
-    setExternalLinkPreviewsEnabled(true);
     assert.equal(getStoredDeviceId(), '');
     setStoredDeviceId('dev-1');
     clearDeviceIdentityStorage();
 
     const storage = createMemoryStorage(false);
     g.localStorage = storage;
-
-    assert.equal(getExternalLinkPreviewsEnabled(), false);
-    setExternalLinkPreviewsEnabled(true);
-    assert.equal(getExternalLinkPreviewsEnabled(), true);
-    setExternalLinkPreviewsEnabled(false);
-    assert.equal(getExternalLinkPreviewsEnabled(), false);
 
     setStoredDeviceId('');
     assert.equal(getStoredDeviceId(), '');
@@ -145,8 +135,6 @@ describe('device-label', () => {
     assert.equal(storage.getItem('lyga_external_link_previews'), null);
 
     g.localStorage = createMemoryStorage(true);
-    assert.equal(getExternalLinkPreviewsEnabled(), false);
-    setExternalLinkPreviewsEnabled(true);
     assert.equal(getStoredDeviceId(), '');
     setStoredDeviceId('dev-2');
     clearDeviceIdentityStorage();

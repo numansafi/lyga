@@ -148,7 +148,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [hkdfKey, setHkdfKey] = useState<CryptoKey | null>(null);
   const [pairUrl, setPairUrl] = useState('');
   const [filter, setFilter] = useState<TabFilter>('all');
-  const externalLinkPreviews = true;
 
   useIsomorphicLayoutEffect(() => {
     if (typeof initialPayload?.isSharedDevice === 'boolean') {
@@ -679,7 +678,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     items,
     cryptoKey,
     hkdfKey,
-    externalLinkPreviews,
     setErrorMsg,
   });
 
@@ -1178,6 +1176,22 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     [usedBytes, workspaceLimits.maxStorageBytes]
   );
 
+  const handleCopyRecoveryLink = useCallback(() => {
+    copyToClipboard(pairUrl, () => {
+      setRecoveryCopied(true);
+      setRecoveryBackedUp(true);
+      if (workspace?.id) {
+        try {
+          window.localStorage.setItem(`lyga_recovery_backed_up:${workspace.id}`, '1');
+        } catch {
+          // ignore storage errors
+        }
+      }
+      if (recoveryTimerRef.current !== null) window.clearTimeout(recoveryTimerRef.current);
+      recoveryTimerRef.current = window.setTimeout(() => setRecoveryCopied(false), 1600);
+    });
+  }, [copyToClipboard, pairUrl, workspace?.id]);
+
   const commonMenuProps = useMemo(
     () => ({
       accountMenuOpen,
@@ -1189,28 +1203,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       deferredInstallPrompt,
       onInstallPwa: () => void latestActionsRef.current.handleInstallPwa(),
       pairUrl,
-      recoveryCopied,
-      onCopyRecoveryLink: () => {
-        copyToClipboard(pairUrl, () => {
-          setRecoveryCopied(true);
-          setRecoveryBackedUp(true);
-          if (workspace?.id) {
-            try {
-              window.localStorage.setItem(`lyga_recovery_backed_up:${workspace.id}`, '1');
-            } catch {
-              // ignore storage errors
-            }
-          }
-          if (recoveryTimerRef.current !== null) window.clearTimeout(recoveryTimerRef.current);
-          recoveryTimerRef.current = window.setTimeout(() => setRecoveryCopied(false), 1600);
-        });
-      },
       itemsCount: summaryItems.length,
-      exportingZip,
-      onExportZip: () => {
-        setAccountMenuOpen(false);
-        setExportZipOpen(true);
-      },
       onOpenSettings: () => setSettingsModalOpen(true),
       onOpenFeedback: () => setFeedbackOpen(true),
       onManageBilling: () => void latestActionsRef.current.handleManageBilling(),
@@ -1218,25 +1211,19 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onSignOut: () => {
         void handleSignOut();
       },
-      onOpenClearFeed: () => setClearFeedOpen(true),
-      onOpenDeleteAccount: () => setDeleteAccountOpen(true),
       workspaceTheme,
       onSetTheme: handleSetTheme,
     }),
     [
       accountMenuOpen,
-      copyToClipboard,
       deferredInstallPrompt,
-      exportingZip,
       handleSetTheme,
       handleSignOut,
       summaryItems.length,
       pairUrl,
       recoveryBackedUp,
-      recoveryCopied,
       storageSummary,
       userEmail,
-      workspace?.id,
       workspace?.plan,
       workspaceTheme,
     ]
@@ -1386,7 +1373,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       },
       onTriggerUpload,
       uploadDisabled: sending || isOffline,
-      externalLinkPreviews,
     }),
     [
       filter,
@@ -1433,7 +1419,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onTriggerUpload,
       sending,
       isOffline,
-      externalLinkPreviews,
     ]
   );
 
@@ -1480,7 +1465,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onTriggerPair,
       showQr,
       isDecrypting,
-      externalLinkPreviews,
       bottomRef,
     }),
     [
@@ -1517,7 +1501,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onTriggerPair,
       showQr,
       isDecrypting,
-      externalLinkPreviews,
     ]
   );
 
@@ -1971,7 +1954,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           pairUrl={pairUrl}
           recoveryCopied={recoveryCopied}
           recoveryBackedUp={recoveryBackedUp}
-          onCopyRecoveryLink={commonMenuProps.onCopyRecoveryLink}
+          onCopyRecoveryLink={handleCopyRecoveryLink}
           itemsCount={summaryItems.length}
           exportingZip={exportingZip}
           onExportZip={() => {
@@ -2108,7 +2091,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         copiedImageId={copiedImageId}
         downloadingId={downloadingId}
         convertingId={convertingId}
-        externalLinkPreviews={externalLinkPreviews}
         onClose={() => {
           setPreviewItem(null);
           setPreviewText(null);

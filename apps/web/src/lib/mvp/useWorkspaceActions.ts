@@ -236,7 +236,7 @@ export function useWorkspaceActions({
     setErrorMsg(null);
     try {
       const { exportItemsToZip } = await import('@/lib/mvp/workspace-blobs');
-      const result = await exportItemsToZip(cryptoKey, targetItems, hkdfKey, { convertHeicToJpg });
+      const result = await exportItemsToZip(targetItems, hkdfKey, { convertHeicToJpg });
       if (!result.ok) {
         setErrorMsg(result.error);
         return false;

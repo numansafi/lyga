@@ -27,28 +27,6 @@ const LAST_DEVICE_ID_KEY = 'lyga_last_device_id';
 const BROWSER_INSTANCE_ID_KEY = 'lyga_browser_id';
 const EXTERNAL_LINK_PREVIEWS_KEY = 'lyga_external_link_previews';
 
-export function getExternalLinkPreviewsEnabled(): boolean {
-  if (typeof localStorage === 'undefined') return false;
-  try {
-    return localStorage.getItem(EXTERNAL_LINK_PREVIEWS_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function setExternalLinkPreviewsEnabled(enabled: boolean): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    if (enabled) {
-      localStorage.setItem(EXTERNAL_LINK_PREVIEWS_KEY, '1');
-    } else {
-      localStorage.removeItem(EXTERNAL_LINK_PREVIEWS_KEY);
-    }
-  } catch {
-    // ignore storage restriction
-  }
-}
-
 export function getStoredDeviceId(): string {
   if (typeof localStorage === 'undefined') return '';
   try {

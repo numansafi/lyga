@@ -458,7 +458,7 @@ export function DropAlbumGallery({
       <div className={styles.albumGrid}>
         {survivingAlbumItems.map((entry) => {
           const safeThumb = isSafeImageThumbDataUrl(entry.thumbDataUrl) ? entry.thumbDataUrl : null;
-          const isFileEntry = entry.formatVersion === 1 || entry.formatVersion === 2;
+          const isFileEntry = entry.formatVersion === 2;
           const entryName = entry.fileName || entry.title || `Item ${entry.index + 1}`;
           const { stem, ext } = isFileEntry
             ? splitFileNameParts(entryName)
