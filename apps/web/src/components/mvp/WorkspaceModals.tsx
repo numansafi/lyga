@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@mantine/core';
-import { Check, Eye, EyeOff, FileArchive, ShieldCheck, Sparkles } from 'lucide-react';
+import { Check, Eye, EyeOff, FileArchive, FileText, Paperclip, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { CipherSealAvatar } from '@/components/mvp/CipherSealAvatar';
 import { type WorkspaceRecord } from '@/lib/mvp/constants';
 import { wrapWorkspaceKey } from '@/lib/mvp/crypto';
@@ -29,6 +29,21 @@ const DARK_MODAL_CLASSNAMES = {
   body: styles.darkModalBody,
 };
 
+const FEEDBACK_PLACEHOLDERS: Record<'idea' | 'bug' | 'other', string> = {
+  idea: 'What would you like to see next?',
+  bug: 'What broke? A screenshot or quick note helps a lot.',
+  other: "Anything else you'd like to share…",
+};
+
+const MAX_FEEDBACK_FILES = 3;
+const MAX_FEEDBACK_FILE_BYTES = 5 * 1024 * 1024;
+
+interface FeedbackAttachmentItem {
+  id: string;
+  file: File;
+  previewUrl: string | null;
+}
+
 export function FeedbackModal({
   opened,
   submitting,
@@ -38,25 +53,89 @@ export function FeedbackModal({
   opened: boolean;
   submitting: boolean;
   onClose: () => void;
-  onSubmit: (category: 'bug' | 'idea' | 'other', text: string) => Promise<boolean>;
+  onSubmit: (category: 'bug' | 'idea' | 'other', text: string, files: File[]) => Promise<boolean>;
 }) {
   const [category, setCategory] = useState<'bug' | 'idea' | 'other'>('idea');
   const [text, setText] = useState('');
+  const [attachments, setAttachments] = useState<FeedbackAttachmentItem[]>([]);
+  const [dragOver, setDragOver] = useState(false);
+  const [attachError, setAttachError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const closeTimerRef = useRef<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const attachmentsRef = useRef<FeedbackAttachmentItem[]>([]);
+  attachmentsRef.current = attachments;
 
   useEffect(() => {
     return () => {
       if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+      for (const item of attachmentsRef.current) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      }
     };
   }, []);
 
+  const clearAttachments = () => {
+    for (const item of attachmentsRef.current) {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    }
+    setAttachments([]);
+  };
+
+  const addFiles = (fileList: FileList | File[]) => {
+    setAttachError(null);
+    const incoming = Array.from(fileList);
+    if (incoming.length === 0) return;
+
+    const currentCount = attachmentsRef.current.length;
+    if (currentCount >= MAX_FEEDBACK_FILES) {
+      setAttachError(`You can attach up to ${MAX_FEEDBACK_FILES} files.`);
+      return;
+    }
+
+    const nextItems: FeedbackAttachmentItem[] = [];
+    for (const file of incoming) {
+      if (currentCount + nextItems.length >= MAX_FEEDBACK_FILES) {
+        setAttachError(`Only the first ${MAX_FEEDBACK_FILES} files were added.`);
+        break;
+      }
+      if (file.size > MAX_FEEDBACK_FILE_BYTES) {
+        setAttachError(`"${file.name}" exceeds the 5 MB attachment limit.`);
+        continue;
+      }
+      const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : null;
+      nextItems.push({
+        id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
+        file,
+        previewUrl,
+      });
+    }
+
+    if (nextItems.length > 0) {
+      setAttachments((prev) => [...prev, ...nextItems]);
+    }
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachError(null);
+    setAttachments((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((item) => item.id !== id);
+    });
+  };
+
+  const canSubmit = !submitting && (text.trim().length > 0 || attachments.length > 0);
+
   const handleSubmit = () => {
-    if (submitting || !text.trim()) return;
-    void onSubmit(category, text).then((ok) => {
+    if (!canSubmit) return;
+    const files = attachments.map((item) => item.file);
+    void onSubmit(category, text, files).then((ok) => {
       if (!ok) return;
       setSent(true);
       setText('');
+      setAttachError(null);
+      clearAttachments();
       if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = window.setTimeout(() => {
         onClose();
@@ -100,33 +179,123 @@ export function FeedbackModal({
               </button>
             ))}
           </div>
-          <textarea
-            className={styles.modalTextarea}
-            aria-label="Feedback message"
-            rows={4}
-            maxLength={2000}
-            placeholder="Tell us what's working, what broke, or what you'd love next…"
-            value={text}
-            onChange={(e) => setText(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !submitting && text.trim()) {
-                e.preventDefault();
-                handleSubmit();
+          <div
+            className={`${styles.feedbackComposer} ${dragOver ? styles.feedbackComposerDragOver : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              if (e.dataTransfer.files?.length) {
+                addFiles(e.dataTransfer.files);
               }
             }}
-          />
-          <div className={styles.modalActions}>
-            <button type="button" className={styles.secondaryBtn} onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className={styles.primaryBtn}
-              disabled={submitting || !text.trim()}
-              onClick={handleSubmit}
-            >
-              {submitting ? 'Sending…' : 'Send feedback'}
-            </button>
+          >
+            <textarea
+              className={styles.feedbackComposerTextarea}
+              aria-label="Feedback message"
+              rows={4}
+              maxLength={2000}
+              placeholder={FEEDBACK_PLACEHOLDERS[category]}
+              value={text}
+              onChange={(e) => setText(e.currentTarget.value)}
+              onPaste={(e) => {
+                const pastedFiles: File[] = [];
+                for (const item of Array.from(e.clipboardData?.items ?? [])) {
+                  if (item.kind === 'file') {
+                    const file = item.getAsFile();
+                    if (file) pastedFiles.push(file);
+                  }
+                }
+                if (pastedFiles.length > 0) {
+                  addFiles(pastedFiles);
+                }
+              }}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && canSubmit) {
+                  e.preventDefault();
+                  handleSubmit();
+                }
+              }}
+            />
+            {attachments.length > 0 && (
+              <div className={styles.feedbackAttachmentList}>
+                {attachments.map((item) => (
+                  <div key={item.id} className={styles.feedbackAttachmentChip}>
+                    {item.previewUrl ? (
+                      <img
+                        src={item.previewUrl}
+                        alt={item.file.name}
+                        className={styles.feedbackAttachmentThumb}
+                      />
+                    ) : (
+                      <span className={styles.feedbackAttachmentIcon} aria-hidden="true">
+                        <FileText size={14} />
+                      </span>
+                    )}
+                    <span className={styles.feedbackAttachmentName} title={item.file.name}>
+                      {item.file.name}
+                    </span>
+                    <span className={styles.feedbackAttachmentSize}>
+                      {formatBytes(item.file.size)}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.feedbackAttachmentRemove}
+                      aria-label={`Remove ${item.file.name}`}
+                      onClick={() => removeAttachment(item.id)}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className={styles.feedbackComposerBar}>
+              <button
+                type="button"
+                className={styles.feedbackAttachBtn}
+                onClick={() => fileInputRef.current?.click()}
+                disabled={submitting || attachments.length >= MAX_FEEDBACK_FILES}
+              >
+                <Paperclip size={14} aria-hidden="true" />
+                <span>Attach file or screenshot</span>
+              </button>
+              <span className={styles.feedbackPasteHint}>Ctrl+V to paste</span>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,.pdf,.txt,.log,.json,.zip"
+              className={styles.hiddenFileInput}
+              onChange={(e) => {
+                if (e.currentTarget.files?.length) {
+                  addFiles(e.currentTarget.files);
+                  e.currentTarget.value = '';
+                }
+              }}
+            />
+          </div>
+          {attachError && <p className={styles.feedbackAttachError}>{attachError}</p>}
+          <div className={styles.feedbackModalFoot}>
+            <span className={styles.feedbackReassurance}>We read every note</span>
+            <div className={styles.modalActions}>
+              <button type="button" className={styles.secondaryBtn} onClick={onClose}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.primaryBtn}
+                disabled={!canSubmit}
+                onClick={handleSubmit}
+              >
+                {submitting ? 'Sending…' : 'Send feedback'}
+              </button>
+            </div>
           </div>
         </div>
       )}
