@@ -44,7 +44,6 @@ import styles from '@/app/app/Workspace.module.css';
 
 type ExpirySelection = DropLinkExpiry | 'custom';
 type CustomUnit = 'minutes' | 'hours' | 'days';
-type DownloadLimitMode = 'unlimited' | 'burn' | 'custom';
 
 const EXPIRY_OPTIONS: ReadonlyArray<{ key: ExpirySelection; label: string }> = [
   { key: '1h', label: '1h' },
@@ -141,8 +140,7 @@ export function CreateDropLinkModal({
   const [customUnit, setCustomUnit] = useState<CustomUnit>('hours');
   const [albumTitle, setAlbumTitle] = useState('');
   const [securityOpen, setSecurityOpen] = useState(false);
-  const [limitMode, setLimitMode] = useState<DownloadLimitMode>('unlimited');
-  const [customDownloadCap, setCustomDownloadCap] = useState('5');
+  const [burnAfterOne, setBurnAfterOne] = useState(false);
   const [passcodeEnabled, setPasscodeEnabled] = useState(false);
   const [passcodeValue, setPasscodeValue] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
@@ -178,8 +176,7 @@ export function CreateDropLinkModal({
     setCustomUnit('hours');
     setAlbumTitle(isAlbumMode && albumItems ? defaultAlbumTitle(albumItems) : '');
     setSecurityOpen(false);
-    setLimitMode('unlimited');
-    setCustomDownloadCap('5');
+    setBurnAfterOne(false);
     setPasscodeEnabled(false);
     setPasscodeValue('');
     setShowPasscode(false);
@@ -264,14 +261,6 @@ export function CreateDropLinkModal({
     [expiry, customValue, customUnit]
   );
 
-  const validatedMaxDownloads = useMemo((): number | null => {
-    if (limitMode === 'unlimited') return null;
-    if (limitMode === 'burn') return 1;
-    const parsed = Number.parseInt(customDownloadCap, 10);
-    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 10_000) return null;
-    return parsed;
-  }, [limitMode, customDownloadCap]);
-
   const previewStopHint = useMemo(() => {
     if (primaryActiveLink && expiry !== 'custom') {
       return formatStopWorkingLabel(primaryActiveLink.expiresAt);
@@ -342,13 +331,13 @@ export function CreateDropLinkModal({
     }
   };
 
-  const handleSelectLimitMode = (mode: DownloadLimitMode) => {
-    if (!isPro && mode !== 'unlimited') {
+  const handleToggleBurn = () => {
+    if (!isPro) {
       onClose();
       onRequirePro('free_burn');
       return;
     }
-    setLimitMode(mode);
+    setBurnAfterOne((curr) => !curr);
     setErrorMsg(null);
   };
 
@@ -402,10 +391,6 @@ export function CreateDropLinkModal({
       onRequirePro('free_expiry_cap');
       return;
     }
-    if (limitMode === 'custom' && validatedMaxDownloads == null) {
-      setErrorMsg('Enter a download limit between 1 and 10,000.');
-      return;
-    }
     if (passcodeEnabled && passcodeValue.trim().length < 1) {
       setErrorMsg('Enter a passcode or turn off passcode lock.');
       return;
@@ -436,7 +421,7 @@ export function CreateDropLinkModal({
             hkdfKey,
             expiry: expiry ?? defaultExpiry,
             customSeconds: validatedCustomSeconds ?? undefined,
-            maxDownloads: validatedMaxDownloads,
+            maxDownloads: burnAfterOne ? 1 : null,
             passcode: cleanPasscode,
             onProgress: (pct) => setProgressPct(pct),
           })
@@ -446,7 +431,7 @@ export function CreateDropLinkModal({
             hkdfKey,
             expiry: expiry ?? defaultExpiry,
             customSeconds: validatedCustomSeconds ?? undefined,
-            maxDownloads: validatedMaxDownloads,
+            maxDownloads: burnAfterOne ? 1 : null,
             passcode: cleanPasscode,
             onProgress: (pct) => setProgressPct(pct),
           });
@@ -560,7 +545,7 @@ export function CreateDropLinkModal({
   const primaryUnavailableOnDevice =
     primaryActiveLink !== null && resolvedUrls[primaryActiveLink.id] === null && !generatedUrl;
   const isBusy = creating || updatingExpiry || Boolean(revokingId);
-  const hasActiveSecurityTweaks = limitMode !== 'unlimited' || passcodeEnabled;
+  const hasActiveSecurityTweaks = burnAfterOne || passcodeEnabled;
 
   return (
     <Modal
@@ -813,85 +798,40 @@ export function CreateDropLinkModal({
                         <span className={styles.shareSecurityActiveDot} aria-hidden="true" />
                       )}
                     </span>
-                    <ChevronDown
-                      size={14}
-                      aria-hidden="true"
-                      className={securityOpen ? styles.shareChevronOpen : undefined}
-                    />
+                    <span className={styles.shareSecurityToggleRight}>
+                      {!hasActiveSecurityTweaks && (
+                        <span className={styles.shareSecurityStatusHint}>None · Optional</span>
+                      )}
+                      <ChevronDown
+                        size={14}
+                        aria-hidden="true"
+                        className={securityOpen ? styles.shareChevronOpen : undefined}
+                      />
+                    </span>
                   </button>
 
                   {securityOpen && (
                     <div className={styles.shareSecurityPanel}>
-                      {/* Download cap */}
+                      {/* Burn after 1 download */}
                       <div className={styles.shareSecurityRow}>
-                        <span className={styles.shareCustomLabel}>Download limit</span>
-                        <div
-                          className={styles.shareSegmentedTrack}
-                          role="group"
-                          aria-label="Download limit"
+                        <span className={styles.shareCustomLabel}>
+                          <Flame size={12} aria-hidden="true" />
+                          <span>Burn after 1 download</span>
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={burnAfterOne}
+                          aria-label="Burn after 1 download"
+                          disabled={isBusy}
+                          onClick={handleToggleBurn}
+                          className={`${styles.shareSwitchBtn} ${
+                            burnAfterOne ? styles.shareSwitchBtnOn : ''
+                          }`}
                         >
-                          <button
-                            type="button"
-                            aria-pressed={limitMode === 'unlimited'}
-                            disabled={isBusy}
-                            className={`${styles.shareSegmentedBtn} ${
-                              limitMode === 'unlimited' ? styles.shareSegmentedBtnActive : ''
-                            }`}
-                            onClick={() => handleSelectLimitMode('unlimited')}
-                          >
-                            Unlimited
-                          </button>
-                          <button
-                            type="button"
-                            aria-pressed={limitMode === 'burn'}
-                            disabled={isBusy}
-                            className={`${styles.shareSegmentedBtn} ${
-                              limitMode === 'burn' ? styles.shareSegmentedBtnActive : ''
-                            }`}
-                            onClick={() => handleSelectLimitMode('burn')}
-                          >
-                            <Flame size={11} aria-hidden="true" />
-                            <span>Burn after 1</span>
-                          </button>
-                          <button
-                            type="button"
-                            aria-pressed={limitMode === 'custom'}
-                            disabled={isBusy}
-                            className={`${styles.shareSegmentedBtn} ${
-                              limitMode === 'custom' ? styles.shareSegmentedBtnActive : ''
-                            }`}
-                            onClick={() => handleSelectLimitMode('custom')}
-                          >
-                            Cap
-                          </button>
-                        </div>
+                          <span className={styles.shareSwitchThumb} />
+                        </button>
                       </div>
-
-                      {limitMode === 'custom' && (
-                        <div className={styles.shareCustomRow}>
-                          <label
-                            htmlFor="share-custom-download-cap"
-                            className={styles.shareCustomLabel}
-                          >
-                            Max downloads
-                          </label>
-                          <input
-                            id="share-custom-download-cap"
-                            type="number"
-                            min={1}
-                            max={10000}
-                            inputMode="numeric"
-                            aria-label="Maximum download count"
-                            value={customDownloadCap}
-                            disabled={isBusy}
-                            onChange={(e) => {
-                              setCustomDownloadCap(e.currentTarget.value);
-                              setErrorMsg(null);
-                            }}
-                            className={styles.shareCustomNumber}
-                          />
-                        </div>
-                      )}
 
                       {/* Passcode lock */}
                       <div className={styles.shareSecurityRow}>

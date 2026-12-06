@@ -211,7 +211,7 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
     await expect(dialog).toBeVisible();
 
     await dialog.getByRole('button', { name: /Security options/i }).click();
-    await dialog.getByRole('button', { name: /Burn after 1/i }).click();
+    await dialog.getByRole('switch', { name: /Burn after 1 download/i }).click();
     await dialog.getByRole('button', { name: 'Create & copy link' }).click();
 
     const urlDisplay = dialog.getByLabel('Shareable encrypted link');
@@ -563,77 +563,6 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
     await incogMob.close();
     guards.assertClean();
     await mobileContext.close();
-  });
-
-  test('Custom download cap (maxDownloads = 2) shows workspace badge, allows 2 downloads, then returns 410 limit_reached', async ({
-    page,
-    browser,
-  }) => {
-    test.setTimeout(60_000);
-    const guards = attachPageGuards(page);
-    await signInLocalDev(page, guards, 'e2e-drop-v2-cap');
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await openAppAndUpgradeToPro(page);
-
-    const secretContent = 'Capped payload';
-    await uploadFileInComposer(page, {
-      name: 'capped-doc.txt',
-      mimeType: 'text/plain',
-      content: secretContent,
-    });
-
-    await openShareModalForItemDesktop(page, 'capped-doc.txt');
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-
-    await dialog.getByRole('button', { name: /Security options/i }).click();
-    await dialog.getByRole('group', { name: 'Download limit' }).getByRole('button', { name: 'Cap' }).click();
-    await dialog.getByLabel('Maximum download count').fill('2');
-    await dialog.getByRole('button', { name: 'Create & copy link' }).click();
-
-    const urlDisplay = dialog.getByLabel('Shareable encrypted link');
-    await expect(urlDisplay).toBeVisible();
-    const shareUrl = (await urlDisplay.getAttribute('title')) ?? '';
-    await expect(dialog.getByText('0/2 downloads')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Close modal', exact: true }).click();
-
-    // Right rail Shared links section reflects the 0/2 downloads badge
-    const sharedLinksToggle = page.getByRole('button', { name: /^Shared links/i });
-    if ((await sharedLinksToggle.getAttribute('aria-expanded')) !== 'true') {
-      await sharedLinksToggle.click();
-    }
-    await expect(page.getByLabel('0/2 downloads')).toBeVisible();
-
-    const incog = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    const incogPage = await incog.newPage();
-    const incogGuards = attachPageGuards(incogPage);
-
-    // Download 1 & Download 2 across fresh page loads succeed
-    for (let attempt = 1; attempt <= 2; attempt += 1) {
-      if (attempt === 1) {
-        await incogPage.goto(shareUrl);
-      } else {
-        await incogPage.reload();
-      }
-      await expect(incogPage.getByRole('heading', { level: 1 })).toHaveText('capped-doc.txt');
-      const dlBtn = incogPage.getByRole('button', { name: /Download/i }).first();
-      const [download] = await Promise.all([incogPage.waitForEvent('download'), dlBtn.click()]);
-      expect(download.suggestedFilename()).toBe('capped-doc.txt');
-      const dlPath = await download.path();
-      expect(await fs.readFile(dlPath!, 'utf8')).toBe(secretContent);
-    }
-
-    // 3rd attempt (reload) returns 410 Download limit reached
-    incogGuards.setAllowExpected410(true);
-    await incogPage.reload();
-    await expect(
-      incogPage.getByRole('heading', { level: 1, name: 'Download limit reached' })
-    ).toBeVisible();
-    await expect(incogPage.getByRole('button', { name: /Download/i })).toHaveCount(0);
-
-    incogGuards.assertClean();
-    await incog.close();
-    guards.assertClean();
   });
 
   test('Active-content XSS guardrail (.svg inside multi-file album blocks inline rendering and script execution)', async ({
