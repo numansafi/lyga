@@ -38,6 +38,7 @@ export interface WorkspaceCategorySlice {
   onCancelPrefetchPreview?: (itemId: string) => void;
   pinnedIds: string[];
   togglePin: (id: string) => void;
+  setPins: (ids: readonly string[], pinned: boolean) => void;
   downloadingId: string | null;
   convertingId: string | null;
   exportingZip: boolean;
@@ -75,6 +76,7 @@ export interface WorkspaceStreamSlice {
   onPrefetchDownloadUrls?: (itemIds: readonly string[]) => void;
   pinnedIds: string[];
   togglePin: (id: string) => void;
+  setPins: (ids: readonly string[], pinned: boolean) => void;
   copiedId: string | null;
   onCopyText: (id: string, value: string) => void;
   selectedBubbleId: string | null;

@@ -401,31 +401,67 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     }
   }, [workspaceId]);
 
+  const persistPinnedIds = useCallback(
+    (next: string[]) => {
+      if (!workspaceId) return;
+      try {
+        localStorage.setItem(`lyga:pinned:${workspaceId}`, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [workspaceId]
+  );
+
+  const maybeShowPinnedExpiryTip = useCallback(
+    (newlyPinnedIds: readonly string[]) => {
+      if (workspace?.plan === 'pro' || pinnedExpiryTipShownRef.current || newlyPinnedIds.length === 0) {
+        return;
+      }
+      const idSet = new Set(newlyPinnedIds);
+      const hasExpiringItem = items.some(
+        (it) => idSet.has(it.raw.id) && (it.raw.kind === 'media' || it.raw.kind === 'file')
+      );
+      if (hasExpiringItem) {
+        pinnedExpiryTipShownRef.current = true;
+        setInfoMsg(`Pinned — note that files still expire after ${PLANS.free.expiryLabel} on Free.`);
+      }
+    },
+    [items, workspace?.plan]
+  );
+
   const togglePin = useCallback(
     (id: string) => {
       const wasPinned = pinnedIds.includes(id);
       setPinnedIds((curr) => {
         const next = curr.includes(id) ? curr.filter((x) => x !== id) : [id, ...curr];
-        if (workspaceId) {
-          try {
-            localStorage.setItem(`lyga:pinned:${workspaceId}`, JSON.stringify(next));
-          } catch {
-            // ignore storage errors
-          }
-        }
+        persistPinnedIds(next);
         return next;
       });
-      if (!wasPinned && workspace?.plan !== 'pro' && !pinnedExpiryTipShownRef.current) {
-        const targetItem = items.find((it) => it.raw.id === id);
-        if (targetItem && (targetItem.raw.kind === 'media' || targetItem.raw.kind === 'file')) {
-          pinnedExpiryTipShownRef.current = true;
-          setInfoMsg(
-            `Pinned — note that files still expire after ${PLANS.free.expiryLabel} on Free.`
-          );
-        }
+      if (!wasPinned) {
+        maybeShowPinnedExpiryTip([id]);
       }
     },
-    [items, pinnedIds, workspace?.plan, workspaceId]
+    [maybeShowPinnedExpiryTip, persistPinnedIds, pinnedIds]
+  );
+
+  const setPins = useCallback(
+    (ids: readonly string[], pinned: boolean) => {
+      if (ids.length === 0) return;
+      const targetSet = new Set(ids);
+      const newlyPinned = pinned ? ids.filter((id) => !pinnedIds.includes(id)) : [];
+      setPinnedIds((curr) => {
+        const next = pinned
+          ? [...ids.filter((id) => !curr.includes(id)), ...curr]
+          : curr.filter((id) => !targetSet.has(id));
+        persistPinnedIds(next);
+        return next;
+      });
+      if (newlyPinned.length > 0) {
+        maybeShowPinnedExpiryTip(newlyPinned);
+      }
+    },
+    [maybeShowPinnedExpiryTip, persistPinnedIds, pinnedIds]
   );
 
   useEffect(() => {
@@ -1326,6 +1362,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onCancelPrefetchPreview: cancelPrefetchPreview,
       pinnedIds,
       togglePin,
+      setPins,
       downloadingId,
       convertingId,
       exportingZip,
@@ -1377,6 +1414,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       cancelPrefetchPreview,
       pinnedIds,
       togglePin,
+      setPins,
       downloadingId,
       convertingId,
       exportingZip,
@@ -1419,6 +1457,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onPrefetchDownloadUrls: prefetchDownloadUrls,
       pinnedIds,
       togglePin,
+      setPins,
       copiedId,
       onCopyText: onCopyItemText,
       selectedBubbleId,
@@ -1463,6 +1502,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       prefetchDownloadUrls,
       pinnedIds,
       togglePin,
+      setPins,
       copiedId,
       onCopyItemText,
       selectedBubbleId,

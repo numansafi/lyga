@@ -66,6 +66,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     onCancelPrefetchPreview,
     pinnedIds,
     togglePin,
+    setPins,
     downloadingId,
     convertingId,
     exportingZip,
@@ -91,11 +92,21 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
   } = useWorkspaceCategory();
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
+  const allSelectedPinned = selectedIds.length > 0 && selectedIds.every((id) => pinnedSet.has(id));
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [selectionBarOpen, setSelectionBarOpen] = useState(() => selectedIds.length > 0);
 
   useEffect(() => {
-    if (selectedIds.length === 0) setConfirmBulkDelete(false);
+    if (selectedIds.length === 0) {
+      setConfirmBulkDelete(false);
+    } else {
+      setSelectionBarOpen(true);
+    }
   }, [selectedIds.length]);
+
+  useEffect(() => {
+    setSelectionBarOpen(false);
+  }, [filter]);
 
   useEffect(() => {
     if (!confirmBulkDelete) return;
@@ -124,6 +135,12 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     () => Array.from(categoryItemById.keys()),
     [categoryItemById]
   );
+
+  useEffect(() => {
+    if (visibleItemIds.length === 0) {
+      setSelectionBarOpen(false);
+    }
+  }, [visibleItemIds.length]);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedSet.has(id));
   const someSelected = !allSelected && visibleIds.some((id) => selectedSet.has(id));
 
@@ -200,7 +217,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     <div ref={categoryViewRef} className={styles.categoryView}>
       <div className={styles.categoryToolbar}>
         <div className={styles.commandBarRow}>
-          <div className={styles.categorySummaryGroup}>
+          <div className={`${styles.categorySummaryGroup} ${hasActiveFilter ? styles.categorySummaryGroupActive : ''}`}>
             <span className={styles.categorySummary}>{summaryText}</span>
 
             {activeDevice && (
@@ -397,39 +414,77 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                 onClick={onTriggerUpload}
               >
                 <UploadCloud size={14} aria-hidden="true" />
-                <span>Upload</span>
+                <span className={styles.bulkDesktopLabel}>Upload</span>
               </button>
             )}
             </div>
           </div>
         </div>
 
-        {selectedIds.length > 0 && (
+        {(selectedIds.length > 0 || selectionBarOpen) && (
           <div className={styles.bulkBar}>
             <div className={styles.bulkMeta}>
-              <span className={styles.bulkCount}>{selectedIds.length} selected</span>
-              {visibleItemIds.length > 1 && (
+              <span
+                className={styles.bulkCount}
+                data-single={visibleItemIds.length <= 1 && selectedIds.length > 0 ? 'true' : undefined}
+              >
+                {selectedIds.length} selected
+              </span>
+              {visibleItemIds.length > 0 && (visibleItemIds.length > 1 || selectedIds.length === 0) && (
                 <button
                   type="button"
                   className={styles.bulkSelectAllBtn}
+                  aria-label={allVisibleSelected ? 'Deselect all' : `Select all (${visibleItemIds.length})`}
                   onClick={() => setSelectedIds(allVisibleSelected ? [] : visibleItemIds)}
                 >
-                  {allVisibleSelected ? 'Deselect all' : `Select all (${visibleItemIds.length})`}
+                  <span className={styles.bulkBtnChip}>
+                    <span className={styles.bulkDesktopLabel}>
+                      {allVisibleSelected ? 'Deselect all' : `Select all (${visibleItemIds.length})`}
+                    </span>
+                    <span className={styles.bulkMobileLabel} aria-hidden="true">
+                      {selectedIds.length}/{visibleItemIds.length} · {allVisibleSelected ? 'None' : 'All'}
+                    </span>
+                  </span>
                 </button>
               )}
             </div>
             <div className={styles.bulkActions}>
+              <button
+                type="button"
+                className={`${styles.previewBtn} ${allSelectedPinned ? styles.pinActiveBtn : ''}`}
+                disabled={selectedIds.length === 0}
+                aria-label={allSelectedPinned ? 'Unpin selected' : 'Pin selected'}
+                title={allSelectedPinned ? 'Unpin selected' : 'Pin selected'}
+                onClick={() => setPins(selectedIds, !allSelectedPinned)}
+              >
+                <span className={styles.bulkBtnChip}>
+                  <Pin size={13} aria-hidden="true" />
+                  <span className={styles.bulkDesktopLabel}>
+                    {allSelectedPinned ? 'Unpin' : 'Pin'}
+                  </span>
+                </span>
+              </button>
               {connectedFolderName &&
                 onBulkSaveToFolder &&
                 (filter === 'file' || filter === 'media') && (
                   <button
                     type="button"
                     className={styles.previewBtn}
+                    disabled={selectedIds.length === 0}
+                    aria-label={
+                      selectedIds.length > 0
+                        ? `Save ${selectedIds.length} to ${connectedFolderName}`
+                        : `Save to ${connectedFolderName}`
+                    }
                     onClick={onBulkSaveToFolder}
                   >
-                    <FolderDown size={13} />
-                    <span>
-                      Save {selectedIds.length} to {connectedFolderName}
+                    <span className={styles.bulkBtnChip}>
+                      <FolderDown size={13} aria-hidden="true" />
+                      <span className={styles.bulkDesktopLabel}>
+                        {selectedIds.length > 0
+                          ? `Save ${selectedIds.length} to ${connectedFolderName}`
+                          : `Save to ${connectedFolderName}`}
+                      </span>
                     </span>
                   </button>
                 )}
@@ -439,31 +494,46 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                 <button
                   type="button"
                   className={styles.previewBtn}
+                  aria-label="Save"
                   onClick={onBulkDownload}
                 >
-                  <ArrowDownToLine size={13} />
-                  <span>Save</span>
+                  <span className={styles.bulkBtnChip}>
+                    <ArrowDownToLine size={13} aria-hidden="true" />
+                    <span className={styles.bulkDesktopLabel}>Save</span>
+                  </span>
                 </button>
               )}
-              {(selectedIds.length > 1 || (filter !== 'file' && filter !== 'media')) && (
+              {(selectedIds.length !== 1 || (filter !== 'file' && filter !== 'media')) && (
                 <button
                   type="button"
                   className={styles.previewBtn}
+                  aria-label={exportingZip ? 'Zipping…' : 'Save ZIP'}
                   onClick={onBulkExportZip}
-                  disabled={exportingZip}
+                  disabled={exportingZip || selectedIds.length === 0}
                 >
-                  <FileArchive size={13} />
-                  <span>{exportingZip ? 'Zipping…' : 'Save ZIP'}</span>
+                  <span className={styles.bulkBtnChip}>
+                    <FileArchive size={13} aria-hidden="true" />
+                    <span className={styles.bulkDesktopLabel}>{exportingZip ? 'Zipping…' : 'Save ZIP'}</span>
+                    <span className={styles.bulkMobileLabel} aria-hidden="true">
+                      {exportingZip ? 'Zip…' : 'ZIP'}
+                    </span>
+                  </span>
                 </button>
               )}
-              {selectedIds.length >= 1 && onBulkShareAlbum && (
+              {onBulkShareAlbum && (
                 <button
                   type="button"
                   className={styles.previewBtn}
+                  disabled={selectedIds.length === 0}
+                  aria-label={selectedIds.length >= 2 && filter === 'media' ? 'Share album' : 'Share'}
                   onClick={onBulkShareAlbum}
                 >
-                  <Share2 size={13} />
-                  <span>{selectedIds.length >= 2 && filter === 'media' ? 'Share album' : 'Share'}</span>
+                  <span className={styles.bulkBtnChip}>
+                    <Share2 size={13} aria-hidden="true" />
+                    <span className={styles.bulkDesktopLabel}>
+                      {selectedIds.length >= 2 && filter === 'media' ? 'Share album' : 'Share'}
+                    </span>
+                  </span>
                 </button>
               )}
               <button
@@ -471,26 +541,43 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                 className={`${styles.bulkDeleteBtn} ${
                   confirmBulkDelete ? styles.removeDevConfirm : ''
                 }`}
+                disabled={selectedIds.length === 0}
+                aria-label={confirmBulkDelete ? 'Confirm delete?' : 'Delete'}
                 onClick={() => {
                   if (confirmBulkDelete) {
                     setConfirmBulkDelete(false);
+                    setSelectionBarOpen(false);
                     onBulkDelete();
                   } else {
                     setConfirmBulkDelete(true);
                   }
                 }}
               >
-                <Trash2 size={13} />
-                <span>{confirmBulkDelete ? 'Confirm delete?' : 'Delete'}</span>
+                <span className={styles.bulkBtnChip}>
+                  <Trash2 size={13} aria-hidden="true" />
+                  <span className={styles.bulkDesktopLabel}>
+                    {confirmBulkDelete ? 'Confirm delete?' : 'Delete'}
+                  </span>
+                  {confirmBulkDelete && (
+                    <span className={styles.bulkMobileLabel} aria-hidden="true">
+                      Confirm?
+                    </span>
+                  )}
+                </span>
               </button>
               <button
                 type="button"
                 className={styles.actionIconBtn}
                 aria-label="Clear selection"
                 title="Clear selection"
-                onClick={() => setSelectedIds([])}
+                onClick={() => {
+                  setSelectedIds([]);
+                  setSelectionBarOpen(false);
+                }}
               >
-                <X size={13} />
+                <span className={styles.bulkBtnChip}>
+                  <X size={13} aria-hidden="true" />
+                </span>
               </button>
             </div>
           </div>
