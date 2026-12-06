@@ -263,12 +263,19 @@ export function QrUnlockPanel({
 interface AuthSubmitButtonProps {
   loading: boolean;
   disabled: boolean;
+  loadingLabel?: string;
   icon?: ReactNode;
   children: ReactNode;
 }
 
 /** Primary submit button shared by every auth form (spruce fill, white label). */
-export function AuthSubmitButton({ loading, disabled, icon, children }: AuthSubmitButtonProps) {
+export function AuthSubmitButton({
+  loading,
+  disabled,
+  loadingLabel,
+  icon,
+  children,
+}: AuthSubmitButtonProps) {
   return (
     <button
       type="submit"
@@ -277,8 +284,8 @@ export function AuthSubmitButton({ loading, disabled, icon, children }: AuthSubm
       className={styles.primaryBtn}
     >
       {loading ? <Loader size={15} color="white" aria-hidden="true" /> : icon}
-      <span>{children}</span>
-      <span aria-hidden="true">→</span>
+      <span>{loading && loadingLabel ? loadingLabel : children}</span>
+      {!loading && <span aria-hidden="true">→</span>}
     </button>
   );
 }

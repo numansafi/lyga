@@ -134,6 +134,7 @@ export default function LoginPage() {
   }, []);
 
   useEffect(() => {
+    router.prefetch('/app');
     let active = true;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 8000);
@@ -240,6 +241,7 @@ export default function LoginPage() {
     }
     setFieldErrors({});
     setLoading(true);
+    let redirecting = false;
     try {
       setSharedDeviceMode(sharedDevice);
       const res = await fetch('/api/auth/session', {
@@ -252,11 +254,14 @@ export default function LoginPage() {
         setErrorMsg(err?.error ?? 'Unable to sign in.');
         return;
       }
+      redirecting = true;
       router.replace('/app');
     } catch {
       setErrorMsg('Unable to reach sign-in service.');
     } finally {
-      setLoading(false);
+      if (!redirecting) {
+        setLoading(false);
+      }
     }
   };
 
@@ -356,6 +361,7 @@ export default function LoginPage() {
     }
     setFieldErrors({});
     setLoading(true);
+    let redirecting = false;
     try {
       if (isSignUp) {
         const { data, error } = await supabase.auth.signUp({
@@ -372,6 +378,7 @@ export default function LoginPage() {
         }
         if (data.session?.access_token && data.user?.email_confirmed_at) {
           await exchangeSession(data.session.access_token, password);
+          redirecting = true;
         } else if (data.user?.identities && data.user.identities.length === 0) {
           setIsSignUp(false);
           setPassword('');
@@ -397,13 +404,16 @@ export default function LoginPage() {
           return;
         }
         await exchangeSession(data.session.access_token, password);
+        redirecting = true;
       }
     } catch (err) {
       setErrorMsg(
         formatAuthError(err instanceof Error ? err.message : null, 'Authentication failed.')
       );
     } finally {
-      setLoading(false);
+      if (!redirecting) {
+        setLoading(false);
+      }
     }
   };
 
@@ -488,7 +498,11 @@ export default function LoginPage() {
                   </span>
                 </div>
                 {errorMsg && <AuthErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />}
-                <AuthSubmitButton loading={secondaryLoading} disabled={secondaryLoading}>
+                <AuthSubmitButton
+                  loading={secondaryLoading}
+                  disabled={secondaryLoading}
+                  loadingLabel="Sending…"
+                >
                   Resend confirmation email
                 </AuthSubmitButton>
                 <div className={styles.authSwitchRow}>
@@ -687,7 +701,11 @@ export default function LoginPage() {
                   <SharedDeviceToggle checked={sharedDevice} onChange={setSharedDevice} />
                 )}
                 {errorMsg && <AuthErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />}
-                <AuthSubmitButton loading={loading} disabled={loading || secondaryLoading}>
+                <AuthSubmitButton
+                  loading={loading}
+                  disabled={loading || secondaryLoading}
+                  loadingLabel={isSignUp ? 'Creating account…' : 'Signing in…'}
+                >
                   {isSignUp ? 'Create account' : 'Sign in'}
                 </AuthSubmitButton>
                 {!isSignUp && !isDesktopQr && (
@@ -743,7 +761,11 @@ export default function LoginPage() {
             />
             <SharedDeviceToggle checked={sharedDevice} onChange={setSharedDevice} />
             {errorMsg && <AuthErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />}
-            <AuthSubmitButton loading={loading} disabled={loading || secondaryLoading}>
+            <AuthSubmitButton
+              loading={loading}
+              disabled={loading || secondaryLoading}
+              loadingLabel="Signing in…"
+            >
               Continue in local dev
             </AuthSubmitButton>
           </form>
