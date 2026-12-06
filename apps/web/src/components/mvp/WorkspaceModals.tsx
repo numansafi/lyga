@@ -16,6 +16,7 @@ import {
 } from '@/lib/mvp/feed-selectors';
 import { getWorkspaceKey } from '@/lib/mvp/key-store';
 import { PLANS } from '@/lib/pricingplan';
+import { validatePasswordStrength } from '@/lib/auth-validation';
 import { trackEvent } from '@/lib/analytics';
 import { buildUpgradePromptCopy, type UpgradeContext } from '@/lib/mvp/upgrade-context';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
@@ -650,17 +651,9 @@ export function SettingsModal({
       setPwError('Enter your current password.');
       return;
     }
-    if (password.length < 8) {
-      setPwError('Password must be at least 8 characters.');
-      return;
-    }
-    if (
-      !/[a-z]/.test(password) ||
-      !/[A-Z]/.test(password) ||
-      !/\d/.test(password) ||
-      !/[^A-Za-z0-9]/.test(password)
-    ) {
-      setPwError('Include uppercase, lowercase, a number, and a symbol.');
+    const pwStrengthError = validatePasswordStrength(password);
+    if (pwStrengthError) {
+      setPwError(pwStrengthError);
       return;
     }
     if (password === currentPassword) {
