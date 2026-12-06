@@ -3,6 +3,7 @@
 import {
   memo,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -347,10 +348,12 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     'pin' | 'share' | 'save' | 'copy' | 'edit' | 'delete' | null
   >(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [measuredTrayWidth, setMeasuredTrayWidth] = useState(0);
   const [failedThumbUrl, setFailedThumbUrl] = useState<string | null>(null);
 
   const swipeButtonCount = canEdit ? 5 : 4;
-  const getTrayWidth = () => trayRef.current?.offsetWidth || swipeButtonCount * 38 + 8;
+  const getTrayWidth = () =>
+    trayRef.current?.offsetWidth || measuredTrayWidth || swipeButtonCount * 38 + 8;
 
   const syncRestStyles = (open: boolean) => {
     if (foregroundRef.current) {
@@ -368,9 +371,18 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     }
   };
 
+  useLayoutEffect(() => {
+    if (!isSwiped || !trayRef.current) return;
+    const width = trayRef.current.offsetWidth;
+    if (width > 0 && width !== measuredTrayWidth) {
+      setMeasuredTrayWidth(width);
+    }
+  }, [isSwiped, confirmDelete, swipeButtonCount, measuredTrayWidth]);
+
   useEffect(() => {
     if (!isSwiped) {
       setConfirmDelete(false);
+      setMeasuredTrayWidth(0);
       syncRestStyles(false);
       touchState.current.lock = null;
     }
@@ -476,7 +488,8 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
     st.lock = null;
   };
 
-  const snappedOffset = isSwiped ? (isSelf ? -getTrayWidth() : getTrayWidth()) : 0;
+  const activeTrayWidth = measuredTrayWidth || getTrayWidth();
+  const snappedOffset = isSwiped ? (isSelf ? -activeTrayWidth : activeTrayWidth) : 0;
   const isTrayVisible = isSwiped;
 
   const hoverActions = (

@@ -11,7 +11,7 @@ import {
 } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Lock, Search, Sparkles, UploadCloud, X } from 'lucide-react';
+import { AlertCircle, Info, Lock, Search, Trash2, UploadCloud, X } from 'lucide-react';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import { PLANS } from '@/lib/pricingplan';
@@ -1850,6 +1850,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         {(errorMsg || infoMsg || undoDelete) && (
           <div className={styles.toastAnchor}>
             <div
+              key={errorMsg ?? undoDelete?.id ?? infoMsg ?? 'toast'}
               className={`${styles.floatingToast} ${
                 errorMsg ? styles.floatingToastError : styles.floatingToastInfo
               }`}
@@ -1862,8 +1863,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
                   className={styles.floatingToastIconError}
                   aria-hidden="true"
                 />
+              ) : undoDelete ? (
+                <span className={styles.floatingToastIconDelete} aria-hidden="true">
+                  <Trash2 size={13} />
+                </span>
               ) : (
-                <Sparkles
+                <Info
                   size={15}
                   className={styles.floatingToastIconInfo}
                   aria-hidden="true"
@@ -1897,6 +1902,9 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
               >
                 <X size={14} />
               </button>
+              {!errorMsg && undoDelete && (
+                <div className={styles.floatingToastProgress} aria-hidden="true" />
+              )}
             </div>
           </div>
         )}
