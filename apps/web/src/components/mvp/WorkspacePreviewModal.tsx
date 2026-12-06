@@ -837,26 +837,29 @@ export function WorkspacePreviewModal({
                     )}
                   </div>
 
-                  {!isLink && folderName && onSaveToFolder && (
-                    <button
-                      type="button"
-                      className={styles.darkroomPillBtn}
-                      onClick={() => onSaveToFolder(previewItem)}
-                    >
-                      <FolderDown size={15} aria-hidden="true" />
-                      <span className={styles.darkroomActionLabel}>Save to {folderName}</span>
-                    </button>
-                  )}
-
                   {!isLink && (
                     <button
                       type="button"
                       className={styles.darkroomSaveBtn}
                       disabled={downloadingId === previewItem.raw.id}
-                      onClick={() => onDownload(previewItem)}
+                      onClick={() =>
+                        folderName && onSaveToFolder
+                          ? onSaveToFolder(previewItem)
+                          : onDownload(previewItem)
+                      }
                     >
-                      <ArrowDownToLine size={15} strokeWidth={2.2} aria-hidden="true" />
-                      <span>{downloadingId === previewItem.raw.id ? 'Saving…' : 'Save'}</span>
+                      {folderName && onSaveToFolder ? (
+                        <FolderDown size={15} strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <ArrowDownToLine size={15} strokeWidth={2.2} aria-hidden="true" />
+                      )}
+                      <span>
+                        {downloadingId === previewItem.raw.id
+                          ? 'Saving…'
+                          : folderName && onSaveToFolder
+                            ? `Save to ${folderName}`
+                            : 'Save'}
+                      </span>
                     </button>
                   )}
                 </div>
