@@ -1,4 +1,4 @@
-import { CHUNK_SIZE_BYTES, type FeedItemKind } from './constants.ts';
+import type { FeedItemKind } from './constants.ts';
 
 export interface DecryptedItemMeta {
   title: string;
@@ -153,74 +153,6 @@ export async function decryptString(
  * Encrypts a File in 5 MB chunks. Each chunk is framed as:
  * [4-byte uint32 BE encryptedLen][12-byte IV][AES-GCM ciphertext]
  */
-export async function encryptFileChunked(
-  key: CryptoKey,
-  file: File,
-  onProgress?: (pct: number) => void
-): Promise<{ blob: Blob; chunkCount: number }> {
-  const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE_BYTES));
-  const parts: BlobPart[] = [];
-
-  for (let i = 0; i < totalChunks; i += 1) {
-    const start = i * CHUNK_SIZE_BYTES;
-    const end = Math.min(file.size, start + CHUNK_SIZE_BYTES);
-    const plainBuf = await file.slice(start, end).arrayBuffer();
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const cipherBuf = await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv: toArrayBuffer(iv) },
-      key,
-      plainBuf
-    );
-
-    const frameLen = 12 + cipherBuf.byteLength;
-    const header = new Uint8Array(4);
-    new DataView(header.buffer).setUint32(0, frameLen, false);
-
-    parts.push(header, iv, new Uint8Array(cipherBuf));
-    onProgress?.(Math.round(((i + 1) / totalChunks) * 100));
-  }
-
-  return {
-    blob: new Blob(parts, { type: 'application/octet-stream' }),
-    chunkCount: totalChunks,
-  };
-}
-
-export async function decryptFileChunked(
-  key: CryptoKey,
-  encryptedBuffer: ArrayBuffer,
-  mimeType = 'application/octet-stream'
-): Promise<Blob> {
-  const view = new DataView(encryptedBuffer);
-  const bytes = new Uint8Array(encryptedBuffer);
-  const plainParts: BlobPart[] = [];
-  let offset = 0;
-
-  while (offset + 4 <= bytes.byteLength) {
-    const frameLen = view.getUint32(offset, false);
-    offset += 4;
-    if (frameLen < 12 || offset + frameLen > bytes.byteLength) {
-      throw new Error('Corrupt encrypted file chunk.');
-    }
-    const iv = bytes.subarray(offset, offset + 12) as Uint8Array<ArrayBuffer>;
-    const cipher = bytes.subarray(offset + 12, offset + frameLen) as Uint8Array<ArrayBuffer>;
-    offset += frameLen;
-
-    const plainBuf = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv },
-      key,
-      cipher
-    );
-    plainParts.push(new Uint8Array(plainBuf));
-  }
-
-  if (bytes.byteLength === 0 || offset !== bytes.byteLength) {
-    throw new Error('Corrupt encrypted file chunk.');
-  }
-
-  return new Blob(plainParts, { type: mimeType });
-}
-
 function buildFrameAad(chunkIndex: number, totalChunks: number): ArrayBuffer {
   return toArrayBuffer(new TextEncoder().encode(`v2:${chunkIndex}:${totalChunks}`));
 }

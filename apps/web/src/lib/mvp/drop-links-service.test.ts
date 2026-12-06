@@ -5,8 +5,6 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { getBlobByteLength, makeWorkspaceBlobKey, saveLocalBlob } from './blob-store.ts';
 import {
-  computeSinglePartEncryptedBytes,
-  MULTIPART_THRESHOLD_BYTES,
   type DropLinkSummary,
   type FeedItemRecord,
 } from './constants.ts';
@@ -14,13 +12,8 @@ import { getPublicDropLink, revokeDropLink } from './drop-link-store.ts';
 import {
   handleCreateDropLink,
   handleListDropLinks,
-  handlePrepareDropUpload,
-  handlePutLocalDropBlob,
   handleRevokeDropLink,
   handleUpdateDropLink,
-  isWorkspaceDropBlobKey,
-  makeDropAlbumBlobKey,
-  makeDropBlobKey,
   parseDropExpiryInput,
 } from './drop-links-service.ts';
 import type { SessionPayload } from './api-context.ts';
@@ -40,11 +33,8 @@ describe('drop-links-service', () => {
   let session: SessionPayload;
   let otherSession: SessionPayload;
   let v2Item: FeedItemRecord;
-  let v1Item: FeedItemRecord;
   let textItem: FeedItemRecord;
   let v2BlobKey: string;
-  let v1DropLinkId = '';
-  let v1DropBlobKey = '';
   let v2DropLinkId = '';
 
   before(async () => {
@@ -79,23 +69,6 @@ describe('drop-links-service', () => {
     assert.equal(v2Res.ok, true);
     if (!v2Res.ok) throw new Error('Failed to seed v2 item');
     v2Item = v2Res.item;
-
-    const v1WsBlobKey = makeWorkspaceBlobKey(session.workspaceId);
-    await saveLocalBlob(v1WsBlobKey, new Uint8Array([9, 10, 11, 12]));
-
-    const v1Res = await addFeedItem({
-      workspaceId: session.workspaceId,
-      deviceId: session.deviceId,
-      kind: 'file',
-      encryptedMeta: 'v2:ws-meta-v1',
-      encryptedBody: null,
-      blobKey: v1WsBlobKey,
-      sizeBytes: 1024,
-      chunkCount: 1,
-    });
-    assert.equal(v1Res.ok, true);
-    if (!v1Res.ok) throw new Error('Failed to seed v1 item');
-    v1Item = v1Res.item;
 
     const textRes = await addFeedItem({
       workspaceId: session.workspaceId,
@@ -139,9 +112,9 @@ describe('drop-links-service', () => {
     assert.equal(expiry7dBody.proReason, 'free_expiry_cap');
 
     const burnFreeRes = await handleCreateDropLink(session, {
-      itemId: v1Item.id,
+      itemId: v2Item.id,
       expiry: '24h',
-      formatVersion: 1,
+      formatVersion: 2,
       maxDownloads: 1,
       encryptedMeta: 'v2:drop-meta',
     });
@@ -172,38 +145,19 @@ describe('drop-links-service', () => {
     assert.equal(albumFreeRes.status, 403);
     assert.equal(((await albumFreeRes.json()) as { proReason?: string }).proReason, 'free_album');
 
-    // Starter Free creates its 1 allowed active 24h link (including v1 upload!)
-    const prepFreeRes = await handlePrepareDropUpload(session, { sizeBytes: 1024 });
-    assert.equal(prepFreeRes.status, 200);
-    const prepFree = (await prepFreeRes.json()) as { token: string; blobKey: string };
-    const putFreeRes = await handlePutLocalDropBlob(
-      session,
-      prepFree.blobKey,
-      new Uint8Array([1, 2, 3])
-    );
-    assert.equal(putFreeRes.status, 200);
-
+    // Starter Free creates its 1 allowed active 24h link (v2 zero-reupload)
     const firstFreeRes = await handleCreateDropLink(session, {
-      itemId: v1Item.id,
-      token: prepFree.token,
+      itemId: v2Item.id,
       expiry: '24h',
-      formatVersion: 1,
+      formatVersion: 2,
       encryptedMeta: 'v2:free-taste',
-      dropBlobKey: prepFree.blobKey,
     });
     assert.equal(firstFreeRes.status, 201);
     const { dropLink: freeTasteLink } = (await firstFreeRes.json()) as {
       dropLink: DropLinkSummary;
     };
 
-    // 2nd active Drop Link & 2nd upload prepare are blocked on Free with free_active_limit
-    const secondPrepRes = await handlePrepareDropUpload(session, { sizeBytes: 1024 });
-    assert.equal(secondPrepRes.status, 403);
-    assert.equal(
-      ((await secondPrepRes.json()) as { proReason?: string }).proReason,
-      'free_active_limit'
-    );
-
+    // 2nd active Drop Link is blocked on Free with free_active_limit
     const secondCreateRes = await handleCreateDropLink(session, {
       itemId: textItem.id,
       expiry: '1h',
@@ -256,94 +210,14 @@ describe('drop-links-service', () => {
     assert.equal(listBody.dropLinks.some((d) => d.id === v2DropLinkId), true);
   });
 
-  it('rejects formatVersion 1 with cross-workspace dropBlobKey or mismatched token with 400', async () => {
-    const otherToken = 'abcdef1234567890abcdef';
-    const otherWsDropBlobKey = makeDropBlobKey(otherSession.workspaceId, otherToken);
-    await saveLocalBlob(otherWsDropBlobKey, new Uint8Array([7, 7, 7, 7]));
-
-    const crossWsRes = await handleCreateDropLink(session, {
-      itemId: v1Item.id,
-      token: otherToken,
-      expiry: '24h',
-      formatVersion: 1,
-      encryptedMeta: 'v2:drop-meta-cross',
-      dropBlobKey: otherWsDropBlobKey,
-    });
-    assert.equal(crossWsRes.status, 400);
-
-    const myPrepRes = await handlePrepareDropUpload(session, { sizeBytes: 16 });
-    assert.equal(myPrepRes.status, 200);
-    const prep = (await myPrepRes.json()) as { token: string; blobKey: string };
-
-    const mismatchRes = await handleCreateDropLink(session, {
-      itemId: v1Item.id,
-      token: 'differenttoken12345678',
-      expiry: '24h',
-      formatVersion: 1,
-      encryptedMeta: 'v2:drop-meta-mismatch',
-      dropBlobKey: prep.blobKey,
-    });
-    assert.equal(mismatchRes.status, 400);
-
-    const unuploadedRes = await handleCreateDropLink(session, {
-      itemId: v1Item.id,
-      token: prep.token,
-      expiry: '24h',
-      formatVersion: 1,
-      encryptedMeta: 'v2:drop-meta-missing-blob',
-      dropBlobKey: prep.blobKey,
-    });
-    assert.equal(unuploadedRes.status, 400);
-  });
-
-  it('prepares local upload-url, uploads v1 re-encrypted blob, and creates v1 Drop Link (ownsBlob=true)', async () => {
-    const prepRes = await handlePrepareDropUpload(session, { sizeBytes: 1024 });
-    assert.equal(prepRes.status, 200);
-    assert.equal(prepRes.headers.get('cache-control'), 'private, no-store');
-
-    const prep = (await prepRes.json()) as {
-      token: string;
-      blobKey: string;
-      uploadUrl: string;
-      mode: 'local' | 'r2';
-    };
-    assert.equal(prep.mode, 'local');
-    assert.equal(isWorkspaceDropBlobKey(prep.blobKey, session.workspaceId), true);
-    assert.equal(
-      prep.uploadUrl,
-      `/api/mvp/drop-links/upload-url?blobKey=${encodeURIComponent(prep.blobKey)}`
-    );
-
-    const putRes = await handlePutLocalDropBlob(
-      session,
-      prep.blobKey,
-      new Uint8Array([11, 22, 33, 44, 55])
-    );
-    assert.equal(putRes.status, 200);
-    assert.deepEqual(await putRes.json(), { ok: true });
-
-    const createRes = await handleCreateDropLink(session, {
-      itemId: v1Item.id,
-      token: prep.token,
+  it('rejects unsupported formatVersion 1 with 400', async () => {
+    const res = await handleCreateDropLink(session, {
+      itemId: v2Item.id,
       expiry: '24h',
       formatVersion: 1,
       encryptedMeta: 'v2:drop-meta-v1',
-      dropBlobKey: prep.blobKey,
     });
-    assert.equal(createRes.status, 201);
-    const body = (await createRes.json()) as { dropLink: DropLinkSummary };
-    assert.equal(body.dropLink.formatVersion, 1);
-    assert.equal(body.dropLink.token, prep.token);
-    v1DropLinkId = body.dropLink.id;
-    v1DropBlobKey = prep.blobKey;
-
-    const pub = await getPublicDropLink(prep.token);
-    assert.equal(pub.ok, true);
-    if (pub.ok) {
-      assert.equal(pub.record.owns_blob, true);
-      assert.equal(pub.record.blob_key, prep.blobKey);
-      assert.equal(pub.record.chunk_count, 1);
-    }
+    assert.equal(res.status, 400);
   });
 
   it('creates a formatVersion 0 Drop Link for text/link/code and validates payload rules', async () => {
@@ -368,7 +242,7 @@ describe('drop-links-service', () => {
     assert.equal(missingBody.status, 400);
 
     const wrongKindForV0 = await handleCreateDropLink(session, {
-      itemId: v1Item.id,
+      itemId: v2Item.id,
       expiry: 'never',
       formatVersion: 0,
       encryptedMeta: 'v2:drop-meta-wrong',
@@ -384,43 +258,24 @@ describe('drop-links-service', () => {
       encryptedBody: 'v2:body',
     });
     assert.equal(notFound.status, 404);
-
-    const badSize = await handlePrepareDropUpload(session, {
-      sizeBytes: MULTIPART_THRESHOLD_BYTES + 1,
-    });
-    assert.equal(badSize.status, 400);
-
-    const oversizedPut = await handlePutLocalDropBlob(
-      session,
-      v1DropBlobKey,
-      new Uint8Array(computeSinglePartEncryptedBytes(MULTIPART_THRESHOLD_BYTES) + 1)
-    );
-    assert.equal(oversizedPut.status, 413);
   });
 
-  it('allows downgraded free workspace to revoke own links, deleting owned v1 blob while preserving v2 blob', async () => {
+  it('allows downgraded free workspace to revoke own links while preserving v2 blob', async () => {
     const downgraded = await setWorkspacePlan(session.workspaceId, { plan: 'free' });
     assert.equal(downgraded, true);
 
-    assert.notEqual(await getBlobByteLength(v1DropBlobKey), null);
     assert.notEqual(await getBlobByteLength(v2BlobKey), null);
 
     // Other workspace cannot revoke this workspace's link
-    const forbiddenRevoke = await handleRevokeDropLink(otherSession, v1DropLinkId);
+    const forbiddenRevoke = await handleRevokeDropLink(otherSession, v2DropLinkId);
     assert.equal(forbiddenRevoke.status, 404);
 
     // Invalid device session gets 401
     const unauthRevoke = await handleRevokeDropLink(
       { workspaceId: session.workspaceId, deviceId: 'nonexistent-device' },
-      v1DropLinkId
+      v2DropLinkId
     );
     assert.equal(unauthRevoke.status, 401);
-
-    // Downgraded workspace revokes its owned v1 Drop Link -> 200 and deletes v1 drop blob
-    const revokeV1 = await handleRevokeDropLink(session, v1DropLinkId);
-    assert.equal(revokeV1.status, 200);
-    assert.deepEqual(await revokeV1.json(), { ok: true });
-    assert.equal(await getBlobByteLength(v1DropBlobKey), null);
 
     // Downgraded workspace revokes its v2 Drop Link -> 200 and preserves workspace v2 blob
     const revokeV2 = await handleRevokeDropLink(session, v2DropLinkId);
@@ -429,7 +284,7 @@ describe('drop-links-service', () => {
     assert.notEqual(await getBlobByteLength(v2BlobKey), null);
 
     // Revoking again returns 404
-    const revokeAgain = await handleRevokeDropLink(session, v1DropLinkId);
+    const revokeAgain = await handleRevokeDropLink(session, v2DropLinkId);
     assert.equal(revokeAgain.status, 404);
   });
 
@@ -476,25 +331,9 @@ describe('drop-links-service', () => {
     await revokeDropLink(session.workspaceId, dropLink.id);
   });
 
-  it('Pro creates album Drop Link (v2 + v1 + v0) with burn cap & passcode, and revoke cleans only owned album blobs', async () => {
+  it('Pro creates album Drop Link (v2 + v0) with burn cap & passcode, and revoke preserves v2 blob', async () => {
     await setWorkspacePlan(session.workspaceId, { plan: 'pro' });
     const albumToken = 'pro_album_tok_12345678';
-
-    const prepV1 = await handlePrepareDropUpload(session, {
-      sizeBytes: 256,
-      token: albumToken,
-      itemIndex: 1,
-    });
-    assert.equal(prepV1.status, 200);
-    const prepJson = (await prepV1.json()) as { token: string; blobKey: string };
-    assert.equal(prepJson.blobKey, makeDropAlbumBlobKey(session.workspaceId, albumToken, 1));
-
-    const putRes = await handlePutLocalDropBlob(
-      session,
-      prepJson.blobKey,
-      new Uint8Array([99, 98, 97, 96])
-    );
-    assert.equal(putRes.status, 200);
 
     const albumRes = await handleCreateDropLink(session, {
       token: albumToken,
@@ -505,7 +344,6 @@ describe('drop-links-service', () => {
       albumManifest: 'v2:album-manifest-enc',
       items: [
         { itemId: v2Item.id, formatVersion: 2 },
-        { itemId: v1Item.id, formatVersion: 1, dropBlobKey: prepJson.blobKey },
         { itemId: textItem.id, formatVersion: 0 },
       ],
     });
@@ -513,8 +351,8 @@ describe('drop-links-service', () => {
     const { dropLink } = (await albumRes.json()) as { dropLink: DropLinkSummary };
     assert.equal(dropLink.kind, 'album');
     assert.equal(dropLink.itemId, null);
-    assert.equal(dropLink.itemCount, 3);
-    assert.deepEqual(dropLink.itemIds, [v2Item.id, v1Item.id, textItem.id]);
+    assert.equal(dropLink.itemCount, 2);
+    assert.deepEqual(dropLink.itemIds, [v2Item.id, textItem.id]);
     assert.equal(dropLink.maxDownloads, 3);
     assert.equal(dropLink.hasPasscode, true);
 
@@ -531,11 +369,9 @@ describe('drop-links-service', () => {
     });
     assert.equal(dupRes.status, 400);
 
-    // Revoke deletes owned album v1 blob while preserving v2 workspace blob
-    assert.notEqual(await getBlobByteLength(prepJson.blobKey), null);
+    // Revoke preserves v2 workspace blob
     const revokeRes = await handleRevokeDropLink(session, dropLink.id);
     assert.equal(revokeRes.status, 200);
-    assert.equal(await getBlobByteLength(prepJson.blobKey), null);
     assert.notEqual(await getBlobByteLength(v2BlobKey), null);
   });
 

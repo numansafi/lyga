@@ -1,6 +1,5 @@
 'use client';
 
-import { decryptFileChunked } from './crypto.ts';
 import {
   deduplicateZipPath,
   isHeicFile,
@@ -36,42 +35,18 @@ export async function mapWithConcurrency<T, R>(
 }
 
 export async function fetchDecryptedPlainBlob(
-  cryptoKey: CryptoKey,
+  _cryptoKey: CryptoKey,
   item: DecryptedFeedItem,
   hkdfKey?: CryptoKey | null,
   options?: { resolveDownloadUrl?: (forceRefresh?: boolean) => Promise<string>; signal?: AbortSignal }
 ): Promise<Blob | null> {
-  if (!item.raw.blob_key) return null;
-  if (item.meta.formatVersion === 2 && hkdfKey) {
-    const res = await downloadV2Streamed(hkdfKey, item, {
-      saveToDisk: false,
-      resolveDownloadUrl: options?.resolveDownloadUrl,
-      signal: options?.signal,
-    });
-    return res.streamedToDisk ? null : res.blob;
-  }
-  let downloadUrl: string;
-  if (options?.resolveDownloadUrl) {
-    try {
-      downloadUrl = await options.resolveDownloadUrl(false);
-    } catch {
-      return null;
-    }
-  } else {
-    const urlRes = await fetch(`/api/mvp/download-url?id=${encodeURIComponent(item.raw.id)}`, {
-      signal: options?.signal,
-    });
-    if (!urlRes.ok) return null;
-    ({ downloadUrl } = (await urlRes.json()) as { downloadUrl: string });
-  }
-  const blobRes = await fetch(downloadUrl, { signal: options?.signal });
-  if (!blobRes.ok) return null;
-  const encBuf = await blobRes.arrayBuffer();
-  return decryptFileChunked(
-    cryptoKey,
-    encBuf,
-    item.meta.mimeType || 'application/octet-stream'
-  );
+  if (!item.raw.blob_key || item.meta.formatVersion !== 2 || !hkdfKey) return null;
+  const res = await downloadV2Streamed(hkdfKey, item, {
+    saveToDisk: false,
+    resolveDownloadUrl: options?.resolveDownloadUrl,
+    signal: options?.signal,
+  });
+  return res.streamedToDisk ? null : res.blob;
 }
 
 const DEFAULT_JPEG_QUALITY = 0.92;

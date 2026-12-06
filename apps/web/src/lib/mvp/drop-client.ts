@@ -2,7 +2,7 @@
 
 import type { DropLinkExpiry, DropLinkSummary } from './constants.ts';
 import { workspaceFetch } from './client-auth.ts';
-import { deriveFileKeyBytes, encryptFileChunked, toBase64Url } from './crypto.ts';
+import { deriveFileKeyBytes, toBase64Url } from './crypto.ts';
 import {
   buildDropLinkUrl,
   decryptDropMeta,
@@ -24,7 +24,7 @@ import {
   type DecryptedFeedItem,
 } from './feed-selectors.ts';
 import { getLocalDropKey, saveLocalDropKey } from './key-store.ts';
-import { fetchDecryptedPlainBlob, mapWithConcurrency } from './workspace-blobs.ts';
+import { mapWithConcurrency } from './workspace-blobs.ts';
 
 export type CreateDropLinkResult =
   | { ok: true; dropLink: DropLinkSummary; shareUrl: string; keyBase64Url: string }
@@ -107,16 +107,14 @@ export async function createDropLinkForItem(params: {
   customSeconds?: number;
   maxDownloads?: number | null;
   passcode?: string | null;
-  onProgress?: (pct: number) => void;
 }): Promise<CreateDropLinkResult> {
-  const { item, cryptoKey, hkdfKey, expiry, customSeconds, maxDownloads, passcode, onProgress } =
-    params;
+  const { item, hkdfKey, expiry, customSeconds, maxDownloads, passcode } = params;
   const expiryPayload =
     expiry === 'custom' ? { expiry: 'custom', customSeconds } : { expiry };
   const capPayload = maxDownloads != null ? { maxDownloads } : {};
 
-  if (item.meta.formatVersion === 2 && item.raw.blob_key) {
-    if (!hkdfKey) {
+  if (item.raw.blob_key) {
+    if (item.meta.formatVersion !== 2 || !hkdfKey) {
       return { ok: false, error: 'Workspace decryption key is unavailable.' };
     }
     const keyBase64Url = toBase64Url(await deriveFileKeyBytes(hkdfKey, item.raw.blob_key));
@@ -153,83 +151,6 @@ export async function createDropLinkForItem(params: {
       await saveLocalDropKey(created.dropLink.token, shareFactor.fragmentKey);
     }
 
-    return {
-      ok: true,
-      dropLink: created.dropLink,
-      shareUrl: buildDropLinkUrl(
-        getClientOrigin(),
-        created.dropLink.token,
-        shareFactor.fragmentKey
-      ),
-      keyBase64Url: shareFactor.fragmentKey,
-    };
-  }
-
-  if (item.raw.blob_key && item.meta.formatVersion !== 2) {
-    const plainBlob = await fetchDecryptedPlainBlob(cryptoKey, item, hkdfKey);
-    if (!plainBlob) {
-      return { ok: false, error: 'Unable to decrypt file for sharing.' };
-    }
-
-    const keyBase64Url = generateDropKey();
-    const dropKey = await importRawAesKey(keyBase64Url);
-    const fileName = item.meta.fileName || item.meta.title || 'drop.bin';
-    const mimeType = item.meta.mimeType || plainBlob.type || 'application/octet-stream';
-    const file = new File([plainBlob], fileName, { type: mimeType });
-    const { blob: encryptedBlob, chunkCount } = await encryptFileChunked(dropKey, file, onProgress);
-
-    const prepRes = await workspaceFetch('/api/mvp/drop-links/upload-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sizeBytes: file.size }),
-    });
-    if (!prepRes.ok) {
-      return mapApiErrorResponse(prepRes, 'Unable to prepare drop upload.');
-    }
-
-    const { token, blobKey, uploadUrl } = (await prepRes.json()) as {
-      token: string;
-      blobKey: string;
-      uploadUrl: string;
-    };
-
-    const putRes = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/octet-stream' },
-      body: encryptedBlob,
-    });
-    if (!putRes.ok) {
-      return { ok: false, error: 'Unable to upload encrypted drop file.' };
-    }
-
-    const dropMeta: DropLinkMeta = {
-      title: item.meta.title,
-      ...(item.meta.fileName ? { fileName: item.meta.fileName } : {}),
-      ...(item.meta.mimeType ? { mimeType: item.meta.mimeType } : {}),
-      sizeBytes: file.size,
-      formatVersion: 1,
-      totalChunks: chunkCount,
-    };
-    const [encryptedMeta, shareFactor] = await Promise.all([
-      encryptDropMeta(dropKey, dropMeta, token),
-      resolveShareFactor({ dropKeyB64: keyBase64Url, passcode, token }),
-    ]);
-
-    const created = await postDropLink({
-      itemId: item.raw.id,
-      token,
-      ...expiryPayload,
-      ...capPayload,
-      ...(shareFactor.passcodeWrappedKey
-        ? { passcodeWrappedKey: shareFactor.passcodeWrappedKey }
-        : {}),
-      formatVersion: 1,
-      encryptedMeta,
-      dropBlobKey: blobKey,
-    });
-    if (!created.ok) return created;
-
-    await saveLocalDropKey(created.dropLink.token, shareFactor.fragmentKey);
     return {
       ok: true,
       dropLink: created.dropLink,
@@ -294,10 +215,8 @@ export async function createAlbumDropLink(params: {
   customSeconds?: number;
   maxDownloads?: number | null;
   passcode?: string | null;
-  onProgress?: (pct: number) => void;
 }): Promise<CreateDropLinkResult> {
-  const { items, title, cryptoKey, hkdfKey, expiry, customSeconds, maxDownloads, passcode, onProgress } =
-    params;
+  const { items, title, hkdfKey, expiry, customSeconds, maxDownloads, passcode } = params;
 
   if (items.length < 2) {
     return { ok: false, error: 'Select at least 2 items to create an album Drop Link.' };
@@ -309,18 +228,9 @@ export async function createAlbumDropLink(params: {
   const albumKeyB64 = generateDropKey();
   const albumKey = await importRawAesKey(albumKeyB64);
 
-  const v1Indices = items
-    .map((it, idx) => (it.raw.blob_key && it.meta.formatVersion !== 2 ? idx : -1))
-    .filter((idx) => idx >= 0);
-  let completedV1 = 0;
-
-  if (v1Indices.length > 0) {
-    onProgress?.(5);
-  }
-
   let preparedEntries: Array<{
     manifestEntry: DropAlbumItemManifest;
-    apiEntry: { itemId: string; formatVersion: 0 | 1 | 2; dropBlobKey?: string };
+    apiEntry: { itemId: string; formatVersion: 0 | 2 };
   }>;
   try {
     preparedEntries = await mapWithConcurrency(
@@ -331,8 +241,8 @@ export async function createAlbumDropLink(params: {
         ? item.meta.thumbDataUrl
         : undefined;
 
-      if (item.meta.formatVersion === 2 && item.raw.blob_key) {
-        if (!hkdfKey) {
+      if (item.raw.blob_key) {
+        if (item.meta.formatVersion !== 2 || !hkdfKey) {
           throw new Error('Workspace decryption key is unavailable.');
         }
         const fileKeyB64 = toBase64Url(await deriveFileKeyBytes(hkdfKey, item.raw.blob_key));
@@ -355,73 +265,6 @@ export async function createAlbumDropLink(params: {
           apiEntry: {
             itemId: item.raw.id,
             formatVersion: 2,
-          },
-        };
-      }
-
-      if (item.raw.blob_key && item.meta.formatVersion !== 2) {
-        const plainBlob = await fetchDecryptedPlainBlob(cryptoKey, item, hkdfKey);
-        if (!plainBlob) {
-          throw new Error(`Unable to decrypt "${item.meta.fileName || item.meta.title}".`);
-        }
-
-        const itemKeyB64 = generateDropKey();
-        const itemKey = await importRawAesKey(itemKeyB64);
-        const fileName = item.meta.fileName || item.meta.title || `file-${idx + 1}.bin`;
-        const mimeType = item.meta.mimeType || plainBlob.type || 'application/octet-stream';
-        const file = new File([plainBlob], fileName, { type: mimeType });
-        const { blob: encryptedBlob, chunkCount } = await encryptFileChunked(itemKey, file);
-
-        const prepRes = await workspaceFetch('/api/mvp/drop-links/upload-url', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sizeBytes: file.size,
-            token,
-            itemIndex: idx,
-          }),
-        });
-        if (!prepRes.ok) {
-          const err = await mapApiErrorResponse(prepRes, 'Unable to prepare album upload.');
-          const wrapped = new Error(err.error) as Error & {
-            code?: 'pro_required';
-            proReason?: DropPolicyFailureReason;
-          };
-          wrapped.code = err.code;
-          wrapped.proReason = err.proReason;
-          throw wrapped;
-        }
-        const prepJson = (await prepRes.json()) as { blobKey: string; uploadUrl: string };
-        const putRes = await fetch(prepJson.uploadUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/octet-stream' },
-          body: encryptedBlob,
-        });
-        if (!putRes.ok) {
-          throw new Error(`Unable to upload "${fileName}".`);
-        }
-
-        completedV1 += 1;
-        onProgress?.(Math.min(95, Math.round((completedV1 / Math.max(1, v1Indices.length)) * 90)));
-
-        return {
-          manifestEntry: {
-            index: idx,
-            itemId: item.raw.id,
-            kind: item.raw.kind,
-            formatVersion: 1,
-            title: item.meta.title,
-            ...(item.meta.fileName ? { fileName: item.meta.fileName } : {}),
-            ...(item.meta.mimeType ? { mimeType: item.meta.mimeType } : {}),
-            sizeBytes: file.size,
-            totalChunks: chunkCount,
-            fileKeyB64: itemKeyB64,
-            ...(thumbDataUrl ? { thumbDataUrl } : {}),
-          },
-          apiEntry: {
-            itemId: item.raw.id,
-            formatVersion: 1,
-            dropBlobKey: prepJson.blobKey,
           },
         };
       }
@@ -466,11 +309,7 @@ export async function createAlbumDropLink(params: {
   const albumMeta: DropLinkMeta = {
     title: manifest.title,
     sizeBytes: totalSizeBytes,
-    formatVersion: preparedEntries.some((p) => p.apiEntry.formatVersion === 2)
-      ? 2
-      : preparedEntries.some((p) => p.apiEntry.formatVersion === 1)
-        ? 1
-        : 0,
+    formatVersion: preparedEntries.some((p) => p.apiEntry.formatVersion === 2) ? 2 : 0,
     itemCount: manifest.items.length,
   };
 
@@ -493,7 +332,6 @@ export async function createAlbumDropLink(params: {
   });
   if (!created.ok) return created;
 
-  onProgress?.(100);
   await saveLocalDropKey(created.dropLink.token, shareFactor.fragmentKey);
   return {
     ok: true,

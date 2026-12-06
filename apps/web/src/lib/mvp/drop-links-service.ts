@@ -1,19 +1,9 @@
-import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server.js';
 import { mapStoreError, type SessionPayload } from './api-context.ts';
+import { deleteBlob, deleteBlobsBatch } from './blob-store.ts';
 import {
-  assertSafeBlobKey,
-  createUploadUrl,
-  deleteBlob,
-  deleteBlobsBatch,
-  getBlobByteLength,
-  saveLocalBlob,
-} from './blob-store.ts';
-import {
-  computeSinglePartEncryptedBytes,
   MAX_DROP_CUSTOM_SECONDS,
   MIN_DROP_CUSTOM_SECONDS,
-  MULTIPART_THRESHOLD_BYTES,
   type DropLinkExpiry,
   type DropLinkExpiryInput,
 } from './constants.ts';
@@ -85,8 +75,6 @@ function parsePasscodeWrappedKey(raw: unknown): { ok: true; value: string | null
   return { ok: false };
 }
 
-export const MAX_DROP_UPLOAD_WIRE_BYTES = computeSinglePartEncryptedBytes(MULTIPART_THRESHOLD_BYTES);
-
 function jsonNoStore(data: unknown, status = 200): NextResponse {
   return NextResponse.json(data, { status, headers: PRIVATE_NO_STORE });
 }
@@ -110,28 +98,6 @@ function mapPolicyFailure(reason: DropPolicyFailureReason, message: string): Nex
   return jsonNoStore({ error: message, reason }, status);
 }
 
-function sanitizeWorkspaceSegment(workspaceId: string): string {
-  return workspaceId.replace(/[^a-zA-Z0-9_-]/g, '');
-}
-
-export function makeDropBlobKey(workspaceId: string, token: string): string {
-  return `drop_${sanitizeWorkspaceSegment(workspaceId)}_${token}`;
-}
-
-export function makeDropAlbumBlobKey(
-  workspaceId: string,
-  token: string,
-  itemIndex: number
-): string {
-  return `drop_${sanitizeWorkspaceSegment(workspaceId)}_${token}_${itemIndex}`;
-}
-
-export function isWorkspaceDropBlobKey(blobKey: string, workspaceId: string): boolean {
-  const cleanWs = sanitizeWorkspaceSegment(workspaceId);
-  if (!cleanWs) return false;
-  return blobKey.startsWith(`drop_${cleanWs}_`);
-}
-
 export async function handleListDropLinks(session: SessionPayload): Promise<NextResponse> {
   const authorized = await verifyWorkspaceDevice(session.workspaceId, session.deviceId);
   if (!authorized) {
@@ -140,128 +106,6 @@ export async function handleListDropLinks(session: SessionPayload): Promise<Next
 
   const dropLinks = await listWorkspaceDropLinks(session.workspaceId);
   return jsonNoStore({ dropLinks }, 200);
-}
-
-export async function handlePrepareDropUpload(
-  session: SessionPayload,
-  body: unknown
-): Promise<NextResponse> {
-  const quota = await getWorkspaceQuotaSummary(session.workspaceId, session.deviceId);
-  if (!quota.ok) {
-    return mapStoreError('unauthorized');
-  }
-
-  const rawBody =
-    typeof body === 'object' && body !== null
-      ? (body as { sizeBytes?: unknown; token?: unknown; itemIndex?: unknown })
-      : {};
-  const rawSize = rawBody.sizeBytes;
-  if (
-    typeof rawSize !== 'number' ||
-    !Number.isInteger(rawSize) ||
-    rawSize <= 0 ||
-    rawSize > MULTIPART_THRESHOLD_BYTES
-  ) {
-    return jsonNoStore({ error: 'Valid sizeBytes up to 16 MiB is required.' }, 400);
-  }
-
-  let itemIndex: number | undefined;
-  if (rawBody.itemIndex !== undefined) {
-    if (
-      typeof rawBody.itemIndex !== 'number' ||
-      !Number.isInteger(rawBody.itemIndex) ||
-      rawBody.itemIndex < 0 ||
-      rawBody.itemIndex >= MAX_DROP_ALBUM_ITEMS
-    ) {
-      return jsonNoStore({ error: 'Invalid album itemIndex.' }, 400);
-    }
-    itemIndex = rawBody.itemIndex;
-  }
-
-  if (
-    rawBody.token !== undefined &&
-    (typeof rawBody.token !== 'string' || !DROP_TOKEN_REGEX.test(rawBody.token))
-  ) {
-    return jsonNoStore({ error: 'Invalid drop token.' }, 400);
-  }
-
-  const activeDropLinkCount = await countActiveWorkspaceDropLinks(session.workspaceId);
-  const plan = quota.workspace.plan === 'pro' ? 'pro' : 'free';
-  const policy = evaluateDropPolicy({
-    plan,
-    activeDropLinkCount,
-    itemCount: itemIndex !== undefined ? 2 : 1,
-    totalSizeBytes: rawSize,
-    expiry: '24h',
-    maxDownloads: null,
-    hasPasscode: false,
-  });
-  if (!policy.allowed) {
-    return mapPolicyFailure(policy.reason, policy.message);
-  }
-
-  const token =
-    typeof rawBody.token === 'string' ? rawBody.token : randomBytes(16).toString('base64url');
-  const blobKey =
-    itemIndex !== undefined
-      ? makeDropAlbumBlobKey(session.workspaceId, token, itemIndex)
-      : makeDropBlobKey(session.workspaceId, token);
-
-  const target = await createUploadUrl(blobKey, computeSinglePartEncryptedBytes(rawSize));
-  const uploadUrl =
-    target.mode === 'local'
-      ? `/api/mvp/drop-links/upload-url?blobKey=${encodeURIComponent(blobKey)}`
-      : target.url;
-
-  return jsonNoStore({ token, blobKey, uploadUrl, mode: target.mode }, 200);
-}
-
-export async function handlePutLocalDropBlob(
-  session: SessionPayload,
-  blobKey: string | null,
-  bytes: Uint8Array
-): Promise<NextResponse> {
-  const quota = await getWorkspaceQuotaSummary(session.workspaceId, session.deviceId);
-  if (!quota.ok) {
-    return mapStoreError('unauthorized');
-  }
-
-  if (typeof blobKey !== 'string' || !blobKey) {
-    return jsonNoStore({ error: 'Invalid blob key.' }, 400);
-  }
-  try {
-    assertSafeBlobKey(blobKey);
-  } catch {
-    return jsonNoStore({ error: 'Invalid blob key.' }, 400);
-  }
-  if (!isWorkspaceDropBlobKey(blobKey, session.workspaceId)) {
-    return jsonNoStore({ error: 'Forbidden blob key.' }, 403);
-  }
-
-  const activeDropLinkCount = await countActiveWorkspaceDropLinks(session.workspaceId);
-  const plan = quota.workspace.plan === 'pro' ? 'pro' : 'free';
-  const policy = evaluateDropPolicy({
-    plan,
-    activeDropLinkCount,
-    itemCount: 1,
-    totalSizeBytes: bytes.byteLength,
-    expiry: '24h',
-    maxDownloads: null,
-    hasPasscode: false,
-  });
-  if (!policy.allowed) {
-    return mapPolicyFailure(policy.reason, policy.message);
-  }
-
-  if (bytes.byteLength <= 0) {
-    return jsonNoStore({ error: 'Empty upload body.' }, 400);
-  }
-  if (bytes.byteLength > MAX_DROP_UPLOAD_WIRE_BYTES) {
-    return jsonNoStore({ error: 'Drop upload exceeds size limit.' }, 413);
-  }
-
-  await saveLocalBlob(blobKey, bytes);
-  return jsonNoStore({ ok: true }, 200);
 }
 
 interface AlbumItemPayloadInput {
@@ -325,8 +169,7 @@ async function createAlbumDropLinkRecord(
   const seenIds = new Set<string>();
   const resolvedItems: Array<{
     wsItem: CreateDropSharedContext['itemById'] extends ReadonlyMap<string, infer V> ? V : never;
-    formatVersion: 0 | 1 | 2;
-    dropBlobKey?: string;
+    formatVersion: 0 | 2;
   }> = [];
 
   for (const rawEntry of payload.items) {
@@ -337,7 +180,7 @@ async function createAlbumDropLinkRecord(
     if (
       typeof entry.itemId !== 'string' ||
       !entry.itemId.trim() ||
-      (entry.formatVersion !== 0 && entry.formatVersion !== 1 && entry.formatVersion !== 2)
+      (entry.formatVersion !== 0 && entry.formatVersion !== 2)
     ) {
       return jsonNoStore({ error: 'Invalid album item entry.' }, 400);
     }
@@ -355,7 +198,6 @@ async function createAlbumDropLinkRecord(
     resolvedItems.push({
       wsItem,
       formatVersion: entry.formatVersion,
-      dropBlobKey: typeof entry.dropBlobKey === 'string' ? entry.dropBlobKey : undefined,
     });
   }
 
@@ -383,7 +225,7 @@ async function createAlbumDropLinkRecord(
 
   const albumItemInputs: DropLinkItemCreateInput[] = [];
   for (let idx = 0; idx < resolvedItems.length; idx += 1) {
-    const { wsItem, formatVersion, dropBlobKey } = resolvedItems[idx];
+    const { wsItem, formatVersion } = resolvedItems[idx];
     if (formatVersion === 2) {
       if (!wsItem.blob_key) {
         return jsonNoStore({ error: 'Album item does not have a file blob.' }, 400);
@@ -395,22 +237,6 @@ async function createAlbumDropLinkRecord(
         ownsBlob: false,
         formatVersion: 2,
         chunkCount: wsItem.chunk_count,
-        sizeBytes: wsItem.size_bytes,
-      });
-    } else if (formatVersion === 1) {
-      if (dropBlobKey !== makeDropAlbumBlobKey(ctx.session.workspaceId, token, idx)) {
-        return jsonNoStore({ error: 'Invalid album drop blob key.' }, 400);
-      }
-      if ((await getBlobByteLength(dropBlobKey)) === null) {
-        return jsonNoStore({ error: 'Album drop upload not found.' }, 400);
-      }
-      albumItemInputs.push({
-        itemId: wsItem.id,
-        position: idx,
-        blobKey: dropBlobKey,
-        ownsBlob: true,
-        formatVersion: 1,
-        chunkCount: 1,
         sizeBytes: wsItem.size_bytes,
       });
     } else {
@@ -429,11 +255,7 @@ async function createAlbumDropLinkRecord(
     }
   }
 
-  const overallFormatVersion: 0 | 1 | 2 = albumItemInputs.some((i) => i.formatVersion === 2)
-    ? 2
-    : albumItemInputs.some((i) => i.formatVersion === 1)
-      ? 1
-      : 0;
+  const overallFormatVersion: 0 | 2 = albumItemInputs.some((i) => i.formatVersion === 2) ? 2 : 0;
 
   const dropLink = await createDropLink({
     workspaceId: ctx.session.workspaceId,
@@ -465,13 +287,12 @@ async function createSingleDropLinkRecord(
     token?: unknown;
     formatVersion?: unknown;
     encryptedBody?: unknown;
-    dropBlobKey?: unknown;
   }
 ): Promise<NextResponse> {
   if (
     typeof payload.itemId !== 'string' ||
     !payload.itemId.trim() ||
-    (payload.formatVersion !== 0 && payload.formatVersion !== 1 && payload.formatVersion !== 2)
+    (payload.formatVersion !== 0 && payload.formatVersion !== 2)
   ) {
     return jsonNoStore({ error: 'Invalid drop link payload.' }, 400);
   }
@@ -524,22 +345,6 @@ async function createSingleDropLinkRecord(
     blobKey = item.blob_key;
     sizeBytes = item.size_bytes;
     chunkCount = item.chunk_count;
-  } else if (formatVersion === 1) {
-    if (
-      typeof payload.token !== 'string' ||
-      !DROP_TOKEN_REGEX.test(payload.token) ||
-      payload.dropBlobKey !== makeDropBlobKey(ctx.session.workspaceId, payload.token)
-    ) {
-      return jsonNoStore({ error: 'Invalid drop blob key.' }, 400);
-    }
-    if ((await getBlobByteLength(payload.dropBlobKey)) === null) {
-      return jsonNoStore({ error: 'Drop upload not found.' }, 400);
-    }
-    token = payload.token;
-    blobKey = payload.dropBlobKey;
-    ownsBlob = true;
-    sizeBytes = item.size_bytes;
-    chunkCount = 1;
   } else {
     if (
       !VALID_TEXT_KINDS.has(item.kind) ||

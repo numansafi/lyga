@@ -4150,7 +4150,6 @@
   .accountPopover,
   .swipeForeground,
   .swipeTray,
-  .dropProgressFill,
   .uploadStatusFill {
     transition: none;
   }
@@ -9328,26 +9327,6 @@
     min-height: 44px;
     padding: 0 6px;
   }
-}
-
-.dropProgressWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.dropProgressTrack {
-  width: 100%;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-}
-
-.dropProgressFill {
-  height: 100%;
-  background: #2dd4bf;
-  transition: width 150ms ease;
 }
 
 .dropActiveSection {
