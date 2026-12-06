@@ -533,12 +533,14 @@ export function CreateDropLinkModal({
     !isAlbumMode &&
     (item?.raw.kind === 'media' || Boolean(item?.meta.mimeType?.startsWith('image/')));
   const isFile = isAlbumMode || item?.raw.kind === 'media' || item?.raw.kind === 'file';
+  const isMediaAlbum =
+    isAlbumMode && Boolean(albumItems?.every((it) => it.raw.kind === 'media'));
   const ctaLabel =
     creating && progressPct !== null
       ? `Encrypting… ${progressPct}%`
       : creating
         ? 'Creating link…'
-        : isAlbumMode
+        : isMediaAlbum
           ? 'Create & copy album link'
           : 'Create & copy link';
   const splitUrl = activeShareUrl ? splitShareUrl(activeShareUrl) : null;
@@ -546,6 +548,13 @@ export function CreateDropLinkModal({
     primaryActiveLink !== null && resolvedUrls[primaryActiveLink.id] === null && !generatedUrl;
   const isBusy = creating || updatingExpiry || Boolean(revokingId);
   const hasActiveSecurityTweaks = burnAfterOne || passcodeEnabled;
+  const securityStatusLabel = !hasActiveSecurityTweaks
+    ? 'Off'
+    : burnAfterOne && passcodeEnabled
+      ? '2 active'
+      : burnAfterOne
+        ? 'One-time'
+        : 'Passcode';
 
   return (
     <Modal
@@ -565,7 +574,7 @@ export function CreateDropLinkModal({
     >
       <div className={styles.shareModalRoot}>
         <h2 id="share-link-modal-title" className={styles.srOnly}>
-          {isAlbumMode ? 'Share encrypted album link' : 'Share link'}
+          {isMediaAlbum ? 'Share encrypted album link' : 'Share link'}
         </h2>
 
         {/* Header: File/item/album subject + Encrypted pill + Close */}
@@ -646,11 +655,11 @@ export function CreateDropLinkModal({
             </div>
           ) : (
             <>
-              {/* Album title input before creation */}
+              {/* Multi-item link / album title input before creation */}
               {isAlbumMode && !primaryActiveLink && !generatedUrl && (
                 <div className={styles.shareFieldGroup}>
                   <label htmlFor="share-album-title-input" className={styles.shareExpiryLabel}>
-                    Album title
+                    {isMediaAlbum ? 'Album title' : 'Link title'}
                   </label>
                   <input
                     id="share-album-title-input"
@@ -659,7 +668,7 @@ export function CreateDropLinkModal({
                     value={albumTitle}
                     disabled={isBusy}
                     onChange={(e) => setAlbumTitle(e.currentTarget.value)}
-                    placeholder="Album title…"
+                    placeholder={isMediaAlbum ? 'Album title…' : 'Link title…'}
                     className={styles.shareTextInput}
                   />
                 </div>
@@ -790,7 +799,8 @@ export function CreateDropLinkModal({
                   >
                     <span className={styles.shareSecurityToggleLeft}>
                       <Shield size={13} aria-hidden="true" />
-                      <span>Security options</span>
+                      <span>Security</span>
+                      <span className={styles.shareSecurityOptionalTag}>(optional)</span>
                       {!isPro && (
                         <span className={styles.shareProBadge}>Pro</span>
                       )}
@@ -799,9 +809,15 @@ export function CreateDropLinkModal({
                       )}
                     </span>
                     <span className={styles.shareSecurityToggleRight}>
-                      {!hasActiveSecurityTweaks && (
-                        <span className={styles.shareSecurityStatusHint}>None · Optional</span>
-                      )}
+                      <span
+                        className={
+                          isPro && hasActiveSecurityTweaks
+                            ? styles.shareSecurityStatusActive
+                            : styles.shareSecurityStatusHint
+                        }
+                      >
+                        {securityStatusLabel}
+                      </span>
                       <ChevronDown
                         size={14}
                         aria-hidden="true"
@@ -812,17 +828,17 @@ export function CreateDropLinkModal({
 
                   {securityOpen && (
                     <div className={styles.shareSecurityPanel}>
-                      {/* Burn after 1 download */}
+                      {/* One-time download */}
                       <div className={styles.shareSecurityRow}>
                         <span className={styles.shareCustomLabel}>
                           <Flame size={12} aria-hidden="true" />
-                          <span>Burn after 1 download</span>
+                          <span>One-time download</span>
                         </span>
                         <button
                           type="button"
                           role="switch"
                           aria-checked={burnAfterOne}
-                          aria-label="Burn after 1 download"
+                          aria-label="One-time download"
                           disabled={isBusy}
                           onClick={handleToggleBurn}
                           className={`${styles.shareSwitchBtn} ${

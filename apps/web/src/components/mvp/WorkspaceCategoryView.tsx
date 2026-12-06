@@ -444,7 +444,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                   onClick={onBulkShareAlbum}
                 >
                   <Share2 size={13} />
-                  <span>Share album</span>
+                  <span>{filter === 'media' ? 'Share album' : 'Share link'}</span>
                 </button>
               )}
               <button
