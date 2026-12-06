@@ -433,7 +433,9 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                     </span>
                   </button>
                 )}
-              {(filter === 'file' || filter === 'media') && selectedIds.length === 1 && (
+              {(filter === 'file' || filter === 'media') &&
+                selectedIds.length === 1 &&
+                !(connectedFolderName && onBulkSaveToFolder) && (
                 <button
                   type="button"
                   className={styles.previewBtn}
