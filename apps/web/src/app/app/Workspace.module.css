@@ -1549,6 +1549,19 @@
   display: none;
 }
 
+.anchoredFileInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+}
+
 .dropOverlay {
   position: absolute;
   inset: 12px;
@@ -2241,6 +2254,10 @@
 
 .feedbackComposerTextarea::placeholder {
   color: var(--app-text-muted);
+}
+
+.feedbackComposerTextarea:focus::placeholder {
+  color: transparent;
 }
 
 .feedbackAttachmentList {
@@ -11569,6 +11586,10 @@
 
 :global([data-workspace-theme='light']) .feedbackComposerTextarea::placeholder {
   color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .feedbackComposerTextarea:focus::placeholder {
+  color: transparent;
 }
 
 :global([data-workspace-theme='light']) .feedbackComposerBar {
