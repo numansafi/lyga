@@ -1,5 +1,4 @@
-import { NextResponse } from 'next/server';
-import { withWorkspaceSession } from '@/lib/mvp/api-context';
+import { privateJson, withWorkspaceSession } from '@/lib/mvp/api-context';
 import {
   approveDeviceRequest,
   claimDeviceApproval,
@@ -16,9 +15,9 @@ export async function GET(req: Request) {
       const { workspaceId, deviceId } = session;
       const state = await getWorkspaceState(workspaceId, deviceId);
       if (!state) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'This device was disconnected.', code: 'DEVICE_DISCONNECTED' },
-          { status: 401 }
+          401
         );
       }
       const url = new URL(req.url);
@@ -27,15 +26,15 @@ export async function GET(req: Request) {
       if (id) {
         const entry = await claimDeviceApproval(workspaceId, id, deviceId);
         if (!entry) {
-          return NextResponse.json({ status: 'expired' });
+          return privateJson({ status: 'expired' });
         }
         if (entry.status === 'approved' && entry.encryptedPayload) {
-          return NextResponse.json({
+          return privateJson({
             status: 'approved',
             encryptedPayload: entry.encryptedPayload,
           });
         }
-        return NextResponse.json({ status: 'pending' });
+        return privateJson({ status: 'pending' });
       }
 
       const pending = (await listPendingApprovalsForWorkspace(workspaceId))
@@ -47,7 +46,7 @@ export async function GET(req: Request) {
           verificationCode: r.verificationCode,
           expiresAt: r.expiresAt,
         }));
-      return NextResponse.json({ pending });
+      return privateJson({ pending });
     }
   );
 }
@@ -60,9 +59,9 @@ export async function POST(req: Request) {
       const { workspaceId, deviceId } = session;
       const state = await getWorkspaceState(workspaceId, deviceId);
       if (!state) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'This device was disconnected.', code: 'DEVICE_DISCONNECTED' },
-          { status: 401 }
+          401
         );
       }
       const body = (await req.json().catch(() => null)) as {
@@ -76,7 +75,7 @@ export async function POST(req: Request) {
       const requesterLabel = typeof body?.label === 'string' ? body.label.trim() : 'New Browser';
 
       if (!publicKeyB64 || publicKeyB64.length > 256 || !/^\d{4}$/.test(verificationCode)) {
-        return NextResponse.json({ error: 'Invalid approval request.' }, { status: 400 });
+        return privateJson({ error: 'Invalid approval request.' }, 400);
       }
 
       const entry = await createDeviceApproval({
@@ -86,7 +85,7 @@ export async function POST(req: Request) {
         publicKeyB64,
         verificationCode,
       });
-      return NextResponse.json({
+      return privateJson({
         id: entry.id,
         expiresAt: entry.expiresAt,
       });
@@ -102,9 +101,9 @@ export async function PATCH(req: Request) {
       const { workspaceId, deviceId } = session;
       const state = await getWorkspaceState(workspaceId, deviceId);
       if (!state) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'This device was disconnected.', code: 'DEVICE_DISCONNECTED' },
-          { status: 401 }
+          401
         );
       }
       const body = (await req.json().catch(() => null)) as {
@@ -116,14 +115,14 @@ export async function PATCH(req: Request) {
         typeof body?.encryptedPayload === 'string' ? body.encryptedPayload.trim() : '';
 
       if (!id || !encryptedPayload || encryptedPayload.length > 4096) {
-        return NextResponse.json({ error: 'Invalid approval payload.' }, { status: 400 });
+        return privateJson({ error: 'Invalid approval payload.' }, 400);
       }
 
       const ok = await approveDeviceRequest(workspaceId, id, deviceId, encryptedPayload);
       if (!ok) {
-        return NextResponse.json({ error: 'Approval request expired or not found.' }, { status: 404 });
+        return privateJson({ error: 'Approval request expired or not found.' }, 404);
       }
-      return NextResponse.json({ ok: true });
+      return privateJson({ ok: true });
     }
   );
 }

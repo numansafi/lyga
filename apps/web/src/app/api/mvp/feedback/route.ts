@@ -1,8 +1,7 @@
 import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
 import { createJsonFileStore } from '@/lib/local-json-store';
 import { getBlobStorage } from '@/lib/mvp/adapters/blob-storage';
-import { checkRateLimit, isAuthWorkspaceMatch } from '@/lib/mvp/api-context';
+import { checkRateLimit, isAuthWorkspaceMatch, privateJson } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import { getWorkspaceState } from '@/lib/mvp/workspace-store';
@@ -33,19 +32,19 @@ function sanitizeAttachmentName(rawName: string): string {
 
 export async function POST(req: Request) {
   if (!checkRateLimit(req, 'feedback', 10, 60_000)) {
-    return NextResponse.json({ error: 'Too many feedback submissions. Try again shortly.' }, { status: 429 });
+    return privateJson({ error: 'Too many feedback submissions. Try again shortly.' }, 429);
   }
   try {
     const cookieStore = await cookies();
     const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
     const session = decodeSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
     if (!auth && !session) {
-      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+      return privateJson({ error: 'Unauthorized.' }, 401);
     }
     if (session) {
       const state = await getWorkspaceState(session.workspaceId, session.deviceId);
       if (!state || !isAuthWorkspaceMatch(state.workspace.user_id, auth)) {
-        return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+        return privateJson({ error: 'Unauthorized.' }, 401);
       }
     }
 
@@ -57,7 +56,7 @@ export async function POST(req: Request) {
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData().catch(() => null);
       if (!formData) {
-        return NextResponse.json({ error: 'Invalid form submission.' }, { status: 400 });
+        return privateJson({ error: 'Invalid form submission.' }, 400);
       }
       rawCategory = formData.get('category');
       rawMessage = formData.get('message');
@@ -76,26 +75,26 @@ export async function POST(req: Request) {
     }
 
     if (uploadedFiles.length > MAX_ATTACHMENTS) {
-      return NextResponse.json(
+      return privateJson(
         { error: `You can attach up to ${MAX_ATTACHMENTS} files.` },
-        { status: 400 }
+        400
       );
     }
 
     for (const file of uploadedFiles) {
       if (file.size > MAX_ATTACHMENT_BYTES) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'Each attachment must be 5 MB or smaller.' },
-          { status: 400 }
+          400
         );
       }
     }
 
     const message = typeof rawMessage === 'string' ? rawMessage.trim() : '';
     if ((!message && uploadedFiles.length === 0) || message.length > 2000) {
-      return NextResponse.json(
+      return privateJson(
         { error: 'Feedback must be between 1 and 2,000 characters, or include an attachment.' },
-        { status: 400 }
+        400
       );
     }
 
@@ -169,9 +168,9 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json({ ok: true });
+    return privateJson({ ok: true });
   } catch (err) {
     console.error('[mvp feedback POST]', err);
-    return NextResponse.json({ error: 'Unable to send feedback.' }, { status: 500 });
+    return privateJson({ error: 'Unable to send feedback.' }, 500);
   }
 }

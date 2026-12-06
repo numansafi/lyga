@@ -2132,10 +2132,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           void handleDownloadAsJpg(item);
         }}
         onShare={(item) => {
-          if (workspace?.plan !== 'pro') {
-            setPreviewItem(null);
-            setPreviewText(null);
-          }
           handleShareItem(item);
         }}
         onRetryStream={(item) => void retryVideoStream(item)}
