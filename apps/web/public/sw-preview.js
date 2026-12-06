@@ -8,7 +8,7 @@ const MAX_RANGE_WINDOW_BYTES = 8 * 1024 * 1024;
 const MAX_CACHED_CHUNKS = 2;
 const URL_TTL_MS = 4 * 60 * 1000;
 const SW_DOWNLOAD_ENDPOINT_RE =
-  /^\/api\/(?:mvp\/download-url\?id=[A-Za-z0-9_-]+|drop\/[A-Za-z0-9_-]{16,64}\/download-url(?:\?refresh=1)?)$/;
+  /^\/api\/(?:mvp\/download-url\?id=[A-Za-z0-9_-]+|drop\/[A-Za-z0-9_-]{16,64}\/download-url(?:\?(?:(?:itemIndex=\d+|purpose=(?:preview|download)|refresh=1|grant=[A-Za-z0-9._-]+)(?:&(?:itemIndex=\d+|purpose=(?:preview|download)|refresh=1|grant=[A-Za-z0-9._-]+))*)?)?)$/;
 
 function isAllowedSwDownloadEndpoint(endpoint) {
   return typeof endpoint === 'string' && SW_DOWNLOAD_ENDPOINT_RE.test(endpoint);
@@ -97,6 +97,9 @@ self.addEventListener('message', (event) => {
         ? rawEndpoint
         : `/api/mvp/download-url?id=${encodeURIComponent(data.itemId)}`;
     const existing = streams.get(data.itemId);
+    if (existing) {
+      evictStreamChunks(data.itemId);
+    }
     const keepCachedUrl = Boolean(
       existing &&
       downloadUrlEndpoint.startsWith('/api/drop/') &&
@@ -174,9 +177,17 @@ async function getDownloadUrl(stream, forceRefresh = false) {
   const baseEndpoint =
     stream.downloadUrlEndpoint || `/api/mvp/download-url?id=${encodeURIComponent(stream.itemId)}`;
   const isDropEndpoint = baseEndpoint.startsWith('/api/drop/');
-  const alreadyHasRefresh = baseEndpoint.endsWith('?refresh=1');
-  const useRefresh = isDropEndpoint && !alreadyHasRefresh && (forceRefresh || stream.urlFetchedAt > 0);
-  const requestUrl = useRefresh ? `${baseEndpoint}?refresh=1` : baseEndpoint;
+  let requestUrl = baseEndpoint;
+  if (isDropEndpoint) {
+    const urlObj = new URL(baseEndpoint, self.location.origin);
+    if (forceRefresh || stream.urlFetchedAt > 0) {
+      urlObj.searchParams.set('refresh', '1');
+    }
+    if (stream.grant && !urlObj.searchParams.has('grant')) {
+      urlObj.searchParams.set('grant', stream.grant);
+    }
+    requestUrl = `${urlObj.pathname}${urlObj.search}`;
+  }
   const res = await fetch(requestUrl, {
     credentials: 'same-origin',
   });
@@ -186,6 +197,9 @@ async function getDownloadUrl(stream, forceRefresh = false) {
   const payload = await res.json();
   if (!payload || typeof payload.downloadUrl !== 'string') {
     throw new Error('Missing downloadUrl');
+  }
+  if (typeof payload.grant === 'string') {
+    stream.grant = payload.grant;
   }
   stream.downloadUrl = payload.downloadUrl;
   stream.urlFetchedAt = Date.now();

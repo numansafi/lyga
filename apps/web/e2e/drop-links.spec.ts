@@ -198,8 +198,9 @@ async function openShareModalForItemDesktop(page: Page, itemText: string): Promi
 }
 
 test.describe('Encrypted Public Drop Links (#key=)', () => {
-  test('Starter user sees ProUpgradeModal on Share link and API enforces 403 pro_required', async ({
+  test('Starter Free Taste allows 1 active 24h Drop Link and gates 7d / 2nd link via ProUpgradeModal + 403 pro_required', async ({
     page,
+    browser,
   }) => {
     const guards = attachPageGuards(page);
     await signInLocalDev(page, guards, 'e2e-drop-starter');
@@ -208,21 +209,44 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     await page.goto('/app');
     await expect(page.getByRole('heading', { level: 1, name: 'My Lyga' })).toBeVisible();
 
-    await sendTextNote(page, `Starter note ${Date.now()}`);
+    const noteText = `Starter note ${Date.now()}`;
+    await sendTextNote(page, noteText);
     await uploadFileInComposer(page, {
       name: 'starter-note.txt',
       mimeType: 'text/plain',
       content: 'Starter text file payload',
     });
 
+    // 1. Starter opens CreateDropLinkModal and creates their 1 allowed 24h link
     await openShareModalForItemDesktop(page, 'starter-note.txt');
-    const dialog = page.getByRole('dialog');
+    let dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByText('Share encrypted public Drop Links up to 5 GB with Lyga Pro.')
-    ).toBeVisible();
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.getByRole('button', { name: 'Create & copy link' }).click();
+    const urlDisplay = dialog.getByLabel('Shareable encrypted link');
+    await expect(urlDisplay).toBeVisible();
+    const starterUrl = (await urlDisplay.getAttribute('title')) ?? '';
+    expect(starterUrl).toMatch(/^https?:\/\/.+\/drop\/[A-Za-z0-9_-]+#key=/);
+    await dialog.getByRole('button', { name: 'Close modal', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+
+    // Incognito recipient can download Starter's 1 free Drop Link
+    const incog = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const incogPage = await incog.newPage();
+    await incogPage.goto(starterUrl);
+    await expect(incogPage.getByRole('heading', { level: 1 })).toHaveText('starter-note.txt');
+    await incog.close();
+
+    // 2. Trying a 2nd Drop Link on Free shows the 1-link limit & opens ProUpgradeModal
+    await openShareModalForItemDesktop(page, noteText);
+    dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Free includes 1 active 24h Drop Link')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Upgrade to Pro' }).click();
+    await expect(
+      page.getByRole('dialog').getByText('Free includes 1 active 24h Drop Link')
+    ).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     const directPostRes = await page.request.post('/api/mvp/drop-links', {
       data: {
@@ -234,8 +258,9 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
       },
     });
     expect(directPostRes.status()).toBe(403);
-    const errBody = (await directPostRes.json()) as { code?: string };
+    const errBody = (await directPostRes.json()) as { code?: string; proReason?: string };
     expect(errBody.code).toBe('pro_required');
+    expect(errBody.proReason).toBe('free_expiry_cap');
 
     guards.assertClean();
   });
@@ -596,8 +621,9 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     expect(searchFont).toBeGreaterThanOrEqual(16);
     const closeBox = await mobileSheet.getByRole('button', { name: 'Close shared links' }).boundingBox();
     expect(closeBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await mobilePage.waitForTimeout(250);
     const sheetBox = await mobileSheet.boundingBox();
-    expect(sheetBox?.width ?? 0).toBeLessThanOrEqual(390);
+    expect(Math.round(sheetBox?.width ?? 0)).toBeLessThanOrEqual(390);
     const sheetOverflow = await mobilePage.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth
     );

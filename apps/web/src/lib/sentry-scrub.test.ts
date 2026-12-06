@@ -100,3 +100,29 @@ test('scrubSentryEvent scrubs transaction names, spans, and capitalized headers'
   assert.equal(tx.spans?.[0]?.data?.url, 'https://lyga.app/drop#key=[REDACTED_KEY]');
   assert.equal(tx.spans?.[0]?.data?.method, 'GET');
 });
+
+test('scrubSentryEvent redacts passcode and dropKey from extra while preserving public token path', () => {
+  const ev = scrubSentryEvent({
+    request: {
+      url: 'https://lyga.app/drop/tok_1234567890abcdef#key=urlSecretFactor',
+    },
+    extra: {
+      passcode: '123456',
+      dropKey: 'plainRawDropKey',
+      dropUrl: 'https://lyga.app/drop/tok_1234567890abcdef#key=anotherKey',
+      safeCount: 3,
+    },
+  });
+
+  assert.equal(
+    ev.request?.url,
+    'https://lyga.app/drop/tok_1234567890abcdef#key=[REDACTED_KEY]'
+  );
+  assert.equal(ev.extra?.passcode, '[REDACTED_SECRET]');
+  assert.equal(ev.extra?.dropKey, '[REDACTED_SECRET]');
+  assert.equal(
+    ev.extra?.dropUrl,
+    'https://lyga.app/drop/tok_1234567890abcdef#key=[REDACTED_KEY]'
+  );
+  assert.equal(ev.extra?.safeCount, 3);
+});

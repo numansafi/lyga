@@ -8,7 +8,7 @@ import type { DecryptedFeedItem } from './feed-selectors.ts';
 const SW_SCRIPT_PATH = '/sw-preview.js';
 const SW_READY_TIMEOUT_MS = 1500;
 const SW_DOWNLOAD_ENDPOINT_RE =
-  /^\/api\/(?:mvp\/download-url\?id=[A-Za-z0-9_-]+|drop\/[A-Za-z0-9_-]{16,64}\/download-url(?:\?refresh=1)?)$/;
+  /^\/api\/(?:mvp\/download-url\?id=[A-Za-z0-9_-]+|drop\/[A-Za-z0-9_-]{16,64}\/download-url(?:\?(?:(?:itemIndex=\d+|purpose=(?:preview|download)|refresh=1|grant=[A-Za-z0-9._-]+)(?:&(?:itemIndex=\d+|purpose=(?:preview|download)|refresh=1|grant=[A-Za-z0-9._-]+))*)?)?)$/;
 
 export function isAllowedSwDownloadEndpoint(endpoint: string): boolean {
   return typeof endpoint === 'string' && SW_DOWNLOAD_ENDPOINT_RE.test(endpoint);
@@ -183,6 +183,7 @@ async function registerDropStreamWithOptions(
   totalChunks: number,
   options: {
     streamPrefix: 'drop-preview' | 'drop-dl';
+    itemIndex?: number;
     disposition: 'inline' | 'attachment';
     mimeType: string;
     fileName?: string;
@@ -190,8 +191,12 @@ async function registerDropStreamWithOptions(
     downloadUrlQuery?: string;
   }
 ): Promise<string | null> {
+  const streamId =
+    options.itemIndex !== undefined
+      ? `${options.streamPrefix}:${token}:${options.itemIndex}`
+      : `${options.streamPrefix}:${token}`;
   return postRegisterStream({
-    streamId: `${options.streamPrefix}:${token}`,
+    streamId,
     totalPlainBytes: meta.sizeBytes ?? 0,
     totalChunks,
     mimeType: options.mimeType,
@@ -207,13 +212,21 @@ export async function registerDropVideoStream(
   token: string,
   fileKey: CryptoKey,
   meta: DropLinkMeta,
-  totalChunks: number
+  totalChunks: number,
+  options?: { itemIndex?: number }
 ): Promise<string | null> {
+  const sp = new URLSearchParams();
+  sp.set('purpose', 'preview');
+  if (options?.itemIndex !== undefined) {
+    sp.set('itemIndex', String(options.itemIndex));
+  }
+  sp.set('refresh', '1');
   return registerDropStreamWithOptions(token, fileKey, meta, totalChunks, {
     streamPrefix: 'drop-preview',
+    itemIndex: options?.itemIndex,
     disposition: 'inline',
     mimeType: meta.mimeType || 'video/mp4',
-    downloadUrlQuery: '?refresh=1',
+    downloadUrlQuery: `?${sp.toString()}`,
   });
 }
 
@@ -221,14 +234,24 @@ export async function registerDropDownloadStream(
   token: string,
   fileKey: CryptoKey,
   meta: DropLinkMeta,
-  totalChunks: number
+  totalChunks: number,
+  options?: { itemIndex?: number; grant?: string }
 ): Promise<string | null> {
+  const sp = new URLSearchParams();
+  if (options?.itemIndex !== undefined) sp.set('itemIndex', String(options.itemIndex));
+  sp.set('refresh', '1');
+  if (options?.grant) {
+    sp.set('grant', options.grant);
+  }
+  const qs = sp.toString();
   return registerDropStreamWithOptions(token, fileKey, meta, totalChunks, {
     streamPrefix: 'drop-dl',
+    itemIndex: options?.itemIndex,
     disposition: 'attachment',
     mimeType: meta.mimeType || 'application/octet-stream',
     fileName: meta.fileName || meta.title || 'lyga-download',
     query: '?download=1',
+    downloadUrlQuery: `?${qs}`,
   });
 }
 

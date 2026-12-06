@@ -9,16 +9,20 @@ import {
   Copy,
   ExternalLink,
   FileText,
+  Flame,
   Lock,
   ShieldCheck,
 } from 'lucide-react';
 import type { DropLinkPublicPayload } from '@/lib/mvp/constants';
 import { decryptFileChunked } from '@/lib/mvp/crypto';
 import {
+  decryptAlbumManifest,
   decryptDropBody,
   decryptDropMeta,
   importRawAesKey,
   parseDropKeyFromHash,
+  unwrapDropKeyWithPasscode,
+  type DropAlbumManifest,
   type DropLinkMeta,
 } from '@/lib/mvp/drop-crypto';
 import {
@@ -40,6 +44,14 @@ import {
   unregisterVideoStream,
 } from '@/lib/mvp/sw-preview-client';
 import { convertHeicIfNeeded } from '@/lib/mvp/workspace-blobs';
+import { DropAlbumGallery } from './DropAlbumGallery';
+import { DropPasscodeGate } from './DropPasscodeGate';
+import {
+  DropGoneError,
+  resolveDropDownloadUrl,
+  triggerBlobDownload,
+  type GoneReason,
+} from './drop-recipient-utils';
 import styles from './DropPage.module.css';
 
 interface DropRecipientViewProps {
@@ -49,19 +61,27 @@ interface DropRecipientViewProps {
 type DropViewState =
   | { status: 'loading' }
   | { status: 'missing_key' }
-  | { status: 'expired_or_revoked' }
+  | { status: 'expired_or_revoked'; reason?: GoneReason }
   | { status: 'not_found' }
   | { status: 'wrong_key' }
+  | {
+      status: 'needs_passcode';
+      payload: DropLinkPublicPayload;
+      urlSecret: string;
+      unlocking: boolean;
+      error?: string;
+    }
   | {
       status: 'ready';
       payload: DropLinkPublicPayload;
       meta: DropLinkMeta;
       bodyText: string | null;
+      albumManifest: DropAlbumManifest | null;
       key: CryptoKey;
     };
 
 type PreviewState =
-  | { kind: 'none'; reason?: 'active_web' | 'too_large' | 'unsupported' | 'unavailable' }
+  | { kind: 'none'; reason?: 'active_web' | 'too_large' | 'unsupported' | 'unavailable' | 'limited' }
   | { kind: 'loading' }
   | { kind: 'image'; url: string; fallbackError?: boolean }
   | { kind: 'video'; url: string; isSwStream: boolean }
@@ -71,8 +91,6 @@ type PreviewState =
 
 const AUDIO_EXTS = new Set(['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'opus', 'weba']);
 const MAX_TEXT_PREVIEW_CHARS = 50_000;
-
-class DropGoneError extends Error {}
 
 function isAudioAsset(mimeType?: string | null, fileName?: string | null): boolean {
   const mime = (mimeType ?? '').toLowerCase();
@@ -92,7 +110,7 @@ function buildSyntheticItem(
     raw: {
       id: `drop:${payload.token}`,
       workspace_id: '',
-      kind: payload.kind,
+      kind: payload.kind === 'album' ? 'file' : payload.kind,
       encrypted_meta: payload.encryptedMeta,
       encrypted_body: payload.encryptedBody,
       blob_key: payload.formatVersion === 0 ? null : `drop:${payload.token}`,
@@ -111,37 +129,6 @@ function buildSyntheticItem(
     },
     bodyText,
   };
-}
-
-async function resolveDropDownloadUrl(token: string, refresh: boolean): Promise<string> {
-  const qs = refresh ? '?refresh=1' : '';
-  const res = await fetch(`/api/drop/${encodeURIComponent(token)}/download-url${qs}`, {
-    cache: 'no-store',
-  });
-  if (res.status === 410) {
-    throw new DropGoneError('This link has expired or been revoked.');
-  }
-  if (!res.ok) {
-    const err = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(err?.error || 'Unable to prepare download.');
-  }
-  const data = (await res.json()) as { downloadUrl?: string };
-  if (!data.downloadUrl) {
-    throw new Error('Unable to prepare download.');
-  }
-  return data.downloadUrl;
-}
-
-function triggerBlobDownload(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.rel = 'noopener';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 function LygaLogoMark() {
@@ -164,7 +151,9 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [burnCompleted, setBurnCompleted] = useState(false);
+  const [downloadCountOverride, setDownloadCountOverride] = useState<number | null>(null);
 
   const rawPlainBlobRef = useRef<Blob | null>(null);
   const previewObjectUrlRef = useRef<string | null>(null);
@@ -187,6 +176,23 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
     };
   }, []);
 
+  const unlockWithAesKey = useCallback(
+    async (payload: DropLinkPublicPayload, keyStr: string) => {
+      const key = await importRawAesKey(keyStr);
+      const meta = await decryptDropMeta(key, payload.encryptedMeta, token);
+      const albumManifest =
+        payload.isAlbum && payload.albumManifest
+          ? await decryptAlbumManifest(key, payload.albumManifest, token)
+          : null;
+      const bodyText =
+        !payload.isAlbum && payload.encryptedBody
+          ? await decryptDropBody(key, payload.encryptedBody, token)
+          : null;
+      return { key, meta, albumManifest, bodyText };
+    },
+    [token]
+  );
+
   useEffect(() => {
     let cancelled = false;
 
@@ -195,6 +201,8 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
       setPreview({ kind: 'none' });
       setDownloadError(null);
       setDownloadProgress(null);
+      setBurnCompleted(false);
+      setDownloadCountOverride(null);
       rawPlainBlobRef.current = null;
       revokePreviewUrl();
 
@@ -215,7 +223,8 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
       if (cancelled) return;
 
       if (res.status === 410) {
-        setState({ status: 'expired_or_revoked' });
+        const goneBody = (await res.json().catch(() => null)) as { reason?: GoneReason } | null;
+        setState({ status: 'expired_or_revoked', reason: goneBody?.reason });
         return;
       }
       if (res.status === 404 || !res.ok) {
@@ -231,14 +240,26 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
         return;
       }
 
-      try {
-        const key = await importRawAesKey(keyStr);
-        const meta = await decryptDropMeta(key, payload.encryptedMeta, token);
-        const bodyText = payload.encryptedBody
-          ? await decryptDropBody(key, payload.encryptedBody, token)
-          : null;
+      if (payload.hasPasscode) {
+        if (!payload.passcodeWrappedKey) {
+          if (!cancelled) setState({ status: 'wrong_key' });
+          return;
+        }
         if (!cancelled) {
-          setState({ status: 'ready', payload, meta, bodyText, key });
+          setState({
+            status: 'needs_passcode',
+            payload,
+            urlSecret: keyStr,
+            unlocking: false,
+          });
+        }
+        return;
+      }
+
+      try {
+        const { key, meta, albumManifest, bodyText } = await unlockWithAesKey(payload, keyStr);
+        if (!cancelled) {
+          setState({ status: 'ready', payload, meta, bodyText, albumManifest, key });
         }
       } catch {
         if (!cancelled) {
@@ -257,17 +278,50 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
       cancelled = true;
       window.removeEventListener('hashchange', onHashChange);
     };
-  }, [revokePreviewUrl, token]);
+  }, [revokePreviewUrl, token, unlockWithAesKey]);
+
+  const handlePasscodeUnlock = useCallback(
+    async (passcode: string) => {
+      if (state.status !== 'needs_passcode' || state.unlocking) return;
+      const { payload, urlSecret } = state;
+      setState({ ...state, unlocking: true, error: undefined });
+      try {
+        const dropKeyB64 = await unwrapDropKeyWithPasscode(
+          payload.passcodeWrappedKey!,
+          urlSecret,
+          passcode,
+          token
+        );
+        const { key, meta, albumManifest, bodyText } = await unlockWithAesKey(
+          payload,
+          dropKeyB64
+        );
+        setState({ status: 'ready', payload, meta, bodyText, albumManifest, key });
+      } catch {
+        setState((curr) =>
+          curr.status === 'needs_passcode'
+            ? { ...curr, unlocking: false, error: 'Incorrect passcode. Please try again.' }
+            : curr
+        );
+      }
+    },
+    [state, token, unlockWithAesKey]
+  );
 
   const syntheticItem = useMemo(() => {
-    if (state.status !== 'ready') return null;
+    if (state.status !== 'ready' || state.payload.isAlbum) return null;
     return buildSyntheticItem(state.payload, state.meta, state.bodyText);
   }, [state]);
 
+  // Single-item inline preview effect (disabled on limited / burn links before explicit download)
   useEffect(() => {
-    if (state.status !== 'ready' || !syntheticItem) return;
+    if (state.status !== 'ready' || state.payload.isAlbum || !syntheticItem) return;
     if (state.payload.formatVersion === 0) {
       setPreview({ kind: 'none' });
+      return;
+    }
+    if (state.payload.maxDownloads !== null) {
+      setPreview({ kind: 'none', reason: 'limited' });
       return;
     }
 
@@ -322,7 +376,10 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
       try {
         let plainBlob: Blob | null = null;
         if (payload.formatVersion === 1) {
-          const downloadUrl = await resolveDropDownloadUrl(token, true);
+          const { downloadUrl } = await resolveDropDownloadUrl(token, {
+            purpose: 'preview',
+            refresh: true,
+          });
           const blobRes = await fetch(downloadUrl);
           if (!blobRes.ok) {
             throw new Error('Unable to load preview.');
@@ -337,7 +394,8 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
           const res = await downloadV2Streamed(null, syntheticItem, {
             saveToDisk: false,
             overrideFileKey: key,
-            resolveDownloadUrl: async () => resolveDropDownloadUrl(token, true),
+            resolveDownloadUrl: async () =>
+              (await resolveDropDownloadUrl(token, { purpose: 'preview', refresh: true })).downloadUrl,
           });
           plainBlob = res.streamedToDisk ? null : res.blob;
         }
@@ -390,7 +448,7 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
       } catch (err) {
         if (cancelled) return;
         if (err instanceof DropGoneError) {
-          setState({ status: 'expired_or_revoked' });
+          setState({ status: 'expired_or_revoked', reason: err.reason });
           return;
         }
         setPreview({ kind: 'none', reason: 'unavailable' });
@@ -418,19 +476,43 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
     };
   }, [token]);
 
-  const handleCopyText = useCallback(async (text: string) => {
+  const handleCopyText = useCallback(async (copyId: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
+      setCopiedKey(copyId);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+      copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 2000);
     } catch {
       // Clipboard blocked or unavailable
     }
   }, []);
 
+  const readyMaxDownloads = state.status === 'ready' ? state.payload.maxDownloads : null;
+
+  const readyPayloadWithCount = useMemo(() => {
+    if (state.status !== 'ready') return null;
+    if (downloadCountOverride === null || downloadCountOverride === state.payload.downloadCount) {
+      return state.payload;
+    }
+    return {
+      ...state.payload,
+      downloadCount: downloadCountOverride,
+    };
+  }, [downloadCountOverride, state]);
+
+  const syncDownloadCountState = useCallback(
+    (newCount?: number) => {
+      if (typeof newCount !== 'number') return;
+      setDownloadCountOverride(newCount);
+      if (readyMaxDownloads !== null && newCount >= readyMaxDownloads) {
+        setBurnCompleted(true);
+      }
+    },
+    [readyMaxDownloads]
+  );
+
   const handleDownload = useCallback(async () => {
-    if (state.status !== 'ready' || !syntheticItem || downloading) return;
+    if (state.status !== 'ready' || !syntheticItem || downloading || burnCompleted) return;
     const { payload, meta, key } = state;
     if (payload.formatVersion === 0) return;
 
@@ -442,18 +524,36 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
     try {
       if (payload.formatVersion === 2) {
         const totalChunks = payload.chunkCount || meta.totalChunks || 1;
+        const firstResolved = await resolveDropDownloadUrl(token, { purpose: 'download' });
+        let sessionGrant = firstResolved.grant;
+        let initialUrl: string | undefined = firstResolved.downloadUrl;
+
         const result = await downloadV2Streamed(null, syntheticItem, {
           saveToDisk: true,
           onProgress: (pct) => setDownloadProgress(pct),
           overrideFileKey: key,
-          resolveDownloadUrl: (refresh) => resolveDropDownloadUrl(token, Boolean(refresh)),
+          resolveDownloadUrl: async (refresh) => {
+            if (!refresh && initialUrl) {
+              const url = initialUrl;
+              initialUrl = undefined;
+              return url;
+            }
+            const next = await resolveDropDownloadUrl(token, {
+              refresh: true,
+              purpose: 'download',
+              grant: sessionGrant,
+            });
+            if (next.grant) sessionGrant = next.grant;
+            return next.downloadUrl;
+          },
           streamRegistration: {
             registerSwStream: async () => {
               const swUrl = await registerDropDownloadStream(
                 token,
                 key,
                 { ...meta, sizeBytes: meta.sizeBytes ?? payload.sizeBytes },
-                totalChunks
+                totalChunks,
+                sessionGrant ? { grant: sessionGrant } : undefined
               );
               if (swUrl) swDownloadRegisteredRef.current = true;
               return swUrl;
@@ -463,8 +563,11 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
         if (!result.streamedToDisk) {
           triggerBlobDownload(result.blob, displayName);
         }
+        syncDownloadCountState(firstResolved.downloadCount);
       } else {
-        const downloadUrl = await resolveDropDownloadUrl(token, false);
+        const { downloadUrl, downloadCount } = await resolveDropDownloadUrl(token, {
+          purpose: 'download',
+        });
         if (rawPlainBlobRef.current) {
           triggerBlobDownload(rawPlainBlobRef.current, displayName);
         } else {
@@ -481,13 +584,14 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
           rawPlainBlobRef.current = plainBlob;
           triggerBlobDownload(plainBlob, displayName);
         }
+        syncDownloadCountState(downloadCount);
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
       }
       if (err instanceof DropGoneError) {
-        setState({ status: 'expired_or_revoked' });
+        setState({ status: 'expired_or_revoked', reason: err.reason });
         return;
       }
       setDownloadError(err instanceof Error ? err.message : 'Unable to download file.');
@@ -495,7 +599,7 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
       setDownloading(false);
       setDownloadProgress(null);
     }
-  }, [downloading, state, syntheticItem, token]);
+  }, [burnCompleted, downloading, state, syncDownloadCountState, syntheticItem, token]);
 
   const renderStatusCard = (
     icon: React.ReactNode,
@@ -522,7 +626,24 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
 
   const renderReadyCard = () => {
     if (state.status !== 'ready') return null;
-    const { payload, meta, bodyText } = state;
+    if (state.payload.isAlbum && state.albumManifest) {
+      return (
+        <DropAlbumGallery
+          token={token}
+          payload={readyPayloadWithCount ?? state.payload}
+          meta={state.meta}
+          albumManifest={state.albumManifest}
+          burnCompleted={burnCompleted}
+          copiedKey={copiedKey}
+          onCopyText={handleCopyText}
+          onDownloadCountChanged={syncDownloadCountState}
+          onExpiredOrRevoked={(reason) => setState({ status: 'expired_or_revoked', reason })}
+        />
+      );
+    }
+
+    const { meta, bodyText } = state;
+    const payload = readyPayloadWithCount ?? state.payload;
     const isFileDrop = payload.formatVersion === 1 || payload.formatVersion === 2;
     const displayName =
       meta.fileName ||
@@ -533,6 +654,11 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
       : { stem: displayName, ext: '' };
     const sizeBytes = meta.sizeBytes ?? payload.sizeBytes;
     const expiry = payload.expiresAt ? formatExpiryRemaining(payload.expiresAt) : null;
+    const isBurnOnce = payload.maxDownloads === 1;
+    const remaining =
+      payload.maxDownloads !== null
+        ? Math.max(0, payload.maxDownloads - payload.downloadCount)
+        : null;
     const linkInfo =
       payload.formatVersion === 0 && payload.kind === 'link' && bodyText
         ? getLinkPreviewInfo(bodyText.trim())
@@ -567,11 +693,37 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
               <span className={expiry?.urgent ? styles.expiryUrgent : styles.expiryBadge}>
                 {expiry ? expiry.label : "Doesn't expire"}
               </span>
+              {remaining !== null && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className={styles.burnPill}>
+                    {isBurnOnce
+                      ? burnCompleted
+                        ? 'Expired after download'
+                        : 'One-time link'
+                      : `${remaining} of ${payload.maxDownloads} downloads left`}
+                  </span>
+                </>
+              )}
               <span aria-hidden="true">·</span>
               <span>Decrypted in your browser</span>
             </div>
           </div>
         </div>
+
+        {isBurnOnce && !burnCompleted && (
+          <div className={styles.burnBanner} role="status">
+            <Flame size={16} aria-hidden="true" />
+            <span>One-time link — this link expires permanently after you download.</span>
+          </div>
+        )}
+
+        {burnCompleted && (
+          <div className={styles.burnDoneBanner} role="status">
+            <Check size={16} aria-hidden="true" />
+            <span>Downloaded — this one-time link has now expired.</span>
+          </div>
+        )}
 
         {payload.formatVersion === 0 && (
           <div className={styles.bodySection}>
@@ -668,6 +820,15 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
               </div>
             )}
 
+            {preview.kind === 'none' && preview.reason === 'limited' && (
+              <div className={styles.previewNotice}>
+                <span>
+                  Inline preview is paused on download-limited links so opening the page does not
+                  use a download. Click below to decrypt and save.
+                </span>
+              </div>
+            )}
+
             {preview.kind === 'none' && preview.reason === 'active_web' && (
               <div className={styles.previewNotice}>
                 <span>Preview disabled for active web files. Download to open locally.</span>
@@ -726,16 +887,20 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
             <button
               type="button"
               className={styles.primaryBtn}
-              disabled={downloading}
+              disabled={downloading || burnCompleted}
               onClick={() => void handleDownload()}
             >
               <ArrowDownToLine size={18} aria-hidden="true" />
               <span>
-                {downloading
-                  ? downloadProgress !== null
-                    ? `Downloading… ${downloadProgress}%`
-                    : 'Decrypting…'
-                  : `Download (${formatBytes(sizeBytes)})`}
+                {burnCompleted
+                  ? 'Link expired after download'
+                  : downloading
+                    ? downloadProgress !== null
+                      ? `Downloading… ${downloadProgress}%`
+                      : 'Decrypting…'
+                    : isBurnOnce
+                      ? `Download & unlock (${formatBytes(sizeBytes)})`
+                      : `Download (${formatBytes(sizeBytes)})`}
               </span>
             </button>
           )}
@@ -756,10 +921,14 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
             <button
               type="button"
               className={isFileDrop || linkInfo ? styles.secondaryBtn : styles.primaryBtn}
-              onClick={() => void handleCopyText(copyableText)}
+              onClick={() => void handleCopyText('single', copyableText)}
             >
-              {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
+              {copiedKey === 'single' ? (
+                <Check size={18} aria-hidden="true" />
+              ) : (
+                <Copy size={18} aria-hidden="true" />
+              )}
+              <span>{copiedKey === 'single' ? 'Copied' : 'Copy'}</span>
             </button>
           )}
         </div>
@@ -812,8 +981,12 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
         {state.status === 'expired_or_revoked' &&
           renderStatusCard(
             <AlertCircle size={22} />,
-            'Link expired or revoked',
-            'This drop link is no longer available. Ask the sender to create a new one.',
+            state.reason === 'limit_reached'
+              ? 'Download limit reached'
+              : 'Link expired or revoked',
+            state.reason === 'limit_reached'
+              ? 'This one-time or limited drop link has reached its maximum downloads. Ask the sender to share a new link.'
+              : 'This drop link is no longer available. Ask the sender to create a new one.',
             'error'
           )}
 
@@ -825,12 +998,23 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
             'error'
           )}
 
+        {state.status === 'needs_passcode' && (
+          <DropPasscodeGate
+            isAlbum={state.payload.isAlbum}
+            itemCount={state.payload.itemCount}
+            maxDownloads={state.payload.maxDownloads}
+            unlocking={state.unlocking}
+            error={state.error}
+            onUnlock={handlePasscodeUnlock}
+          />
+        )}
+
         {state.status === 'ready' && renderReadyCard()}
       </main>
 
       <footer className={styles.footer}>
         <Link href="/" className={styles.footerLink}>
-          Sent with Lyga — Move 5 GB files between phone and computer without compression →
+          Shared with end-to-end encryption via Lyga — Send your own files free →
         </Link>
       </footer>
     </div>

@@ -22,6 +22,7 @@ import {
   type WorkspaceRecord,
 } from '@/lib/mvp/constants';
 import { resolveShareUrlForActiveDropLink } from '@/lib/mvp/drop-client';
+import { MAX_DROP_ALBUM_ITEMS } from '@/lib/mvp/drop-policy';
 import {
   detectDeviceName,
   getExternalLinkPreviewsEnabled,
@@ -274,6 +275,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   }, []);
   const [dropLinks, setDropLinks] = useState<DropLinkSummary[]>([]);
   const [shareItemTarget, setShareItemTarget] = useState<DecryptedFeedItem | null>(null);
+  const [shareAlbumTarget, setShareAlbumTarget] = useState<DecryptedFeedItem[] | null>(null);
   const [allSearchOpen, setAllSearchOpen] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const allSearchInputRef = useRef<HTMLInputElement>(null);
@@ -897,10 +899,14 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleRevokeDropLink,
   };
 
-  const activeDropLinkItemIds = useMemo(
-    () => new Set(dropLinks.map((d) => d.itemId)),
-    [dropLinks]
-  );
+  const activeDropLinkItemIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of dropLinks) {
+      if (d.itemId) set.add(d.itemId);
+      for (const id of d.itemIds ?? []) set.add(id);
+    }
+    return set;
+  }, [dropLinks]);
 
   const activeShareItemDropLinks = useMemo(
     () => (shareItemTarget ? dropLinks.filter((dl) => dl.itemId === shareItemTarget.raw.id) : []),
@@ -909,14 +915,20 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const handleShareItem = useCallback(
     (item: DecryptedFeedItem) => {
-      if (workspace?.plan === 'pro') {
-        setShareItemTarget(item);
-      } else {
+      const sizeBytes =
+        item.raw.kind === 'media' || item.raw.kind === 'file'
+          ? (item.meta.sizeBytes ?? item.raw.size_bytes ?? 0)
+          : 0;
+      if (workspace?.plan !== 'pro' && sizeBytes > PLANS.free.maxFileBytes) {
         openProUpgrade({
           reason: 'drop_link',
+          proReason: 'free_size_cap',
           fileName: item.meta.fileName || item.meta.title,
         });
+        return;
       }
+      setShareAlbumTarget(null);
+      setShareItemTarget(item);
     },
     [openProUpgrade, workspace?.plan]
   );
@@ -928,7 +940,9 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const onCopyDropLink = useCallback(
     async (dropLink: DropLinkSummary): Promise<boolean> => {
-      const matchedItem = items.find((it) => it.raw.id === dropLink.itemId);
+      const matchedItem = dropLink.itemId
+        ? items.find((it) => it.raw.id === dropLink.itemId)
+        : undefined;
       const url = await resolveShareUrlForActiveDropLink({
         dropLink,
         item: matchedItem,
@@ -1262,6 +1276,26 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     void folderSync.saveItemsToFolder(chosen);
   }, [folderSync.saveItemsToFolder, items, selectedIds]);
 
+  const onBulkShareAlbumItems = useCallback(() => {
+    const selectedSet = new Set(selectedIds);
+    const chosen = items.filter((it) => selectedSet.has(it.raw.id));
+    if (chosen.length < 2) return;
+    if (workspace?.plan !== 'pro') {
+      openProUpgrade({
+        reason: 'drop_link',
+        proReason: 'free_album',
+        itemCount: chosen.length,
+      });
+      return;
+    }
+    if (chosen.length > MAX_DROP_ALBUM_ITEMS) {
+      setInfoMsg(`Albums support up to ${MAX_DROP_ALBUM_ITEMS} items per link.`);
+      return;
+    }
+    setShareItemTarget(null);
+    setShareAlbumTarget(chosen);
+  }, [items, openProUpgrade, selectedIds, workspace?.plan]);
+
   const categorySlice = useMemo(
     () => ({
       filter,
@@ -1300,6 +1334,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onBulkSaveToFolder: onBulkSaveToFolderItems,
       onBulkDownload: onBulkDownloadItems,
       onBulkExportZip: onBulkExportZipItems,
+      onBulkShareAlbum: onBulkShareAlbumItems,
       onBulkDelete: onBulkDeleteItems,
       onEditItem: onEditItemModal,
       onDeleteItem: onDeleteItemById,
@@ -1350,6 +1385,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onBulkSaveToFolderItems,
       onBulkDownloadItems,
       onBulkExportZipItems,
+      onBulkShareAlbumItems,
       onBulkDeleteItems,
       onEditItemModal,
       onDeleteItemById,
@@ -1913,7 +1949,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           opened={feedbackOpen}
           submitting={feedbackSubmitting}
           onClose={() => setFeedbackOpen(false)}
-          onSubmit={(cat, msg) => handleSubmitFeedback(cat, msg)}
+          onSubmit={(cat, msg, files) => handleSubmitFeedback(cat, msg, files)}
         />
       )}
 
@@ -1965,16 +2001,25 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         />
       )}
 
-      {shareItemTarget && (
+      {(shareItemTarget || shareAlbumTarget) && (
         <CreateDropLinkModal
-          opened={Boolean(shareItemTarget)}
+          opened={Boolean(shareItemTarget || shareAlbumTarget)}
+          plan={workspace?.plan === 'pro' ? 'pro' : 'free'}
           item={shareItemTarget}
+          albumItems={shareAlbumTarget}
           activeDropLinks={activeShareItemDropLinks}
+          allActiveDropLinks={dropLinks}
           cryptoKey={cryptoKey}
           hkdfKey={hkdfKey}
-          onClose={() => setShareItemTarget(null)}
+          onClose={() => {
+            setShareItemTarget(null);
+            setShareAlbumTarget(null);
+          }}
           onCreated={(dropLink) => {
             setDropLinks((curr) => [dropLink, ...curr.filter((d) => d.id !== dropLink.id)]);
+            if (shareAlbumTarget) {
+              setSelectedIds([]);
+            }
             notifyPeers();
           }}
           onUpdated={(dropLink) => {
@@ -1984,11 +2029,19 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
             notifyPeers();
           }}
           onRevoke={onRevokeDropLink}
-          onRequirePro={() => {
+          onRequirePro={(proReason) => {
+            const singleItem = shareItemTarget;
+            const album = shareAlbumTarget;
             setShareItemTarget(null);
+            setShareAlbumTarget(null);
             openProUpgrade({
               reason: 'drop_link',
-              fileName: shareItemTarget.meta.fileName || shareItemTarget.meta.title,
+              ...(proReason ? { proReason } : {}),
+              ...(album
+                ? { itemCount: album.length }
+                : singleItem
+                  ? { fileName: singleItem.meta.fileName || singleItem.meta.title }
+                  : {}),
             });
           }}
         />
