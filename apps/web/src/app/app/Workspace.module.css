@@ -4016,6 +4016,32 @@
   color: #5eead4;
 }
 
+.commandClearBtn {
+  appearance: none;
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  background: transparent;
+  color: #fca5a5;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .commandClearBtn:hover {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #fecaca;
+  }
+}
+
 .commandUploadBtn {
   appearance: none;
   border: 0;
@@ -7208,8 +7234,10 @@
     gap: 2px;
   }
 
-  .commandControlBtn {
+  .commandControlBtn,
+  .commandClearBtn {
     min-width: 44px;
+    min-height: 44px;
     justify-content: center;
   }
 
@@ -8448,6 +8476,7 @@
 .mobileUploadFab:focus-visible,
 .commandUploadBtn:focus-visible,
 .commandControlBtn:focus-visible,
+.commandClearBtn:focus-visible,
 .previewBtn:focus-visible,
 .bulkDeleteBtn:focus-visible,
 .accountTriggerBtn:focus-visible,
@@ -11139,6 +11168,12 @@
   background: var(--light-ws-surface);
   border-color: var(--light-ws-border);
   color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .commandClearBtn {
+  background: var(--light-ws-surface);
+  border-color: rgba(220, 38, 38, 0.28);
+  color: #dc2626;
 }
 
 :global([data-workspace-theme='light']) .actionIconBtn {
