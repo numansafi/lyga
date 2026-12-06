@@ -114,7 +114,7 @@ export default function PairPage() {
             <Loader color="spruce" size="md" />
             <h1 className={styles.title}>Connecting to your feed…</h1>
             <p className={styles.desc}>
-              Saving your encryption key locally on this device. Nothing leaves your browser.
+              Saving your encryption key locally on this device. Nothing leaves your device unencrypted.
             </p>
           </>
         ) : (

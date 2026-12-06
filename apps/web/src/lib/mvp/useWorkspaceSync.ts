@@ -164,7 +164,7 @@ export function useWorkspaceSync({
           } catch {
             return {
               raw,
-              meta: { title: 'Encrypted item (key unavailable on this browser)' },
+              meta: { title: 'Encrypted item (key unavailable on this device)' },
               bodyText: null,
             };
           }
@@ -204,7 +204,7 @@ export function useWorkspaceSync({
             setItems(
               data.items.map((raw) => ({
                 raw,
-                meta: { title: 'Encrypted item (key unavailable on this browser)' },
+                meta: { title: 'Encrypted item (key unavailable on this device)' },
                 bodyText: null,
               }))
             );

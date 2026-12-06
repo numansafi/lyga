@@ -149,15 +149,15 @@ export default function QrApprovePage() {
           return (
             <>
               <Laptop size={36} color="#5eead4" aria-hidden="true" />
-              <h1 className={styles.title}>Unlock this browser?</h1>
+              <h1 className={styles.title}>Unlock this device?</h1>
               <p className={styles.desc}>
-                Confirm to share your encryption key with the browser you scanned.
+                Confirm to share your encryption key with the device you scanned.
               </p>
               {replaceableDevices.length > 0 ? (
                 <div className={styles.replaceBox}>
                   <p className={styles.replaceHint}>
                     {devices.length} of {maxDevices} devices are already paired. Choose a device to
-                    replace so this browser can connect:
+                    replace so this device can connect:
                   </p>
                   {replaceableDevices.map((dev) => (
                     <div key={dev.id} className={styles.replaceRow}>
@@ -203,9 +203,9 @@ export default function QrApprovePage() {
         {status === 'approved' && (
           <>
             <Check size={36} color="#5eead4" aria-hidden="true" />
-            <h1 className={styles.title}>Browser unlocked</h1>
+            <h1 className={styles.title}>Device unlocked</h1>
             <p className={styles.desc}>
-              Your other browser is signing in now. You can close this tab or continue to your
+              Your other device is signing in now. You can close this tab or continue to your
               workspace.
             </p>
             <Button component={Link} href="/app" fullWidth color="spruce">

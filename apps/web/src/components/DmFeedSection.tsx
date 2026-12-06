@@ -57,7 +57,7 @@ const FAQS = [
     value: 'privacy',
     question: 'Can Lyga see my photos or files?',
     answer:
-      "No. Everything is locked in your browser before it leaves your device. Only your own phone and computer can unlock it, so we can't read your notes, file names, or files.",
+      "No. Everything is encrypted on your device before it leaves. Only your own phone and computer can unlock it, so we can't read your notes, file names, or files.",
   },
   {
     value: 'install',
@@ -69,7 +69,7 @@ const FAQS = [
     value: 'wifi',
     question: 'Do my phone and computer need to be on the same Wi-Fi?',
     answer:
-      'No. You can send files from anywhere, even on mobile data while your computer is asleep at home. Everything shows up as soon as you open your browser.',
+      'No. You can send files from anywhere, even on mobile data while your computer is asleep at home. Everything shows up as soon as you open Lyga.',
   },
   {
     value: 'quality',

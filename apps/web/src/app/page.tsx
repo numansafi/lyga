@@ -16,7 +16,7 @@ export default function HomePage() {
       </main>
       <footer className={feedStyles.siteFooter}>
         <strong className={feedStyles.siteFooterBrand}>LYGA</strong> · Built for phone and
-        computer · Encrypted in your browser ·{' '}
+        computer · Encrypted on your device ·{' '}
         <Link href="/privacy" className={feedStyles.siteFooterLink}>
           Privacy
         </Link>{' '}
