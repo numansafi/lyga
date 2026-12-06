@@ -96,6 +96,63 @@ export function WorkspaceComposer() {
   const showUploadFab = filter === 'file' || filter === 'media';
   const isCompactPill = filter === 'text' || filter === 'link';
 
+  const renderFileInputs = (inputClassName: string) => (
+    <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept={filter === 'media' ? 'image/*,video/*' : undefined}
+        className={inputClassName}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          onSendFiles(e.currentTarget.files);
+          e.currentTarget.value = '';
+        }}
+      />
+      <input
+        ref={mediaInputRef}
+        type="file"
+        multiple
+        accept="image/*,video/*"
+        className={inputClassName}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          onSendFiles(e.currentTarget.files);
+          e.currentTarget.value = '';
+        }}
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*,video/*"
+        capture="environment"
+        className={inputClassName}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          onSendFiles(e.currentTarget.files);
+          e.currentTarget.value = '';
+        }}
+      />
+      <input
+        ref={docsInputRef}
+        type="file"
+        multiple
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.json,.zip,.rar,.7z,.tar,.gz,.mp3,.wav,.m4a,.svg,application/*,text/*,audio/*"
+        className={inputClassName}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          onSendFiles(e.currentTarget.files);
+          e.currentTarget.value = '';
+        }}
+      />
+    </>
+  );
+
   return (
     <div
       className={`${styles.composerDock} ${
@@ -137,56 +194,14 @@ export function WorkspaceComposer() {
         </div>
       )}
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        accept={filter === 'media' ? 'image/*,video/*' : undefined}
-        className={styles.hiddenInput}
-        onChange={(e) => {
-          onSendFiles(e.currentTarget.files);
-          e.currentTarget.value = '';
-        }}
-      />
-      <input
-        ref={mediaInputRef}
-        type="file"
-        multiple
-        accept="image/*,video/*"
-        className={styles.hiddenInput}
-        onChange={(e) => {
-          onSendFiles(e.currentTarget.files);
-          e.currentTarget.value = '';
-        }}
-      />
-      <input
-        ref={cameraInputRef}
-        type="file"
-        accept="image/*,video/*"
-        capture="environment"
-        className={styles.hiddenInput}
-        onChange={(e) => {
-          onSendFiles(e.currentTarget.files);
-          e.currentTarget.value = '';
-        }}
-      />
-      <input
-        ref={docsInputRef}
-        type="file"
-        multiple
-        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.json,.zip,.rar,.7z,.tar,.gz,.mp3,.wav,.m4a,.svg,application/*,text/*,audio/*"
-        className={styles.hiddenInput}
-        onChange={(e) => {
-          onSendFiles(e.currentTarget.files);
-          e.currentTarget.value = '';
-        }}
-      />
+      {!showTextComposer && renderFileInputs(styles.hiddenInput)}
 
       {showTextComposer ? (
         <div
           className={`${styles.composerBar} ${isCompactPill ? styles.composerBarCentered : ''}`}
         >
           <div className={styles.attachMenuWrap} ref={attachMenuWrapRef}>
+            {renderFileInputs(styles.anchoredFileInput)}
             {attachMenuOpen && (
               <div
                 ref={attachPopoverRef}
