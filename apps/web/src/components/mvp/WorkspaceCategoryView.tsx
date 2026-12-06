@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader, Menu } from '@mantine/core';
+import { Loader, Menu, Modal } from '@mantine/core';
 import {
   AlignLeft,
   ArrowDownToLine,
@@ -80,6 +80,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     onBulkDownload,
     onBulkShareAlbum,
     onBulkDelete,
+    onClearCategory,
     onEditItem,
     onDeleteItem,
     activeDropLinkItemIds,
@@ -93,6 +94,8 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
   const allSelectedPinned = selectedIds.length > 0 && selectedIds.every((id) => pinnedSet.has(id));
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [selectionBarOpen, setSelectionBarOpen] = useState(() => selectedIds.length > 0);
+  const [clearCategoryOpen, setClearCategoryOpen] = useState(false);
+  const [clearingCategory, setClearingCategory] = useState(false);
 
   useEffect(() => {
     if (selectedIds.length === 0) {
@@ -104,6 +107,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
 
   useEffect(() => {
     setSelectionBarOpen(false);
+    setClearCategoryOpen(false);
   }, [filter]);
 
   useEffect(() => {
@@ -196,6 +200,21 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     if (filter === 'code') return count === 1 ? 'snippet' : 'snippets';
     return count === 1 ? 'item' : 'items';
   };
+  const clearableCategory =
+    filter === 'text' || filter === 'media' || filter === 'link' || filter === 'file'
+      ? filter
+      : null;
+  const categoryPlural =
+    filter === 'text'
+      ? 'notes'
+      : filter === 'media'
+        ? 'media'
+        : filter === 'link'
+          ? 'links'
+          : filter === 'file'
+            ? 'files'
+            : 'items';
+  const categoryTotalCount = totalDeviceItemCount;
   const summaryText =
     deviceFilter !== 'all' && !searchQuery
       ? `${visibleIds.length} of ${totalDeviceItemCount} ${itemNoun(totalDeviceItemCount)}`
@@ -410,6 +429,19 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
               >
                 <UploadCloud size={14} aria-hidden="true" />
                 <span className={styles.bulkDesktopLabel}>Upload</span>
+              </button>
+            )}
+
+            {clearableCategory && onClearCategory && categoryTotalCount > 0 && (
+              <button
+                type="button"
+                className={styles.commandClearBtn}
+                aria-label={`Clear all ${categoryPlural}`}
+                title={`Clear all ${categoryPlural}`}
+                onClick={() => setClearCategoryOpen(true)}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                <span className={styles.bulkDesktopLabel}>Clear</span>
               </button>
             )}
             </div>
@@ -1206,6 +1238,65 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
             )}
           </div>
         ))
+      )}
+
+      {clearCategoryOpen && clearableCategory && onClearCategory && (
+        <Modal
+          opened={clearCategoryOpen}
+          onClose={() => {
+            if (!clearingCategory) setClearCategoryOpen(false);
+          }}
+          title={`Clear all ${categoryPlural}?`}
+          centered
+          classNames={{
+            inner: styles.darkModalInner,
+            content: styles.darkModalContent,
+            header: styles.darkModalHeader,
+            title: styles.darkModalTitle,
+            close: styles.darkModalClose,
+            body: styles.darkModalBody,
+          }}
+          closeButtonProps={{ 'aria-label': 'Close modal' }}
+        >
+          <div className={styles.modalStack}>
+            <p className={styles.modalConfirmCopy}>
+              This permanently deletes all {categoryTotalCount.toLocaleString()}{' '}
+              {itemNoun(categoryTotalCount)} in this tab from your encrypted storage. Other tabs
+              stay intact.
+            </p>
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                disabled={clearingCategory}
+                onClick={() => setClearCategoryOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.dangerBtn}
+                disabled={clearingCategory}
+                onClick={() => {
+                  setClearingCategory(true);
+                  void Promise.resolve(onClearCategory(clearableCategory))
+                    .then(() => {
+                      setSelectedIds([]);
+                      setSelectionBarOpen(false);
+                      setClearCategoryOpen(false);
+                    })
+                    .finally(() => {
+                      setClearingCategory(false);
+                    });
+                }}
+              >
+                {clearingCategory
+                  ? 'Clearing…'
+                  : `Clear ${categoryTotalCount.toLocaleString()} ${itemNoun(categoryTotalCount)}`}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

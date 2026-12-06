@@ -1038,7 +1038,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   }, []);
 
   const onClearCategoryCb = useCallback((category: 'media' | 'file' | 'link' | 'text') => {
-    void latestActionsRef.current.handleClearCategory(category);
+    return latestActionsRef.current.handleClearCategory(category);
   }, []);
 
   const onEditItemModal = useCallback((item: DecryptedFeedItem) => {
@@ -1370,6 +1370,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onBulkExportZip: onBulkExportZipItems,
       onBulkShareAlbum: onBulkShareAlbumItems,
       onBulkDelete: onBulkDeleteItems,
+      onClearCategory: onClearCategoryCb,
       onEditItem: onEditItemModal,
       onDeleteItem: onDeleteItemById,
       activeDropLinkItemIds,
@@ -1422,6 +1423,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onBulkExportZipItems,
       onBulkShareAlbumItems,
       onBulkDeleteItems,
+      onClearCategoryCb,
       onEditItemModal,
       onDeleteItemById,
       activeDropLinkItemIds,
