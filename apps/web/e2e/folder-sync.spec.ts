@@ -147,13 +147,13 @@ test.describe('Desktop Save to Folder & Auto-Save', () => {
     const workspaceId = await openAppAndGetWorkspaceId(page);
 
     if (isMobile) {
-      await expect(page.getByRole('button', { name: /Save to folder/i })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /Auto-save to PC/i })).toHaveCount(0);
       guards.assertClean();
       return;
     }
 
     // 1. Free user clicking Save to folder opens ProUpgradeModal
-    const pickBtn = page.getByRole('button', { name: /Save to folder/i });
+    const pickBtn = page.getByRole('button', { name: /Auto-save to PC/i });
     await expect(pickBtn).toBeVisible();
     await pickBtn.click();
 
@@ -168,9 +168,9 @@ test.describe('Desktop Save to Folder & Auto-Save', () => {
     await openAppAndGetWorkspaceId(page);
 
     // 3. Connect mock folder
-    await page.getByRole('button', { name: /Save to folder/i }).click();
+    await page.getByRole('button', { name: /Auto-save to PC/i }).click();
     await expect(page.getByText('Lyga Drops', { exact: true })).toBeVisible();
-    const autoSaveToggle = page.getByRole('switch', { name: /Auto-save new files/i });
+    const autoSaveToggle = page.getByRole('switch', { name: /Auto-save/i });
     await expect(autoSaveToggle).toBeVisible();
     await autoSaveToggle.click();
     await expect(autoSaveToggle).toHaveAttribute('aria-checked', 'true');
