@@ -3938,11 +3938,11 @@
 }
 
 .groupTableColsFile {
-  grid-template-columns: 22px minmax(0, 1fr) 148px 72px 72px 62px;
+  grid-template-columns: 32px minmax(0, 1fr) 148px 72px 72px 62px;
 }
 
 .groupTableColsNote {
-  grid-template-columns: 22px minmax(0, 1fr) 148px 72px 62px;
+  grid-template-columns: 32px minmax(0, 1fr) 148px 72px 62px;
 }
 
 .groupRow {
@@ -4134,7 +4134,12 @@
 
   .groupTableColsFile,
   .groupTableColsNote {
-    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+
+  .groupRow {
+    gap: 10px;
+    padding: 6px 8px;
   }
 
   .groupRowDevice,
@@ -6862,8 +6867,8 @@
 }
 
 .itemCheckbox {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   border: 1.5px solid rgba(255, 255, 255, 0.26);
   background: transparent;
@@ -6902,6 +6907,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  justify-self: center;
   cursor: pointer;
   flex-shrink: 0;
   opacity: 0.36;
