@@ -568,16 +568,11 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               <div className={styles.qrCollapseInner}>
                 {showQr ? (
                   <div className={styles.mobileQrStagePanel}>
-                    <div className={styles.mobileQrViewfinder}>
-                      <span className={`${styles.cornerBracket} ${styles.cornerTL}`} aria-hidden="true" />
-                      <span className={`${styles.cornerBracket} ${styles.cornerTR}`} aria-hidden="true" />
-                      <span className={`${styles.cornerBracket} ${styles.cornerBL}`} aria-hidden="true" />
-                      <span className={`${styles.cornerBracket} ${styles.cornerBR}`} aria-hidden="true" />
-                      <div className={styles.mobileQrWhiteCard}>
-                        <LygaQrCode value={pairUrl} size={152} />
-                      </div>
+                    <div className={styles.mobileQrWhiteCard}>
+                      <LygaQrCode value={pairUrl} size={142} />
                     </div>
                     <div className={styles.mobileQrCopyTitle}>Scan to connect another device</div>
+                    <div className={styles.mobileQrCopySub}>Opens directly in your browser</div>
                     {devices.length >= maxDevices && workspaceLimits.plan !== 'pro' && (
                       <p className={styles.qrLimitHelper}>
                         {devices.length} of {maxDevices} Free devices used. Pairing a new one swaps

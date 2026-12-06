@@ -5286,12 +5286,12 @@
 
 .mobileQrStagePanel {
   margin-top: 2px;
-  padding: 18px 16px 16px;
+  padding: 20px 16px 16px;
   border-radius: 16px;
   background:
-    radial-gradient(ellipse 85% 65% at 50% 28%, rgba(45, 212, 191, 0.14), transparent 72%),
+    radial-gradient(ellipse 80% 55% at 50% 25%, rgba(45, 212, 191, 0.1), transparent 72%),
     #0d1312;
-  border: 1px solid rgba(45, 212, 191, 0.24);
+  border: 1px solid rgba(45, 212, 191, 0.22);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -5299,28 +5299,29 @@
   text-align: center;
 }
 
-.mobileQrViewfinder {
-  position: relative;
-  padding: 11px;
-  border-radius: 16px;
-  background: rgba(10, 15, 14, 0.55);
-}
-
 .mobileQrWhiteCard {
-  width: 168px;
-  height: 168px;
-  border-radius: 12px;
-  background: #ffffff;
-  padding: 8px;
+  width: 164px;
+  height: 164px;
+  border-radius: 14px;
+  background: #f4f8f7;
+  padding: 11px;
   display: grid;
   place-items: center;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 0 0 1px rgba(45, 212, 191, 0.22),
+    0 12px 28px rgba(0, 0, 0, 0.35);
 }
 
 .mobileQrCopyTitle {
   font-size: 13.5px;
   font-weight: 600;
   color: #f0fdfa;
+}
+
+.mobileQrCopySub {
+  font-size: 12px;
+  color: var(--dark-text-soft);
+  margin-top: -8px;
 }
 
 .mobileRetentionPill {
@@ -11042,13 +11043,13 @@
   border-color: var(--light-ws-border);
 }
 
-:global([data-workspace-theme='light']) .mobileQrViewfinder {
-  background: transparent;
-}
-
 :global([data-workspace-theme='light']) .mobileQrWhiteCard {
   box-shadow: 0 6px 18px rgba(15, 31, 28, 0.08);
   border: 1px solid var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .mobileQrCopySub {
+  color: var(--light-ws-muted);
 }
 
 :global([data-workspace-theme='light']) .shareModalContent,
