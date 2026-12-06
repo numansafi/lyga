@@ -3796,18 +3796,28 @@
   }
 
   .categorySummaryGroup {
-    order: 1;
+    order: 3;
+    flex: 1 0 100%;
+  }
+
+  .categorySummaryGroup:not(.categorySummaryGroupActive) {
+    display: none;
+  }
+
+  .categorySummary {
+    display: none;
   }
 
   .commandActionBtns {
     order: 2;
     gap: 2px;
+    flex-shrink: 0;
   }
 
   .categorySearchWrap {
-    order: 3;
-    flex: 1 0 100%;
-    width: 100%;
+    order: 1;
+    flex: 1 1 0;
+    width: auto;
     min-width: 0;
   }
 
@@ -3928,11 +3938,11 @@
 }
 
 .groupTableColsFile {
-  grid-template-columns: 22px minmax(0, 1fr) 148px 72px 72px 62px;
+  grid-template-columns: 32px minmax(0, 1fr) 148px 72px 72px 62px;
 }
 
 .groupTableColsNote {
-  grid-template-columns: 22px minmax(0, 1fr) 148px 72px 62px;
+  grid-template-columns: 32px minmax(0, 1fr) 148px 72px 62px;
 }
 
 .groupRow {
@@ -4124,7 +4134,12 @@
 
   .groupTableColsFile,
   .groupTableColsNote {
-    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+
+  .groupRow {
+    gap: 10px;
+    padding: 6px 8px;
   }
 
   .groupRowDevice,
@@ -4366,26 +4381,29 @@
 
 @media (max-width: 640px) {
   .chatHeader {
-    gap: 10px 8px;
+    padding: max(6px, env(safe-area-inset-top)) 12px 6px;
+    gap: 6px 8px;
   }
 
   .chatIdentity {
-    gap: 10px;
+    gap: 8px;
   }
 
   .chatIdentityText {
-    gap: 3px;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
   }
 
   .chatLogo {
-    width: 38px;
-    height: 38px;
+    width: 28px;
+    height: 28px;
   }
 
   .chatSub {
     display: flex;
     min-width: 0;
-    font-size: 11px;
+    font-size: 10.5px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4394,6 +4412,8 @@
 
   .chatSubEncrypted {
     flex-shrink: 0;
+    padding: 1px 6px;
+    font-size: 10px;
   }
 
   .filterBtn {
@@ -6837,8 +6857,8 @@
 }
 
 .itemCheckbox {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   border: 1.5px solid rgba(255, 255, 255, 0.26);
   background: transparent;
@@ -6877,6 +6897,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  justify-self: center;
   cursor: pointer;
   flex-shrink: 0;
   opacity: 0.36;
@@ -7072,10 +7093,67 @@
   }
 }
 
+.bulkMobileLabel {
+  display: none;
+}
+
 .bulkActions {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .bulkDesktopLabel,
+  .bulkDesktopIcon {
+    display: none;
+  }
+
+  .bulkMobileLabel {
+    display: inline;
+  }
+
+  .bulkBar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 4px 6px 4px 12px;
+    margin-top: 6px;
+    border-radius: 15px;
+    background: rgba(17, 25, 24, 0.94);
+    border-color: rgba(45, 212, 191, 0.3);
+  }
+
+  .bulkMeta {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .bulkCount {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .bulkActions {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .bulkBar .bulkSelectAllBtn,
+  .bulkBar .previewBtn,
+  .bulkBar .bulkDeleteBtn {
+    padding: 0 9px;
+    border-radius: 10px;
+    font-size: 12px;
+    min-height: 44px;
+  }
+
+  .bulkBar .actionIconBtn {
+    width: 34px;
+    min-width: 34px;
+    min-height: 44px;
+    border-radius: 10px;
+  }
 }
 
 .bulkDeleteBtn {
