@@ -11811,7 +11811,6 @@
   :global([data-workspace-theme='light']) .feedbackPill:not(.feedbackPillActive):hover,
   :global([data-workspace-theme='light']) .previewBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .proCancelBtn:hover,
-  :global([data-workspace-theme='light']) .uploadCancelBtn:hover,
   :global([data-workspace-theme='light']) .secondaryBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .folderPickBtn:hover,
   :global([data-workspace-theme='light']) .settingsActionCard:hover:not(:disabled),
@@ -11889,9 +11888,39 @@
     border-color: var(--light-ws-border-strong);
   }
 
-  :global([data-workspace-theme='light']) .sharedSheetStopBtn:hover:not(:disabled) {
+  :global([data-workspace-theme='light']) .sharedSheetStopBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .uploadCancelBtn:hover,
+  :global([data-workspace-theme='light']) .shareStopBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .dropRowRevokeBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .bulkDeleteBtn:hover:not(:disabled):not(.removeDevConfirm),
+  :global([data-workspace-theme='light']) .removeDevBtn:hover:not(:disabled):not(.removeDevConfirm),
+  :global([data-workspace-theme='light']) .mobileRemoveDevBtn:hover:not(:disabled):not(.mobileRemoveDevConfirm),
+  :global([data-workspace-theme='light']) .vaultClearBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .mobileVaultClearIconBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .folderLinkBtnDanger:hover:not(:disabled) {
     background: #fee2e2;
     border-color: #fca5a5;
+    color: #991b1b;
+  }
+
+  :global([data-workspace-theme='light']) .dangerBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .settingsBtnDanger:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .folderConfirmYes:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .vaultClearBtn[data-confirm='true']:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .mobileVaultClearIconBtn[data-confirm='true']:hover:not(:disabled) {
+    background: #b91c1c;
+    border-color: #991b1b;
+    color: #ffffff;
+  }
+
+  :global([data-workspace-theme='light']) .saveBtnIn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .storageUpgradeBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .qrLimitUpgradeBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .sharedLinksAllBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .mobileWsBackBtn:hover:not(:disabled) {
+    background: var(--light-ws-hover);
+    border-color: var(--light-ws-spruce);
+    color: var(--light-ws-spruce);
   }
 
   :global([data-workspace-theme='light']) .toastUndoBtn:hover {
@@ -11922,8 +11951,10 @@
   :global([data-workspace-theme='light']) .shareApplyBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .shareApplyBtn:active:not(:disabled),
   :global([data-workspace-theme='light']) .darkroomSaveBtn:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .darkroomSaveBtn:active:not(:disabled) {
-    background: var(--light-ws-spruce);
+  :global([data-workspace-theme='light']) .darkroomSaveBtn:active:not(:disabled),
+  :global([data-workspace-theme='light']) .recoveryUnlockBtn:hover:not(:disabled),
+  :global([data-workspace-theme='light']) .deviceLimitUpgradeBtn:hover:not(:disabled) {
+    background: var(--light-ws-spruce-hover);
     border-color: var(--light-ws-spruce-hover);
     color: #ffffff;
   }
@@ -11943,4 +11974,96 @@
   background: var(--light-ws-spruce-tint);
   border-color: var(--light-ws-border-strong);
   color: var(--light-ws-spruce);
+}
+
+/* Uniform upload progress & status in light theme */
+:global([data-workspace-theme='light']) .uploadStatusMeta,
+:global([data-workspace-theme='light']) .folderProgressText {
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .uploadStatusTrack {
+  background: var(--light-ws-well);
+  border: 1px solid var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .uploadStatusFill,
+:global([data-workspace-theme='light']) .folderProgressFill {
+  background: linear-gradient(90deg, var(--light-ws-spruce), #14b8a6);
+}
+
+/* Uniform quiet-danger buttons in light theme */
+:global([data-workspace-theme='light']) .uploadCancelBtn,
+:global([data-workspace-theme='light']) .shareStopBtn,
+:global([data-workspace-theme='light']) .dropRowRevokeBtn {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+/* Uniform solid/confirm-danger buttons in light theme */
+:global([data-workspace-theme='light']) .removeDevBtn.removeDevConfirm,
+:global([data-workspace-theme='light']) .mobileRemoveDevConfirm,
+:global([data-workspace-theme='light']) .vaultClearBtn[data-confirm='true'],
+:global([data-workspace-theme='light']) .mobileVaultClearIconBtn[data-confirm='true'],
+:global([data-workspace-theme='light']) .folderConfirmYes {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+/* Uniform danger text & invalid states in light theme */
+:global([data-workspace-theme='light']) .accountDangerLabel,
+:global([data-workspace-theme='light']) .securityInlineError,
+:global([data-workspace-theme='light']) .recoveryDangerText,
+:global([data-workspace-theme='light']) .inlineFieldError,
+:global([data-workspace-theme='light']) .folderErrorText {
+  color: #b91c1c;
+}
+
+:global([data-workspace-theme='light']) .storageWarningStrip[data-full='true'],
+:global([data-workspace-theme='light']) .mobileStorageWarnBar[data-full='true'] {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+:global([data-workspace-theme='light']) .recoveryInput[aria-invalid='true'] {
+  border-color: #dc2626;
+}
+
+/* Uniform solid spruce primary buttons in light theme */
+:global([data-workspace-theme='light']) .recoveryUnlockBtn,
+:global([data-workspace-theme='light']) .deviceLimitUpgradeBtn,
+:global([data-workspace-theme='light']) .shareSwitchBtnOn,
+:global([data-workspace-theme='light']) .tileCheckBtn .itemCheckboxChecked {
+  background: var(--light-ws-spruce);
+  border-color: var(--light-ws-spruce-hover);
+  color: #ffffff;
+}
+
+/* Uniform tinted spruce buttons & badges in light theme */
+:global([data-workspace-theme='light']) .attachBtnOpen,
+:global([data-workspace-theme='light']) .saveBtnIn,
+:global([data-workspace-theme='light']) .storageUpgradeBtn,
+:global([data-workspace-theme='light']) .qrLimitUpgradeBtn,
+:global([data-workspace-theme='light']) .sharedLinksAllBtn,
+:global([data-workspace-theme='light']) .mobileWsBackBtn,
+:global([data-workspace-theme='light']) .proPlanBadge,
+:global([data-workspace-theme='light']) .deviceLimitBadge {
+  background: var(--light-ws-spruce-tint);
+  border-color: var(--light-ws-border-strong);
+  color: var(--light-ws-spruce);
+}
+
+/* Uniform light-theme image thumbnails (feed & category rows) */
+:global([data-workspace-theme='light']) .streamThumbImg {
+  background: var(--light-ws-well);
+  border-color: var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .thumbBtn,
+:global([data-workspace-theme='light']) .linkThumbWrap {
+  background: var(--light-ws-well);
+  box-shadow: inset 0 0 0 1px var(--light-ws-border);
 }
