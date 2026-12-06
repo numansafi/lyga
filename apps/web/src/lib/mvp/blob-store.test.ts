@@ -25,39 +25,18 @@ import {
   saveLocalMultipartPart,
 } from './blob-store.ts';
 import {
-  CHUNK_SIZE_BYTES,
   MULTIPART_PART_PLAIN_BYTES,
   computeMultipartPartEncryptedBytes,
-  computeSinglePartEncryptedBytes,
+  computeSinglePartV2EncryptedBytes,
 } from './constants.ts';
 import {
   deriveFileKey,
-  encryptFileChunked,
   encryptFileFrameV2,
   generateWorkspaceKey,
   importWorkspaceHkdfKey,
-  importWorkspaceKey,
 } from './crypto.ts';
 
 describe('blob-store & encrypted ContentLength signing', () => {
-  it('computeSinglePartEncryptedBytes matches exact encryptFileChunked output length', async () => {
-    const wmk = generateWorkspaceKey();
-    const key = await importWorkspaceKey(wmk);
-
-    const smallFile = new File([new Uint8Array(1024)], 'small.bin');
-    const smallEnc = await encryptFileChunked(key, smallFile);
-    assert.equal(smallEnc.blob.size, computeSinglePartEncryptedBytes(1024));
-
-    // Boundary: exact 1 chunk (5 MiB) and 2 chunks (5 MiB + 1 byte)
-    assert.equal(
-      computeSinglePartEncryptedBytes(CHUNK_SIZE_BYTES),
-      CHUNK_SIZE_BYTES + 32
-    );
-    assert.equal(
-      computeSinglePartEncryptedBytes(CHUNK_SIZE_BYTES + 1),
-      CHUNK_SIZE_BYTES + 1 + 64
-    );
-  });
 
   it('computeMultipartPartEncryptedBytes matches exact encryptFileFrameV2 frame length', async () => {
     const wmk = generateWorkspaceKey();
@@ -77,6 +56,13 @@ describe('blob-store & encrypted ContentLength signing', () => {
     assert.equal(
       computeMultipartPartEncryptedBytes(totalPlainBytes, 2),
       tailPlainBytes + 32
+    );
+
+    const singleFrame = await encryptFileFrameV2(fileKey, new Uint8Array(1024), 0, 1);
+    assert.equal(singleFrame.byteLength, computeSinglePartV2EncryptedBytes(1024));
+    assert.equal(
+      computeSinglePartV2EncryptedBytes(5 * 1024 * 1024 + 1),
+      5 * 1024 * 1024 + 1 + 32
     );
   });
 

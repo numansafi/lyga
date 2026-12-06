@@ -1279,7 +1279,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const onBulkShareAlbumItems = useCallback(() => {
     const selectedSet = new Set(selectedIds);
     const chosen = items.filter((it) => selectedSet.has(it.raw.id));
-    if (chosen.length < 2) return;
+    if (chosen.length === 0) return;
+    if (chosen.length === 1) {
+      setShareAlbumTarget(null);
+      setShareItemTarget(chosen[0]);
+      return;
+    }
     if (workspace?.plan !== 'pro') {
       openProUpgrade({
         reason: 'drop_link',

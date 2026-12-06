@@ -185,7 +185,7 @@ async function openShareModalForItemDesktop(page: Page, itemText: string): Promi
   const cluster = page.locator('[class*="bubbleCluster"]', { hasText: itemText }).first();
   await cluster.scrollIntoViewIfNeeded();
   await cluster.hover();
-  await cluster.getByRole('button', { name: 'Share link' }).click({ force: true });
+  await cluster.getByRole('button', { name: 'Share', exact: true }).click({ force: true });
 }
 
 test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums', () => {
@@ -363,9 +363,11 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
     await expect(page.getByText('beta.txt').first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Select alpha.txt' }).click();
-    await page.getByRole('button', { name: 'Select beta.txt' }).click();
+    await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Select all \(/i }).click();
+    await expect(page.getByRole('button', { name: 'Deselect all', exact: true })).toBeVisible();
 
-    const shareBundleBtn = page.getByRole('button', { name: 'Share link' });
+    const shareBundleBtn = page.getByRole('button', { name: 'Share', exact: true });
     await expect(shareBundleBtn).toBeVisible();
     await shareBundleBtn.click();
 
@@ -511,7 +513,7 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
     });
 
     await mobilePage.waitForTimeout(260);
-    await tray.getByRole('button', { name: 'Share link' }).click();
+    await tray.getByRole('button', { name: 'Share', exact: true }).click();
 
     const dialog = mobilePage.getByRole('dialog');
     await expect(dialog).toBeVisible();

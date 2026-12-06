@@ -484,8 +484,8 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
       <button
         type="button"
         className={`${styles.actionIconBtn} ${isShared ? styles.actionIconBtnActive : ''}`}
-        title="Share link"
-        aria-label="Share link"
+        title="Share"
+        aria-label="Share"
         onClick={(e) => {
           e.stopPropagation();
           onShareItem(item);
@@ -543,12 +543,20 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
             </Menu.Item>
           )}
           {isFile && connectedFolderName && onSaveToFolder && (
-            <Menu.Item
-              leftSection={<FolderDown size={13} aria-hidden="true" />}
-              onClick={() => onSaveToFolder(item)}
-            >
-              Save to {connectedFolderName}
-            </Menu.Item>
+            <>
+              <Menu.Item
+                leftSection={<FolderDown size={13} aria-hidden="true" />}
+                onClick={() => onSaveToFolder(item)}
+              >
+                Save to {connectedFolderName}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<ArrowDownToLine size={13} aria-hidden="true" />}
+                onClick={() => onDownload(item)}
+              >
+                Download copy
+              </Menu.Item>
+            </>
           )}
           {isHeicItem(item) && (
             <Menu.Item
@@ -563,7 +571,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
             leftSection={<Share2 size={13} aria-hidden="true" />}
             onClick={() => onShareItem(item)}
           >
-            Share link
+            Share
           </Menu.Item>
           {canEdit && (
             <Menu.Item
@@ -626,10 +634,22 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
               className={`${styles.swipeTrayBtn} ${
                 flashedAction === 'save' ? styles.swipeTrayBtnFlashed : ''
               }`}
-              title="Save"
-              aria-label={`Save ${item.meta.fileName || item.meta.title}`}
+              title={
+                connectedFolderName && onSaveToFolder
+                  ? `Save to ${connectedFolderName}`
+                  : 'Save'
+              }
+              aria-label={
+                connectedFolderName && onSaveToFolder
+                  ? `Save ${item.meta.fileName || item.meta.title} to ${connectedFolderName}`
+                  : `Save ${item.meta.fileName || item.meta.title}`
+              }
               disabled={isDownloading}
-              onClick={() => triggerActionWithFlash('save', () => onDownload(item))}
+              onClick={() =>
+                triggerActionWithFlash('save', () =>
+                  connectedFolderName && onSaveToFolder ? onSaveToFolder(item) : onDownload(item)
+                )
+              }
             >
               <ArrowDownToLine size={16} aria-hidden="true" />
             </button>
@@ -673,8 +693,8 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
             className={`${styles.swipeTrayBtn} ${isShared ? styles.swipeTrayBtnActive : ''} ${
               flashedAction === 'share' ? styles.swipeTrayBtnFlashed : ''
             }`}
-            title="Share link"
-            aria-label="Share link"
+            title="Share"
+            aria-label="Share"
             onClick={() => triggerActionWithFlash('share', () => onShareItem(item))}
           >
             <Share2 size={16} aria-hidden="true" />
@@ -888,10 +908,26 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                         <button
                           type="button"
                           className={`${styles.bubbleIconBtn} ${styles.bubbleIconBtnPrimary}`}
-                          title={isDownloading ? 'Saving…' : 'Save'}
-                          aria-label={isDownloading ? `Saving ${fileName}` : `Save ${fileName}`}
+                          title={
+                            isDownloading
+                              ? 'Saving…'
+                              : connectedFolderName && onSaveToFolder
+                                ? `Save to ${connectedFolderName}`
+                                : 'Save'
+                          }
+                          aria-label={
+                            isDownloading
+                              ? `Saving ${fileName}`
+                              : connectedFolderName && onSaveToFolder
+                                ? `Save ${fileName} to ${connectedFolderName}`
+                                : `Save ${fileName}`
+                          }
                           disabled={isDownloading}
-                          onClick={() => onDownload(item)}
+                          onClick={() =>
+                            connectedFolderName && onSaveToFolder
+                              ? onSaveToFolder(item)
+                              : onDownload(item)
+                          }
                         >
                           {isDownloading ? (
                             <Loader size={12} color="currentColor" />

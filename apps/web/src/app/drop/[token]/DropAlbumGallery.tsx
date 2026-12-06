@@ -12,7 +12,6 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import type { DropLinkPublicPayload } from '@/lib/mvp/constants';
-import { decryptFileChunked } from '@/lib/mvp/crypto';
 import {
   importRawAesKey,
   type DropAlbumItemManifest,
@@ -154,27 +153,7 @@ export function DropAlbumGallery({
         return { blob: res.blob, grant: activeGrant, downloadCount: firstResolved.downloadCount };
       }
 
-      const resolved = await resolveDropDownloadUrl(token, {
-        purpose: 'download',
-        itemIndex: entry.index,
-        grant: options.grant,
-        refresh: Boolean(options.refresh),
-      });
-      const blobRes = await fetch(resolved.downloadUrl);
-      if (!blobRes.ok) {
-        throw new Error('Unable to download encrypted album file.');
-      }
-      const encBuf = await blobRes.arrayBuffer();
-      const plainBlob = await decryptFileChunked(
-        itemKey,
-        encBuf,
-        entry.mimeType || 'application/octet-stream'
-      );
-      return {
-        blob: plainBlob,
-        grant: resolved.grant ?? options.grant,
-        downloadCount: resolved.downloadCount,
-      };
+      throw new Error('Unsupported album item format.');
     },
     [payload.expiresAt, token]
   );
@@ -221,7 +200,7 @@ export function DropAlbumGallery({
 
     try {
       const fileEntries = survivingAlbumItems.filter(
-        (entry) => entry.formatVersion === 1 || entry.formatVersion === 2
+        (entry) => entry.formatVersion === 2
       );
       const textEntries = survivingAlbumItems.filter((entry) => entry.formatVersion === 0);
 
@@ -288,10 +267,21 @@ export function DropAlbumGallery({
 
       setZipProgress(95);
       const zipBlob = await buildZipBlobAsync(allZipInputs);
-      const baseArchiveName = sanitizeZipSegment(
-        (albumManifest.title || 'lyga-album').replace(/[^a-zA-Z0-9._ -]+/g, '_')
-      ).trim();
-      triggerBlobDownload(zipBlob, `${baseArchiveName || 'lyga-album'}.zip`);
+      const rawTitle = (albumManifest.title || '').trim();
+      const isDefaultAlbumTitle =
+        !rawTitle ||
+        /^\d+\s+(items|files|photos(?:\s*&\s*videos)?|videos|media)\s*·\s*/i.test(rawTitle);
+      const archiveDate = new Date().toISOString().slice(0, 10);
+      const cleanedTitle = isDefaultAlbumTitle
+        ? `lyga-${archiveDate}`
+        : rawTitle
+            .replace(/·/g, '-')
+            .replace(/&/g, 'and')
+            .replace(/[^a-zA-Z0-9._ -]+/g, '-')
+            .replace(/\s+/g, ' ')
+            .replace(/^[.\s-]+|[.\s-]+$/g, '');
+      const baseArchiveName = sanitizeZipSegment(cleanedTitle || `lyga-${archiveDate}`).trim();
+      triggerBlobDownload(zipBlob, `${baseArchiveName || `lyga-${archiveDate}`}.zip`);
       onDownloadCountChanged(latestDownloadCount);
     } catch (err) {
       if (err instanceof DropGoneError) {
@@ -325,7 +315,7 @@ export function DropAlbumGallery({
     0
   );
   const hasFiles = survivingAlbumItems.some(
-    (it) => it.formatVersion === 1 || it.formatVersion === 2
+    (it) => it.formatVersion === 2
   );
   const exceedsZipLimit = totalFileBytes > ZIP32_MAX_BYTES;
 

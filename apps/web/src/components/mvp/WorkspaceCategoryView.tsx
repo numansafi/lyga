@@ -113,6 +113,12 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     }
     return map;
   }, [categoryGroups]);
+  const visibleItemIds = useMemo(
+    () => categoryGroups.flatMap((group) => group.items.map((item) => item.raw.id)),
+    [categoryGroups]
+  );
+  const allVisibleSelected =
+    visibleItemIds.length > 0 && visibleItemIds.every((id) => selectedSet.has(id));
 
   const visibleIds = useMemo(
     () => Array.from(categoryItemById.keys()),
@@ -400,7 +406,18 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
 
         {selectedIds.length > 0 && (
           <div className={styles.bulkBar}>
-            <span className={styles.bulkCount}>{selectedIds.length} selected</span>
+            <div className={styles.bulkMeta}>
+              <span className={styles.bulkCount}>{selectedIds.length} selected</span>
+              {visibleItemIds.length > 1 && (
+                <button
+                  type="button"
+                  className={styles.bulkSelectAllBtn}
+                  onClick={() => setSelectedIds(allVisibleSelected ? [] : visibleItemIds)}
+                >
+                  {allVisibleSelected ? 'Deselect all' : `Select all (${visibleItemIds.length})`}
+                </button>
+              )}
+            </div>
             <div className={styles.bulkActions}>
               {connectedFolderName &&
                 onBulkSaveToFolder &&
@@ -416,7 +433,9 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                     </span>
                   </button>
                 )}
-              {(filter === 'file' || filter === 'media') && selectedIds.length === 1 && (
+              {(filter === 'file' || filter === 'media') &&
+                selectedIds.length === 1 &&
+                !(connectedFolderName && onBulkSaveToFolder) && (
                 <button
                   type="button"
                   className={styles.previewBtn}
@@ -437,14 +456,14 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                   <span>{exportingZip ? 'Zipping…' : 'Save ZIP'}</span>
                 </button>
               )}
-              {selectedIds.length >= 2 && onBulkShareAlbum && (
+              {selectedIds.length >= 1 && onBulkShareAlbum && (
                 <button
                   type="button"
                   className={styles.previewBtn}
                   onClick={onBulkShareAlbum}
                 >
                   <Share2 size={13} />
-                  <span>{filter === 'media' ? 'Share album' : 'Share link'}</span>
+                  <span>{selectedIds.length >= 2 && filter === 'media' ? 'Share album' : 'Share'}</span>
                 </button>
               )}
               <button
@@ -619,8 +638,21 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                           <button
                             type="button"
                             className={styles.actionIconBtn}
-                            aria-label="Save"
-                            onClick={() => onDownload(item)}
+                            aria-label={
+                              connectedFolderName && onSaveToFolder
+                                ? `Save to ${connectedFolderName}`
+                                : 'Save'
+                            }
+                            title={
+                              connectedFolderName && onSaveToFolder
+                                ? `Save to ${connectedFolderName}`
+                                : 'Save'
+                            }
+                            onClick={() =>
+                              connectedFolderName && onSaveToFolder
+                                ? onSaveToFolder(item)
+                                : onDownload(item)
+                            }
                           >
                             <ArrowDownToLine size={13} />
                           </button>
@@ -648,10 +680,10 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                               {connectedFolderName && onSaveToFolder && (
                                 <Menu.Item
                                   className={styles.bubbleMenuItem}
-                                  leftSection={<FolderDown size={13} />}
-                                  onClick={() => onSaveToFolder(item)}
+                                  leftSection={<ArrowDownToLine size={13} />}
+                                  onClick={() => onDownload(item)}
                                 >
-                                  Save to {connectedFolderName}
+                                  Download copy
                                 </Menu.Item>
                               )}
                               {isHeicItem(item) && (
@@ -669,7 +701,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                 leftSection={<Share2 size={13} />}
                                 onClick={() => onShareItem(item)}
                               >
-                                Share link
+                                Share
                               </Menu.Item>
                               <Menu.Item
                                 className={styles.bubbleMenuItem}
@@ -960,10 +992,26 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                 <button
                                   type="button"
                                   className={`${styles.actionIconBtn} ${styles.actionPrimaryBtn}`}
-                                  aria-label={isDownloading ? 'Saving' : 'Save'}
-                                  title={isDownloading ? 'Saving…' : 'Save'}
+                                  aria-label={
+                                    isDownloading
+                                      ? 'Saving'
+                                      : connectedFolderName && onSaveToFolder
+                                        ? `Save to ${connectedFolderName}`
+                                        : 'Save'
+                                  }
+                                  title={
+                                    isDownloading
+                                      ? 'Saving…'
+                                      : connectedFolderName && onSaveToFolder
+                                        ? `Save to ${connectedFolderName}`
+                                        : 'Save'
+                                  }
                                   disabled={isDownloading}
-                                  onClick={() => onDownload(item)}
+                                  onClick={() =>
+                                    connectedFolderName && onSaveToFolder
+                                      ? onSaveToFolder(item)
+                                      : onDownload(item)
+                                  }
                                 >
                                   {isDownloading ? (
                                     <Loader size={13} color="currentColor" />
@@ -1022,10 +1070,10 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                   {isFile && connectedFolderName && onSaveToFolder && (
                                     <Menu.Item
                                       className={styles.bubbleMenuItem}
-                                      leftSection={<FolderDown size={13} />}
-                                      onClick={() => onSaveToFolder(item)}
+                                      leftSection={<ArrowDownToLine size={13} />}
+                                      onClick={() => onDownload(item)}
                                     >
-                                      Save to {connectedFolderName}
+                                      Download copy
                                     </Menu.Item>
                                   )}
                                   {isHeicItem(item) && (
@@ -1052,7 +1100,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                     leftSection={<Share2 size={13} />}
                                     onClick={() => onShareItem(item)}
                                   >
-                                    Share link
+                                    Share
                                   </Menu.Item>
                                   <Menu.Item
                                     className={styles.bubbleMenuItem}

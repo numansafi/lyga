@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
 import { createUploadUrl, makeWorkspaceBlobKey } from '@/lib/mvp/blob-store';
 import {
-  computeSinglePartEncryptedBytes,
+  computeSinglePartV2EncryptedBytes,
   getWorkspaceLimits,
+  MULTIPART_THRESHOLD_BYTES,
 } from '@/lib/mvp/constants';
 import { getWorkspaceQuotaSummary } from '@/lib/mvp/workspace-store';
 
@@ -15,8 +16,11 @@ export async function POST(req: Request) {
         ? Math.floor(body.sizeBytes)
         : 0;
 
-    if (sizeBytes <= 0) {
-      return NextResponse.json({ error: 'Valid sizeBytes is required.' }, { status: 400 });
+    if (sizeBytes <= 0 || sizeBytes > MULTIPART_THRESHOLD_BYTES) {
+      return NextResponse.json(
+        { error: 'Valid sizeBytes up to 16 MiB is required.' },
+        { status: 400 }
+      );
     }
 
     const quota = await getWorkspaceQuotaSummary(session.workspaceId, session.deviceId);
@@ -34,7 +38,7 @@ export async function POST(req: Request) {
     }
 
     const blobKey = makeWorkspaceBlobKey(session.workspaceId);
-    const expectedWireBytes = computeSinglePartEncryptedBytes(sizeBytes);
+    const expectedWireBytes = computeSinglePartV2EncryptedBytes(sizeBytes);
     const target = await createUploadUrl(blobKey, expectedWireBytes);
 
     return NextResponse.json(
