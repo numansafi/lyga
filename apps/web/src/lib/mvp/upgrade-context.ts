@@ -104,7 +104,7 @@ export function buildUpgradePromptCopy(
     case 'devices':
       return {
         headline: `${ctx.connectedCount} of ${ctx.maxDevices} Free devices paired`,
-        detail: `Pair up to ${PLANS.pro.maxDevices} devices without replacing an existing browser or phone on Lyga Pro.`,
+        detail: `Pair up to ${PLANS.pro.maxDevices} devices without replacing an existing device on Lyga Pro.`,
         ctaLabel: 'Upgrade for 5 devices →',
         analyticsReason: 'devices',
       };

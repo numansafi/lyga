@@ -413,7 +413,7 @@ export function WorkspaceKeyUnlockBanner({
         <summary>How encryption keys work</summary>
         <p>
           Your encryption key stays on your devices and is never stored unencrypted on Lyga servers.
-          Unlock this browser using your Lyga password, 1-tap approval from an already paired
+          Unlock this device using your Lyga password, 1-tap approval from an already paired
           device, or the backup recovery link you saved.
         </p>
       </details>

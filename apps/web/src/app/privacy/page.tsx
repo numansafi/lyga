@@ -25,8 +25,8 @@ export default function PrivacyPage() {
         <section className={styles.section}>
           <h2 className={styles.heading}>1. End-to-end encrypted by default</h2>
           <p className={styles.copy}>
-            Lyga encrypts your notes, links, file names, and uploaded files in your browser before
-            they leave your device. Your workspace encryption keys stay on your paired devices, so we
+            Lyga encrypts your notes, links, file names, and uploaded files on your device before
+            they leave it. Your workspace encryption keys stay on your paired devices, so we
             cannot read your files or contents.
           </p>
         </section>
