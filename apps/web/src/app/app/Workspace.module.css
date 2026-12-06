@@ -3796,18 +3796,28 @@
   }
 
   .categorySummaryGroup {
-    order: 1;
+    order: 3;
+    flex: 1 0 100%;
+  }
+
+  .categorySummaryGroup:not(.categorySummaryGroupActive) {
+    display: none;
+  }
+
+  .categorySummary {
+    display: none;
   }
 
   .commandActionBtns {
     order: 2;
     gap: 2px;
+    flex-shrink: 0;
   }
 
   .categorySearchWrap {
-    order: 3;
-    flex: 1 0 100%;
-    width: 100%;
+    order: 1;
+    flex: 1 1 0;
+    width: auto;
     min-width: 0;
   }
 
@@ -4366,20 +4376,23 @@
 
 @media (max-width: 640px) {
   .chatHeader {
-    gap: 10px 8px;
+    padding: max(6px, env(safe-area-inset-top)) 12px 6px;
+    gap: 6px 8px;
   }
 
   .chatIdentity {
-    gap: 10px;
+    gap: 8px;
   }
 
   .chatIdentityText {
-    gap: 3px;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
   }
 
   .chatLogo {
-    width: 38px;
-    height: 38px;
+    width: 28px;
+    height: 28px;
   }
 
   .chatSub {
@@ -4394,6 +4407,13 @@
 
   .chatSubEncrypted {
     flex-shrink: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .chatSubEncryptedText {
+    display: none;
   }
 
   .filterBtn {
@@ -5767,11 +5787,16 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .previewBtn:hover {
+  .previewBtn:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.08);
     border-color: #2dd4bf;
     color: #ffffff;
   }
+}
+
+.previewBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .linkPreviewCard {
@@ -7072,10 +7097,116 @@
   }
 }
 
+.bulkMobileLabel {
+  display: none;
+}
+
+.bulkBtnChip {
+  display: contents;
+}
+
 .bulkActions {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .bulkDesktopLabel {
+    display: none;
+  }
+
+  .bulkMobileLabel {
+    display: inline;
+  }
+
+  .bulkBar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 6px 0 8px;
+    margin-top: 6px;
+    border-radius: 12px;
+    background: rgba(17, 25, 24, 0.96);
+    border-color: rgba(45, 212, 191, 0.28);
+  }
+
+  .bulkMeta {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .bulkCount:not([data-single='true']) {
+    display: none;
+  }
+
+  .bulkCount {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .bulkActions {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .bulkBar .bulkSelectAllBtn,
+  .bulkBar .previewBtn,
+  .bulkBar .bulkDeleteBtn,
+  .bulkBar .actionIconBtn {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .bulkBar .bulkBtnChip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #0d1312;
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .bulkBar .bulkSelectAllBtn .bulkBtnChip {
+    background: rgba(45, 212, 191, 0.08);
+    border-color: rgba(45, 212, 191, 0.28);
+    color: #5eead4;
+    font-weight: 600;
+  }
+
+  .bulkBar .previewBtn.pinActiveBtn .bulkBtnChip {
+    background: rgba(45, 212, 191, 0.14);
+    border-color: rgba(45, 212, 191, 0.45);
+    color: #2dd4bf;
+  }
+
+  .bulkBar .bulkDeleteBtn .bulkBtnChip {
+    color: #fca5a5;
+    background: rgba(248, 113, 113, 0.14);
+    border-color: rgba(248, 113, 113, 0.28);
+  }
+
+  .bulkBar .actionIconBtn {
+    width: 30px;
+    min-width: 30px;
+  }
+
+  .bulkBar .actionIconBtn .bulkBtnChip {
+    width: 28px;
+    padding: 0;
+  }
 }
 
 .bulkDeleteBtn {
@@ -11504,7 +11635,7 @@
   :global([data-workspace-theme='light']) .actionIconBtn:hover,
   :global([data-workspace-theme='light']) .emptyActionBtn:hover,
   :global([data-workspace-theme='light']) .feedbackPill:not(.feedbackPillActive):hover,
-  :global([data-workspace-theme='light']) .previewBtn:hover,
+  :global([data-workspace-theme='light']) .previewBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .proCancelBtn:hover,
   :global([data-workspace-theme='light']) .uploadCancelBtn:hover,
   :global([data-workspace-theme='light']) .secondaryBtn:hover:not(:disabled),
