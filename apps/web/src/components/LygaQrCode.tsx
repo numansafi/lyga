@@ -38,7 +38,7 @@ export function LygaQrCode({ value, size = 196 }: LygaQrCodeProps) {
       aria-label="Pair phone QR code"
       shapeRendering="geometricPrecision"
     >
-      <rect x={vbMin} y={vbMin} width={vbSpan} height={vbSpan} fill="#ffffff" />
+      <rect x={vbMin} y={vbMin} width={vbSpan} height={vbSpan} fill="#f4f8f7" />
 
       {finders.map(([fx, fy]) => (
         <g key={`finder-${fx}-${fy}`}>
@@ -56,8 +56,8 @@ export function LygaQrCode({ value, size = 196 }: LygaQrCodeProps) {
         </g>
       ))}
 
-      {primaryPath ? <path d={primaryPath} fill="#0e4e49" /> : null}
-      {accentPath ? <path d={accentPath} fill="#0f766e" /> : null}
+      {primaryPath ? <path d={primaryPath} fill="#092e2b" /> : null}
+      {accentPath ? <path d={accentPath} fill="#092e2b" /> : null}
 
       <rect
         x={badgeXY}
@@ -65,9 +65,7 @@ export function LygaQrCode({ value, size = 196 }: LygaQrCodeProps) {
         width={badgeSize}
         height={badgeSize}
         rx={badgeRadius}
-        fill="#ffffff"
-        stroke="#ccfbf1"
-        strokeWidth={0.35}
+        fill="#f4f8f7"
       />
       <g transform={`translate(${logoTx}, ${logoTy}) scale(${logoScale})`}>
         <path
