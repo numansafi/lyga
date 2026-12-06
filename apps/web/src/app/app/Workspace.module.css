@@ -7447,7 +7447,8 @@
   gap: 10px;
   max-width: min(520px, calc(100% - 28px));
   padding: 10px 14px;
-  border-radius: 14px;
+  border-radius: 16px;
+  overflow: hidden;
   backdrop-filter: blur(14px);
   font-size: 13px;
   font-weight: 500;
@@ -7476,6 +7477,38 @@
 .floatingToastIconError {
   color: #f87171;
   flex-shrink: 0;
+}
+
+.floatingToastIconDelete {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: rgba(248, 113, 113, 0.16);
+  color: #f87171;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.floatingToastProgress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: #2dd4bf;
+  transform-origin: left center;
+  animation: toastProgress 5s linear forwards;
+}
+
+@keyframes toastProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
 }
 
 .floatingToastClose {
@@ -7531,14 +7564,16 @@
 
 .toastUndoBtn {
   appearance: none;
-  border: 1px solid rgba(94, 234, 212, 0.42);
+  border: 1px solid rgba(94, 234, 212, 0.36);
   background: rgba(94, 234, 212, 0.14);
   color: #5eead4;
-  border-radius: 10px;
-  padding: 3px 9px;
+  border-radius: 9999px;
+  padding: 4px 10px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease-out;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -11272,8 +11307,120 @@
 :global([data-workspace-theme='light']) .shareSecurityStatusHint,
 :global([data-workspace-theme='light']) .shareSecurityOptionalTag,
 :global([data-workspace-theme='light']) .sharedSheetTimingLabel,
-:global([data-workspace-theme='light']) .sharedSheetTabBtn {
+:global([data-workspace-theme='light']) .sharedSheetTabBtn:not(.sharedSheetTabBtnActive) {
   color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .sharedSheetHeader {
+  border-bottom-color: var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .sharedSheetCloseBtn {
+  background: var(--light-ws-well);
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .sharedSheetSearchIcon,
+:global([data-workspace-theme='light']) .sharedSheetEmpty {
+  color: var(--light-ws-text-muted);
+}
+
+:global([data-workspace-theme='light']) .sharedSheetSearchInput::placeholder {
+  color: var(--light-ws-text-muted);
+}
+
+:global([data-workspace-theme='light']) .sharedSheetSearchInput:focus,
+:global([data-workspace-theme='light']) .sharedSheetCardEditing {
+  border-color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .sharedSheetError {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+:global([data-workspace-theme='light']) .sharedSheetTimingBox {
+  border-top-color: var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .sharedSheetCopyBtn {
+  background: var(--light-ws-well);
+  border-color: var(--light-ws-border);
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .sharedSheetStopBtn {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+:global([data-workspace-theme='light']) .swipeTrayBtn {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .swipeTrayBtn:active {
+  background: var(--light-ws-hover);
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .swipeTrayBtnActive,
+:global([data-workspace-theme='light']) .swipeTrayBtnFlashed {
+  background: var(--light-ws-spruce-tint);
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .swipeTrayBtnDanger {
+  color: #dc2626;
+}
+
+:global([data-workspace-theme='light']) .swipeTrayBtnDanger:active,
+:global([data-workspace-theme='light']) .swipeTrayBtnDangerFlashed {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+:global([data-workspace-theme='light']) .swipeTrayBtnConfirm {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+:global([data-workspace-theme='light']) .floatingToast {
+  box-shadow: 0 8px 24px -4px rgba(15, 31, 28, 0.12);
+}
+
+:global([data-workspace-theme='light']) .floatingToastError {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+:global([data-workspace-theme='light']) .floatingToastIconInfo {
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .floatingToastIconError {
+  color: #dc2626;
+}
+
+:global([data-workspace-theme='light']) .floatingToastIconDelete {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+:global([data-workspace-theme='light']) .toastUndoBtn {
+  border-color: transparent;
+  background: var(--light-ws-spruce-tint);
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .floatingToastClose {
+  color: var(--light-ws-text-muted);
+}
+
+:global([data-workspace-theme='light']) .floatingToastProgress {
+  background: var(--light-ws-spruce);
 }
 
 :global([data-workspace-theme='light']) .shareUnitTrigger,
@@ -11735,6 +11882,25 @@
   :global([data-workspace-theme='light']) .sharedSheetTabBtn:hover:not(:disabled):not(.sharedSheetTabBtnActive) {
     color: var(--light-ws-text);
     background: var(--light-ws-hover);
+  }
+
+  :global([data-workspace-theme='light']) .sharedSheetCopyBtn:hover {
+    background: var(--light-ws-hover);
+    border-color: var(--light-ws-border-strong);
+  }
+
+  :global([data-workspace-theme='light']) .sharedSheetStopBtn:hover:not(:disabled) {
+    background: #fee2e2;
+    border-color: #fca5a5;
+  }
+
+  :global([data-workspace-theme='light']) .toastUndoBtn:hover {
+    background: var(--light-ws-hover);
+  }
+
+  :global([data-workspace-theme='light']) .floatingToastClose:hover {
+    background: var(--light-ws-hover);
+    color: var(--light-ws-text);
   }
 
   :global([data-workspace-theme='light']) .emptyActionPrimary:hover:not(:disabled),
