@@ -2221,17 +2221,21 @@
   background: rgba(94, 234, 212, 0.08);
 }
 
+.hiddenFileInput {
+  display: none;
+}
+
 .feedbackComposerTextarea {
   width: 100%;
   background: transparent;
   border: none;
-  padding: 12px 14px 6px;
+  padding: 14px 14px 10px;
   color: #f0fdfa;
   font-family: inherit;
   font-size: 14.5px;
   line-height: 1.45;
-  resize: vertical;
-  min-height: 92px;
+  resize: none;
+  min-height: 96px;
   outline: none;
 }
 
