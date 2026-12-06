@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronDown, Lock } from 'lucide-react';
 import { trackEvent, type PlanTier } from '@/lib/analytics';
 import { getAppEntryHref } from '@/lib/hosts';
+import { FREE_MAX_ACTIVE_DROP_LINKS } from '@/lib/mvp/drop-policy';
 import { PLANS } from '@/lib/pricingplan';
 import styles from './DmFeedSection.module.css';
 
@@ -493,7 +494,7 @@ export function DmFeedSection() {
                   <div className={styles.securityItemTitle}>Private to your devices only</div>
                   <p className={styles.securityItemDesc}>
                     Your files and notes only appear on the phone and computer you&apos;re signed
-                    into. Nobody else can view or open what you send.
+                    into — unless you create an encrypted shared Drop Link.
                   </p>
                 </div>
               </div>
@@ -605,6 +606,12 @@ export function DmFeedSection() {
                       </span>
                       <span>Encrypted in your browser before upload</span>
                     </li>
+                    <li>
+                      <span className={styles.checkTick} aria-hidden="true">
+                        ✓✓
+                      </span>
+                      <span>{FREE_MAX_ACTIVE_DROP_LINKS} active 24h encrypted share link</span>
+                    </li>
                   </ul>
                 </div>
                 <button
@@ -671,13 +678,19 @@ export function DmFeedSection() {
                       <span className={styles.checkTick} aria-hidden="true">
                         ✓✓
                       </span>
-                      <span>Share encrypted public links up to {PLANS.pro.maxFileLabel}</span>
+                      <span>Encrypted share links &amp; albums with passcodes and burn caps</span>
                     </li>
                     <li>
                       <span className={styles.checkTick} aria-hidden="true">
                         ✓✓
                       </span>
                       <span>1-click HEIC → JPG conversion for Windows</span>
+                    </li>
+                    <li>
+                      <span className={styles.checkTick} aria-hidden="true">
+                        ✓✓
+                      </span>
+                      <span>Auto-save incoming drops straight to a PC folder</span>
                     </li>
                   </ul>
                 </div>
