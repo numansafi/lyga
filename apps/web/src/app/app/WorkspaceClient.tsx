@@ -1913,7 +1913,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           opened={feedbackOpen}
           submitting={feedbackSubmitting}
           onClose={() => setFeedbackOpen(false)}
-          onSubmit={(cat, msg) => handleSubmitFeedback(cat, msg)}
+          onSubmit={(cat, msg, files) => handleSubmitFeedback(cat, msg, files)}
         />
       )}
 

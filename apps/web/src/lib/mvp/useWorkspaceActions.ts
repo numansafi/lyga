@@ -254,20 +254,36 @@ export function useWorkspaceActions({
 
   const handleSubmitFeedback = async (
     category: 'bug' | 'idea' | 'other',
-    rawMessage: string
+    rawMessage: string,
+    files: File[] = []
   ): Promise<boolean> => {
     const trimmed = rawMessage.trim();
-    if (!trimmed) return false;
+    if (!trimmed && files.length === 0) return false;
     setFeedbackSubmitting(true);
     setErrorMsg(null);
     try {
-      const res = await workspaceFetch('/api/mvp/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, message: trimmed }),
-      });
+      let res: Response;
+      if (files.length > 0) {
+        const formData = new FormData();
+        formData.set('category', category);
+        formData.set('message', trimmed);
+        for (const file of files) {
+          formData.append('files', file);
+        }
+        res = await workspaceFetch('/api/mvp/feedback', {
+          method: 'POST',
+          body: formData,
+        });
+      } else {
+        res = await workspaceFetch('/api/mvp/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ category, message: trimmed }),
+        });
+      }
       if (!res.ok) {
-        setErrorMsg('Unable to send feedback.');
+        const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+        setErrorMsg(payload?.error || 'Unable to send feedback.');
         return false;
       }
       return true;

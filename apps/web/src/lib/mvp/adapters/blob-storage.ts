@@ -39,6 +39,7 @@ export interface BlobStorage {
   ): Promise<{ url: string; mode: 'r2' | 'local' }>;
   createDownloadUrl(blobKey: string): Promise<{ url: string; mode: 'r2' | 'local' }>;
   deleteBlob(blobKey: string): Promise<void>;
+  putBlob(blobKey: string, body: Uint8Array, contentType?: string): Promise<void>;
   deleteBlobsBatch(blobKeys: readonly string[]): Promise<void>;
   createMultipartUpload(blobKey: string): Promise<{ uploadId: string; mode: 'r2' | 'local' }>;
   createMultipartPartUrls(
@@ -161,6 +162,17 @@ export class R2BlobAdapter implements BlobStorage {
 
   async deleteBlob(blobKey: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: blobKey }));
+  }
+
+  async putBlob(blobKey: string, body: Uint8Array, contentType?: string): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: blobKey,
+        Body: body,
+        ContentType: contentType || 'application/octet-stream',
+      })
+    );
   }
 
   async deleteBlobsBatch(blobKeys: readonly string[]): Promise<void> {
@@ -317,6 +329,12 @@ export class LocalFsBlobAdapter implements BlobStorage {
 
   async deleteBlob(blobKey: string): Promise<void> {
     await rm(path.join(getLocalBlobsDir(), blobKey), { force: true });
+  }
+
+  async putBlob(blobKey: string, body: Uint8Array): Promise<void> {
+    const filePath = path.join(getLocalBlobsDir(), blobKey);
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(filePath, body);
   }
 
   async deleteBlobsBatch(blobKeys: readonly string[]): Promise<void> {
