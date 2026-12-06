@@ -8789,6 +8789,9 @@
 }
 
 .shareCustomLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   color: #869693;
 }
@@ -8811,10 +8814,18 @@
   font-weight: 500;
   text-align: center;
   outline: none;
+  appearance: textfield;
+  -moz-appearance: textfield;
 }
 
 .shareCustomNumber:focus {
   border-color: rgba(45, 212, 191, 0.45);
+}
+
+.shareCustomNumber::-webkit-inner-spin-button,
+.shareCustomNumber::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .shareUnitTrigger {
@@ -9121,6 +9132,34 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+}
+
+.shareSecurityToggleRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.shareSecurityStatusHint {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #869693;
+  white-space: nowrap;
+}
+
+.shareSecurityOptionalTag {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #869693;
+}
+
+.shareSecurityStatusActive {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #2dd4bf;
+  white-space: nowrap;
 }
 
 .shareSecurityActiveDot {
@@ -9283,6 +9322,11 @@
   .shareStopBtn {
     min-height: 44px;
     padding: 0 4px;
+  }
+
+  .shareInlineCopyPassBtn {
+    min-height: 44px;
+    padding: 0 6px;
   }
 }
 
@@ -11027,6 +11071,8 @@
 :global([data-workspace-theme='light']) .shareExpiryHint,
 :global([data-workspace-theme='light']) .shareReadyStats,
 :global([data-workspace-theme='light']) .shareCustomLabel,
+:global([data-workspace-theme='light']) .shareSecurityStatusHint,
+:global([data-workspace-theme='light']) .shareSecurityOptionalTag,
 :global([data-workspace-theme='light']) .sharedSheetTimingLabel,
 :global([data-workspace-theme='light']) .sharedSheetTabBtn {
   color: var(--light-ws-text-soft);
@@ -11391,6 +11437,16 @@
   background: #d1fae5;
   border-color: #a7f3d0;
   color: #065f46;
+}
+
+:global([data-workspace-theme='light']) .sharePasscodeReminder {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+:global([data-workspace-theme='light']) .shareInlineCopyPassBtn {
+  color: var(--light-ws-spruce);
 }
 
 @media (hover: hover) and (pointer: fine) {

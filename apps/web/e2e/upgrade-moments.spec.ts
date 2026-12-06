@@ -159,15 +159,23 @@ test.describe('Intent-triggered Pro upgrade moments', () => {
     await proDialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(proDialog).toBeHidden();
 
-    // 3b. Opening preview and tapping Share closes preview before opening ProUpgradeModal (no modal stacking)
+    // 3b. Opening preview and tapping Share closes preview before opening Share link modal,
+    // and choosing a Pro-only option (7d) opens ProUpgradeModal without modal stacking
     await page.getByRole('button', { name: 'Preview clip_expiring.mov' }).click();
     const previewDialog = page.getByRole('dialog', { name: 'clip_expiring.mov' });
     await expect(previewDialog).toBeVisible();
     await previewDialog.getByRole('button', { name: /Share/i }).click();
-    await expect(proDialog).toBeVisible();
     await expect(previewDialog).toHaveCount(0);
+    const shareDialog = page.getByRole('dialog').filter({ hasText: 'Link expires after' });
+    await expect(shareDialog).toBeVisible();
+    await shareDialog.getByRole('button', { name: '7d' }).click();
+    await expect(proDialog).toBeVisible();
     await proDialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(proDialog).toBeHidden();
+    if (await shareDialog.isVisible()) {
+      await shareDialog.getByRole('button', { name: 'Close modal', exact: true }).click();
+      await expect(shareDialog).toBeHidden();
+    }
 
     // 4. 80%+ storage warning CTA
     if (isMobile) {

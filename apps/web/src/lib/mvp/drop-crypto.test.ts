@@ -11,13 +11,19 @@ import {
 } from './crypto.ts';
 import {
   buildDropLinkUrl,
+  decryptAlbumManifest,
   decryptDropBody,
   decryptDropMeta,
+  encryptAlbumManifest,
   encryptDropBody,
   encryptDropMeta,
   generateDropKey,
+  generateDropUrlSecret,
   importRawAesKey,
   parseDropKeyFromHash,
+  unwrapDropKeyWithPasscode,
+  wrapDropKeyWithPasscode,
+  type DropAlbumManifest,
 } from './drop-crypto.ts';
 
 test('v2 derived fileKey bytes decrypt existing v2 frames without exposing wmk', async () => {
@@ -87,4 +93,83 @@ test('rejects cross-field swap, v2-prefix downgrade, and invalid key lengths', a
   await assert.rejects(() => decryptDropMeta(key, encMeta.slice(3), 'tok_swap'));
   await assert.rejects(() => decryptDropBody(key, encBody.slice(3), 'tok_swap'));
   await assert.rejects(() => importRawAesKey('c2hvcnQ'));
+});
+
+test('passcode key-wrapping enforces two-factor security (passcode + urlSecret + token AAD)', async () => {
+  const dropKeyB64 = generateDropKey();
+  const urlSecretB64 = generateDropUrlSecret();
+  const token = 'tok_passcode_123456';
+  const wrapped = await wrapDropKeyWithPasscode(dropKeyB64, urlSecretB64, 'amber-42', token);
+  assert.match(wrapped, /^v1:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$/);
+
+  assert.equal(parseDropKeyFromHash(`#key=${urlSecretB64}`), urlSecretB64);
+
+  const unwrapped = await unwrapDropKeyWithPasscode(wrapped, urlSecretB64, 'amber-42', token);
+  assert.equal(unwrapped, dropKeyB64);
+
+  await assert.rejects(() => unwrapDropKeyWithPasscode(wrapped, urlSecretB64, 'wrong-pass', token));
+  await assert.rejects(() =>
+    unwrapDropKeyWithPasscode(wrapped, generateDropUrlSecret(), 'amber-42', token)
+  );
+  await assert.rejects(() =>
+    unwrapDropKeyWithPasscode(wrapped, urlSecretB64, 'amber-42', 'tok_other_token_999')
+  );
+  await assert.rejects(() =>
+    unwrapDropKeyWithPasscode('v0:bad:format', urlSecretB64, 'amber-42', token)
+  );
+});
+
+test('album manifest round-trip preserves v0/v1/v2 entries and rejects token AAD tampering', async () => {
+  const keyStr = generateDropKey();
+  const key = await importRawAesKey(keyStr);
+  const manifest: DropAlbumManifest = {
+    version: 1,
+    title: '3 items · Dec 5',
+    items: [
+      {
+        index: 0,
+        itemId: 'item_v2',
+        kind: 'media',
+        formatVersion: 2,
+        title: 'clip.mov',
+        fileName: 'clip.mov',
+        mimeType: 'video/quicktime',
+        sizeBytes: 120_000_000,
+        totalChunks: 8,
+        fileKeyB64: generateDropKey(),
+      },
+      {
+        index: 1,
+        itemId: 'item_v1',
+        kind: 'media',
+        formatVersion: 1,
+        title: 'photo.jpg',
+        fileName: 'photo.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: 420_000,
+        totalChunks: 1,
+        fileKeyB64: generateDropKey(),
+        thumbDataUrl: 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=',
+      },
+      {
+        index: 2,
+        itemId: 'item_v0',
+        kind: 'code',
+        formatVersion: 0,
+        title: 'Snippet',
+        sizeBytes: 24,
+        bodyText: 'export const ok = true;',
+      },
+    ],
+  };
+
+  const encManifest = await encryptAlbumManifest(key, manifest, 'tok_album_1');
+  assert.ok(encManifest.startsWith('v2:'));
+  assert.equal(encManifest.includes('clip.mov'), false);
+
+  const decManifest = await decryptAlbumManifest(key, encManifest, 'tok_album_1');
+  assert.deepEqual(decManifest, manifest);
+
+  await assert.rejects(() => decryptAlbumManifest(key, encManifest, 'tok_album_2'));
+  await assert.rejects(() => decryptDropMeta(key, encManifest, 'tok_album_1'));
 });

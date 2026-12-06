@@ -7,11 +7,13 @@ import {
   cleanupLocalDropLinksForItems,
   cleanupLocalDropLinksForWorkspace,
   computeDropExpiresAt,
+  consumeDropDownload,
+  countActiveWorkspaceDropLinks,
   createDropLink,
   getPublicDropLink,
-  incrementDropDownloadCount,
   listWorkspaceDropLinks,
   revokeDropLink,
+  revokeDropLinkWithBlobs,
   updateDropLinkExpiry,
 } from './drop-link-store.ts';
 
@@ -364,39 +366,6 @@ describe('drop-link-store (local JSON backend)', () => {
     assert.deepEqual(unownedRes, { ok: true, ownedBlobKey: null });
   });
 
-  it('incrementDropDownloadCount increments download_count from 0 -> 1 -> 2', async () => {
-    const wsId = '66666666-6666-4666-8666-666666666666';
-    const created = await createDropLink({
-      workspaceId: wsId,
-      itemId: 'eeee1111-1111-4111-8111-111111111111',
-      token: 'tok-dl-count',
-      kind: 'file',
-      formatVersion: 1,
-      encryptedMeta: 'meta-dl',
-      blobKey: 'ws_6_blob',
-      ownsBlob: false,
-      sizeBytes: 100,
-      chunkCount: 1,
-      expiry: 'never',
-    });
-
-    assert.equal(created.downloadCount, 0);
-
-    await incrementDropDownloadCount(created.id);
-    const afterOne = await getPublicDropLink('tok-dl-count');
-    assert.equal(afterOne.ok, true);
-    if (afterOne.ok) {
-      assert.equal(afterOne.record.download_count, 1);
-    }
-
-    await incrementDropDownloadCount(created.id);
-    const afterTwo = await getPublicDropLink('tok-dl-count');
-    assert.equal(afterTwo.ok, true);
-    if (afterTwo.ok) {
-      assert.equal(afterTwo.record.download_count, 2);
-    }
-  });
-
   it('cleanupLocalDropLinksForItems / ForWorkspace returns owned blobs and deleted workspace in mvp.json fails closed', async () => {
     const wsId = '88888888-8888-4888-8888-888888888888';
     const itemA = '1111aaaa-1111-4111-8111-111111111111';
@@ -456,5 +425,155 @@ describe('drop-link-store (local JSON backend)', () => {
     const wsOwned = await cleanupLocalDropLinksForWorkspace(wsId);
     assert.deepEqual(wsOwned, []);
     assert.deepEqual(await listWorkspaceDropLinks(wsId), []);
+  });
+
+  it('consumeDropDownload prevents concurrent burn-after-download races and hides exhausted links', async () => {
+    const wsId = '99999999-9999-4999-8999-999999999999';
+    const burnLink = await createDropLink({
+      workspaceId: wsId,
+      itemId: 'item-burn-1',
+      token: 'tok-burn-race-check',
+      kind: 'file',
+      formatVersion: 2,
+      encryptedMeta: 'meta-burn',
+      blobKey: `ws_${wsId}_burnblob`,
+      ownsBlob: false,
+      sizeBytes: 2048,
+      chunkCount: 1,
+      maxDownloads: 1,
+      passcodeWrappedKey: 'v1:salt:iv:ct',
+      expiry: '7d',
+    });
+
+    assert.equal(burnLink.hasPasscode, true);
+    assert.equal('passcodeWrappedKey' in burnLink, false);
+    assert.equal(burnLink.maxDownloads, 1);
+    assert.equal(await countActiveWorkspaceDropLinks(wsId), 1);
+
+    const [r1, r2] = await Promise.all([
+      consumeDropDownload(burnLink.id),
+      consumeDropDownload(burnLink.id),
+    ]);
+    const successes = [r1, r2].filter((r) => r.ok);
+    const failures = [r1, r2].filter((r) => !r.ok);
+    assert.equal(successes.length, 1);
+    assert.equal(failures.length, 1);
+    if (successes[0]?.ok) {
+      assert.equal(successes[0].newCount, 1);
+      assert.equal(successes[0].maxDownloads, 1);
+    }
+    if (failures[0] && !failures[0].ok) {
+      assert.equal(failures[0].reason, 'limit_reached');
+    }
+
+    assert.deepEqual(await getPublicDropLink('tok-burn-race-check'), {
+      ok: false,
+      reason: 'limit_reached',
+    });
+    assert.equal((await listWorkspaceDropLinks(wsId)).length, 0);
+    assert.equal(await countActiveWorkspaceDropLinks(wsId), 0);
+  });
+
+  it('album drop links persist drop_link_items, revoke owned blobs cleanly, and cascade per deleted item', async () => {
+    const wsId = 'abababab-abab-4bab-8bab-abababababab';
+    const album = await createDropLink({
+      workspaceId: wsId,
+      itemId: null,
+      token: 'tok-album-store-1',
+      kind: 'album',
+      formatVersion: 2,
+      encryptedMeta: 'v2:album-meta',
+      albumManifest: 'v2:album-manifest',
+      ownsBlob: false,
+      sizeBytes: 5000,
+      chunkCount: 0,
+      itemCount: 3,
+      items: [
+        {
+          itemId: 'alb-item-1',
+          position: 0,
+          blobKey: `drop_${wsId}_tok-album-store-1_0`,
+          ownsBlob: true,
+          formatVersion: 1,
+          chunkCount: 1,
+          sizeBytes: 1000,
+        },
+        {
+          itemId: 'alb-item-2',
+          position: 1,
+          blobKey: `ws_${wsId}_sharedv2`,
+          ownsBlob: false,
+          formatVersion: 2,
+          chunkCount: 2,
+          sizeBytes: 4000,
+        },
+        {
+          itemId: 'alb-item-3',
+          position: 2,
+          blobKey: null,
+          ownsBlob: false,
+          formatVersion: 0,
+          chunkCount: 0,
+          sizeBytes: 0,
+        },
+      ],
+      expiry: '7d',
+    });
+
+    assert.equal(album.kind, 'album');
+    assert.equal(album.itemId, null);
+    assert.equal(album.itemCount, 3);
+    assert.deepEqual(album.itemIds, ['alb-item-1', 'alb-item-2', 'alb-item-3']);
+
+    // Partial item deletion collects only deleted item's owned blob and shrinks album
+    const ownedAfterFirstDelete = await cleanupLocalDropLinksForItems(wsId, ['alb-item-1']);
+    assert.deepEqual(ownedAfterFirstDelete, [`drop_${wsId}_tok-album-store-1_0`]);
+
+    const afterDeleteList = await listWorkspaceDropLinks(wsId);
+    assert.equal(afterDeleteList.length, 1);
+    assert.equal(afterDeleteList[0]?.itemCount, 2);
+    assert.deepEqual(afterDeleteList[0]?.itemIds, ['alb-item-2', 'alb-item-3']);
+
+    // Create second album and revoke via revokeDropLinkWithBlobs to collect all owned blobs
+    const album2 = await createDropLink({
+      workspaceId: wsId,
+      itemId: null,
+      token: 'tok-album-store-2',
+      kind: 'album',
+      formatVersion: 1,
+      encryptedMeta: 'v2:album2-meta',
+      albumManifest: 'v2:album2-manifest',
+      ownsBlob: false,
+      sizeBytes: 2000,
+      chunkCount: 0,
+      itemCount: 2,
+      items: [
+        {
+          itemId: 'alb2-item-1',
+          position: 0,
+          blobKey: `drop_${wsId}_tok-album-store-2_0`,
+          ownsBlob: true,
+          formatVersion: 1,
+          chunkCount: 1,
+          sizeBytes: 1000,
+        },
+        {
+          itemId: 'alb2-item-2',
+          position: 1,
+          blobKey: `drop_${wsId}_tok-album-store-2_1`,
+          ownsBlob: true,
+          formatVersion: 1,
+          chunkCount: 1,
+          sizeBytes: 1000,
+        },
+      ],
+      expiry: 'never',
+    });
+
+    const revRes = await revokeDropLinkWithBlobs(wsId, album2.id);
+    assert.deepEqual(revRes, {
+      ok: true,
+      ownedBlobKeys: [`drop_${wsId}_tok-album-store-2_0`, `drop_${wsId}_tok-album-store-2_1`],
+    });
   });
 });

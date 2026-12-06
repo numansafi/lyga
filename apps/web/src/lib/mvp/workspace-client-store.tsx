@@ -51,6 +51,7 @@ export interface WorkspaceCategorySlice {
   onBulkSaveToFolder?: () => void;
   onBulkDownload: () => void;
   onBulkExportZip: () => void;
+  onBulkShareAlbum?: () => void;
   onBulkDelete: () => void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;

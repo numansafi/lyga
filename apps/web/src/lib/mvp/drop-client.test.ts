@@ -9,14 +9,22 @@ import {
   importWorkspaceKey,
 } from './crypto.ts';
 import {
+  createAlbumDropLink,
   createDropLinkForItem,
   formatDropDownloadCount,
   formatDropLinkExpiry,
+  getDropLinkDisplayTitle,
   getDropLinkItemTitle,
   pruneDropLinksForItems,
   resolveShareUrlForActiveDropLink,
 } from './drop-client.ts';
-import { decryptDropBody, decryptDropMeta, importRawAesKey } from './drop-crypto.ts';
+import {
+  decryptAlbumManifest,
+  decryptDropBody,
+  decryptDropMeta,
+  importRawAesKey,
+  unwrapDropKeyWithPasscode,
+} from './drop-crypto.ts';
 import type { DropLinkSummary } from './constants.ts';
 import type { DecryptedFeedItem } from './feed-selectors.ts';
 import { deleteLocalDropKey, getLocalDropKey, saveLocalDropKey } from './key-store.ts';
@@ -439,5 +447,270 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
       pruneDropLinksForItems(links, new Set(['item-1', 'item-2'])),
       []
     );
+  });
+
+  it('creates passcode-protected Drop Link without leaking passcode or plaintext key on client storage', async () => {
+    setOrigin('https://uselyga.com');
+    const wmk = generateWorkspaceKey();
+    const cryptoKey = await importWorkspaceKey(wmk);
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+
+    const item: DecryptedFeedItem = {
+      raw: {
+        id: 'item_pass_1',
+        workspace_id: 'ws_1',
+        kind: 'text',
+        encrypted_meta: 'm',
+        encrypted_body: 'b',
+        blob_key: null,
+        size_bytes: 12,
+        chunk_count: 0,
+        expires_at: null,
+        created_at: new Date().toISOString(),
+      },
+      meta: { title: 'API key note' },
+      bodyText: 'secret-token-xyz',
+    };
+
+    const posted: Array<Record<string, unknown>> = [];
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      posted.push(body);
+      return new Response(
+        JSON.stringify({
+          dropLink: {
+            id: 'dl_pass_1',
+            itemId: item.raw.id,
+            token: String(body.token),
+            kind: 'text',
+            formatVersion: 0,
+            encryptedMeta: String(body.encryptedMeta),
+            sizeBytes: 0,
+            downloadCount: 0,
+            maxDownloads: 1,
+            hasPasscode: true,
+            itemCount: 1,
+            expiresAt: null,
+            createdAt: new Date().toISOString(),
+          },
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    const result = await createDropLinkForItem({
+      item,
+      cryptoKey,
+      hkdfKey,
+      expiry: '7d',
+      maxDownloads: 1,
+      passcode: 'open-sesame',
+    });
+
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+
+    const body = posted[0];
+    assert.equal(body.maxDownloads, 1);
+    assert.match(String(body.passcodeWrappedKey), /^v1:/);
+    assert.equal(JSON.stringify(body).includes('open-sesame'), false);
+
+    // Fragment holds urlSecret, NOT direct 32-byte key; unwrap using passcode + urlSecret recovers key
+    const unwrappedKey = await unwrapDropKeyWithPasscode(
+      String(body.passcodeWrappedKey),
+      result.keyBase64Url,
+      'open-sesame',
+      result.dropLink.token
+    );
+    const aesKey = await importRawAesKey(unwrappedKey);
+    assert.equal(
+      await decryptDropBody(aesKey, String(body.encryptedBody), result.dropLink.token),
+      'secret-token-xyz'
+    );
+
+    assert.equal(
+      await resolveShareUrlForActiveDropLink({ dropLink: result.dropLink, item, hkdfKey }),
+      result.shareUrl
+    );
+    await deleteLocalDropKey(result.dropLink.token);
+  });
+
+  it('creates multi-file album Drop Link mixing v2 (zero re-upload), v1, and text items', async () => {
+    setOrigin('https://uselyga.com');
+    const wmk = generateWorkspaceKey();
+    const cryptoKey = await importWorkspaceKey(wmk);
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+
+    const v1Plain = new TextEncoder().encode('album-v1-photo');
+    const v1Enc = await encryptFileChunked(
+      cryptoKey,
+      new File([v1Plain], 'photo.jpg', { type: 'image/jpeg' })
+    );
+    const v1EncBuf = await v1Enc.blob.arrayBuffer();
+
+    const v2Item: DecryptedFeedItem = {
+      raw: {
+        id: 'alb_v2',
+        workspace_id: 'ws_1',
+        kind: 'media',
+        encrypted_meta: 'm2',
+        encrypted_body: null,
+        blob_key: 'ws_1_v2video',
+        size_bytes: 50_000_000,
+        chunk_count: 4,
+        expires_at: null,
+        created_at: new Date().toISOString(),
+      },
+      meta: {
+        title: 'clip.mov',
+        fileName: 'clip.mov',
+        mimeType: 'video/quicktime',
+        sizeBytes: 50_000_000,
+        formatVersion: 2,
+        totalChunks: 4,
+      },
+      bodyText: null,
+    };
+
+    const v1Item: DecryptedFeedItem = {
+      raw: {
+        id: 'alb_v1',
+        workspace_id: 'ws_1',
+        kind: 'media',
+        encrypted_meta: 'm1',
+        encrypted_body: null,
+        blob_key: 'ws_1_v1photo',
+        size_bytes: v1Plain.byteLength,
+        chunk_count: 1,
+        expires_at: null,
+        created_at: new Date().toISOString(),
+      },
+      meta: {
+        title: 'photo.jpg',
+        fileName: 'photo.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: v1Plain.byteLength,
+        formatVersion: 1,
+      },
+      bodyText: null,
+    };
+
+    const noteItem: DecryptedFeedItem = {
+      raw: {
+        id: 'alb_v0',
+        workspace_id: 'ws_1',
+        kind: 'text',
+        encrypted_meta: 'm0',
+        encrypted_body: 'b0',
+        blob_key: null,
+        size_bytes: 5,
+        chunk_count: 0,
+        expires_at: null,
+        created_at: new Date().toISOString(),
+      },
+      meta: { title: 'Note' },
+      bodyText: 'Shot list notes',
+    };
+
+    const uploadedV1: ArrayBuffer[] = [];
+    let postedAlbumBody: Record<string, unknown> | undefined;
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === `/api/mvp/download-url?id=${v1Item.raw.id}`) {
+        return new Response(JSON.stringify({ downloadUrl: 'https://r2.test/v1-src' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === 'https://r2.test/v1-src') {
+        return new Response(v1EncBuf, { status: 200 });
+      }
+      if (url === '/api/mvp/drop-links/upload-url') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          token: string;
+          itemIndex: number;
+        };
+        assert.equal(body.itemIndex, 1);
+        return new Response(
+          JSON.stringify({
+            token: body.token,
+            blobKey: `drop_ws_1_${body.token}_1`,
+            uploadUrl: 'https://r2.test/album-v1-put',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === 'https://r2.test/album-v1-put') {
+        uploadedV1.push(await (init?.body as Blob).arrayBuffer());
+        return new Response(null, { status: 200 });
+      }
+      if (url === '/api/mvp/drop-links') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        postedAlbumBody = body;
+        return new Response(
+          JSON.stringify({
+            dropLink: {
+              id: 'dl_album_1',
+              itemId: null,
+              itemIds: ['alb_v2', 'alb_v1', 'alb_v0'],
+              token: String(body.token),
+              kind: 'album',
+              formatVersion: 2,
+              encryptedMeta: String(body.encryptedMeta),
+              sizeBytes: 50_000_000 + v1Plain.byteLength,
+              downloadCount: 0,
+              maxDownloads: null,
+              hasPasscode: false,
+              itemCount: 3,
+              expiresAt: null,
+              createdAt: new Date().toISOString(),
+            },
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      throw new Error(`Unexpected URL ${url}`);
+    }) as typeof fetch;
+
+    const result = await createAlbumDropLink({
+      items: [v2Item, v1Item, noteItem],
+      title: 'Client Shoot',
+      cryptoKey,
+      hkdfKey,
+      expiry: '7d',
+    });
+
+    assert.equal(result.ok, true);
+    if (!result.ok) return;
+
+    assert.equal(uploadedV1.length, 1);
+    assert.ok(postedAlbumBody);
+    const albumKey = await importRawAesKey(result.keyBase64Url);
+    const manifest = await decryptAlbumManifest(
+      albumKey,
+      String(postedAlbumBody.albumManifest),
+      result.dropLink.token
+    );
+    assert.equal(manifest.title, 'Client Shoot');
+    assert.equal(manifest.items.length, 3);
+    assert.equal(manifest.items[0]?.fileName, 'clip.mov');
+    assert.ok(manifest.items[0]?.fileKeyB64);
+    assert.equal(manifest.items[2]?.bodyText, 'Shot list notes');
+
+    assert.equal(
+      getDropLinkDisplayTitle(result.dropLink, new Map()),
+      'Album · 3 items'
+    );
+    assert.equal(formatDropDownloadCount(0, 1), 'Burn after 1');
+    assert.equal(formatDropDownloadCount(2, 5), '2/5 downloads');
+
+    // Pruning one album item shrinks itemIds & keeps album; pruning remaining removes album
+    const shrunk = pruneDropLinksForItems([result.dropLink], ['alb_v0']);
+    assert.equal(shrunk.length, 1);
+    assert.equal(shrunk[0]?.itemCount, 2);
+    assert.deepEqual(pruneDropLinksForItems(shrunk, ['alb_v2', 'alb_v1']), []);
+
+    await deleteLocalDropKey(result.dropLink.token);
   });
 });

@@ -10,12 +10,29 @@ export function scrubSentryEvent<
   T extends {
     message?: string;
     transaction?: string;
+    extra?: Record<string, unknown>;
     exception?: { values?: Array<{ value?: string }> };
-    request?: { url?: string; headers?: Record<string, string> };
+    request?: { url?: string; headers?: Record<string, string>; data?: unknown };
     breadcrumbs?: Array<{ data?: Record<string, unknown>; message?: string }>;
     spans?: Array<{ description?: string; data?: Record<string, unknown> }>;
   },
 >(event: T): T {
+  const redactSensitiveKeys = (obj: Record<string, unknown> | undefined) => {
+    if (!obj) return;
+    for (const key of Object.keys(obj)) {
+      const lower = key.toLowerCase();
+      if (
+        lower === 'passcode' ||
+        lower === 'urlsecret' ||
+        lower === 'dropkey' ||
+        lower === 'passcodewrappedkey'
+      ) {
+        obj[key] = '[REDACTED_SECRET]';
+      } else if (typeof obj[key] === 'string') {
+        obj[key] = scrubE2eeUrl(obj[key]);
+      }
+    }
+  };
   if (typeof event.message === 'string') {
     event.message = scrubE2eeUrl(event.message);
   }
@@ -31,6 +48,9 @@ export function scrubSentryEvent<
   }
   if (event.request?.url) {
     event.request.url = scrubE2eeUrl(event.request.url);
+  }
+  if (event.extra) {
+    redactSensitiveKeys(event.extra);
   }
   if (event.request?.headers) {
     for (const headerKey of Object.keys(event.request.headers)) {

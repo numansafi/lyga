@@ -107,15 +107,36 @@ export type DropLinkExpiry = '1h' | '24h' | '7d' | 'never';
 
 export type DropLinkExpiryInput = DropLinkExpiry | { customSeconds: number };
 
+export type DropLinkKind = FeedItemKind | 'album';
+
 export const MIN_DROP_CUSTOM_SECONDS = 60;
 export const MAX_DROP_CUSTOM_SECONDS = 365 * 24 * 60 * 60;
+
+export interface DropLinkItemRecord {
+  drop_link_id: string;
+  item_id: string;
+  position: number;
+  blob_key: string | null;
+  owns_blob: boolean;
+  format_version: 0 | 1 | 2;
+  chunk_count: number;
+  size_bytes: number;
+}
+
+export interface DropLinkItemPublicInfo {
+  index: number;
+  formatVersion: 0 | 1 | 2;
+  sizeBytes: number;
+  chunkCount: number;
+  hasBlob: boolean;
+}
 
 export interface DropLinkRecord {
   id: string;
   workspace_id: string;
-  item_id: string;
+  item_id: string | null;
   token: string;
-  kind: FeedItemKind;
+  kind: DropLinkKind;
   format_version: 0 | 1 | 2;
   encrypted_meta: string;
   encrypted_body: string | null;
@@ -124,6 +145,11 @@ export interface DropLinkRecord {
   size_bytes: number;
   chunk_count: number;
   download_count: number;
+  max_downloads?: number | null;
+  passcode_wrapped_key?: string | null;
+  album_manifest?: string | null;
+  item_count?: number;
+  items?: DropLinkItemRecord[];
   expires_at: string | null;
   revoked_at: string | null;
   created_at: string;
@@ -131,20 +157,24 @@ export interface DropLinkRecord {
 
 export interface DropLinkSummary {
   id: string;
-  itemId: string;
+  itemId: string | null;
+  itemIds?: string[];
   token: string;
-  kind: FeedItemKind;
+  kind: DropLinkKind;
   formatVersion: 0 | 1 | 2;
   encryptedMeta: string;
   sizeBytes: number;
   downloadCount: number;
+  maxDownloads?: number | null;
+  hasPasscode?: boolean;
+  itemCount?: number;
   expiresAt: string | null;
   createdAt: string;
 }
 
 export interface DropLinkPublicPayload {
   token: string;
-  kind: FeedItemKind;
+  kind: DropLinkKind;
   formatVersion: 0 | 1 | 2;
   encryptedMeta: string;
   encryptedBody: string | null;
@@ -152,4 +182,11 @@ export interface DropLinkPublicPayload {
   chunkCount: number;
   expiresAt: string | null;
   downloadCount: number;
+  maxDownloads: number | null;
+  hasPasscode: boolean;
+  passcodeWrappedKey: string | null;
+  itemCount: number;
+  isAlbum: boolean;
+  albumManifest: string | null;
+  items?: DropLinkItemPublicInfo[];
 }

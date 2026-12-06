@@ -79,6 +79,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     onBulkSaveToFolder,
     onBulkDownload,
     onBulkExportZip,
+    onBulkShareAlbum,
     onBulkDelete,
     onEditItem,
     onDeleteItem,
@@ -434,6 +435,16 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                 >
                   <FileArchive size={13} />
                   <span>{exportingZip ? 'Zipping…' : 'Save ZIP'}</span>
+                </button>
+              )}
+              {selectedIds.length >= 2 && onBulkShareAlbum && (
+                <button
+                  type="button"
+                  className={styles.previewBtn}
+                  onClick={onBulkShareAlbum}
+                >
+                  <Share2 size={13} />
+                  <span>{filter === 'media' ? 'Share album' : 'Share link'}</span>
                 </button>
               )}
               <button

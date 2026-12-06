@@ -16,7 +16,7 @@ import { buildZipBlobAsync, sanitizeZipSegment, type ZipEntryInput } from './zip
 
 const ZIP_FETCH_CONCURRENCY = 3;
 
-async function mapWithConcurrency<T, R>(
+export async function mapWithConcurrency<T, R>(
   items: readonly T[],
   limit: number,
   worker: (item: T, index: number) => Promise<R>

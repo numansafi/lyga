@@ -10,7 +10,7 @@ import {
   type DropLinkSummary,
   type FeedItemRecord,
 } from './constants.ts';
-import { getPublicDropLink } from './drop-link-store.ts';
+import { getPublicDropLink, revokeDropLink } from './drop-link-store.ts';
 import {
   handleCreateDropLink,
   handleListDropLinks,
@@ -19,6 +19,7 @@ import {
   handleRevokeDropLink,
   handleUpdateDropLink,
   isWorkspaceDropBlobKey,
+  makeDropAlbumBlobKey,
   makeDropBlobKey,
   parseDropExpiryInput,
 } from './drop-links-service.ts';
@@ -124,36 +125,99 @@ describe('drop-links-service', () => {
     }
   });
 
-  it('rejects Starter (free) workspace on upload-url and create with 403 pro_required', async () => {
-    const prepRes = await handlePrepareDropUpload(session, { sizeBytes: 1024 });
-    assert.equal(prepRes.status, 403);
-    assert.deepEqual(await prepRes.json(), {
-      error: 'Upgrade to Lyga Pro to share encrypted Drop Links.',
-      code: 'pro_required',
-    });
-
-    const createRes = await handleCreateDropLink(session, {
+  it('Starter Free allows 1 active 24h single-item Drop Link and blocks 2nd link / Pro features with 403 pro_required', async () => {
+    // Pro-only features blocked upfront for Starter
+    const expiry7dRes = await handleCreateDropLink(session, {
       itemId: v2Item.id,
       expiry: '7d',
       formatVersion: 2,
       encryptedMeta: 'v2:drop-meta',
     });
-    assert.equal(createRes.status, 403);
-    assert.deepEqual(await createRes.json(), {
-      error: 'Upgrade to Lyga Pro to share encrypted Drop Links.',
-      code: 'pro_required',
-    });
+    assert.equal(expiry7dRes.status, 403);
+    const expiry7dBody = (await expiry7dRes.json()) as { code?: string; proReason?: string };
+    assert.equal(expiry7dBody.code, 'pro_required');
+    assert.equal(expiry7dBody.proReason, 'free_expiry_cap');
 
-    const putRes = await handlePutLocalDropBlob(
+    const burnFreeRes = await handleCreateDropLink(session, {
+      itemId: v1Item.id,
+      expiry: '24h',
+      formatVersion: 1,
+      maxDownloads: 1,
+      encryptedMeta: 'v2:drop-meta',
+    });
+    assert.equal(burnFreeRes.status, 403);
+    assert.equal(((await burnFreeRes.json()) as { proReason?: string }).proReason, 'free_burn');
+
+    const passcodeFreeRes = await handleCreateDropLink(session, {
+      itemId: textItem.id,
+      expiry: '24h',
+      formatVersion: 0,
+      passcodeWrappedKey: 'v1:salt:iv:ct',
+      encryptedMeta: 'v2:meta',
+      encryptedBody: 'v2:body',
+    });
+    assert.equal(passcodeFreeRes.status, 403);
+    assert.equal(((await passcodeFreeRes.json()) as { proReason?: string }).proReason, 'free_passcode');
+
+    const albumFreeRes = await handleCreateDropLink(session, {
+      token: 'free_album_token_123456',
+      expiry: '24h',
+      encryptedMeta: 'v2:meta',
+      albumManifest: 'v2:manifest',
+      items: [
+        { itemId: v2Item.id, formatVersion: 2 },
+        { itemId: textItem.id, formatVersion: 0 },
+      ],
+    });
+    assert.equal(albumFreeRes.status, 403);
+    assert.equal(((await albumFreeRes.json()) as { proReason?: string }).proReason, 'free_album');
+
+    // Starter Free creates its 1 allowed active 24h link (including v1 upload!)
+    const prepFreeRes = await handlePrepareDropUpload(session, { sizeBytes: 1024 });
+    assert.equal(prepFreeRes.status, 200);
+    const prepFree = (await prepFreeRes.json()) as { token: string; blobKey: string };
+    const putFreeRes = await handlePutLocalDropBlob(
       session,
-      makeDropBlobKey(session.workspaceId, 'validtoken1234567890'),
+      prepFree.blobKey,
       new Uint8Array([1, 2, 3])
     );
-    assert.equal(putRes.status, 403);
-    assert.deepEqual(await putRes.json(), {
-      error: 'Upgrade to Lyga Pro to share encrypted Drop Links.',
-      code: 'pro_required',
+    assert.equal(putFreeRes.status, 200);
+
+    const firstFreeRes = await handleCreateDropLink(session, {
+      itemId: v1Item.id,
+      token: prepFree.token,
+      expiry: '24h',
+      formatVersion: 1,
+      encryptedMeta: 'v2:free-taste',
+      dropBlobKey: prepFree.blobKey,
     });
+    assert.equal(firstFreeRes.status, 201);
+    const { dropLink: freeTasteLink } = (await firstFreeRes.json()) as {
+      dropLink: DropLinkSummary;
+    };
+
+    // 2nd active Drop Link & 2nd upload prepare are blocked on Free with free_active_limit
+    const secondPrepRes = await handlePrepareDropUpload(session, { sizeBytes: 1024 });
+    assert.equal(secondPrepRes.status, 403);
+    assert.equal(
+      ((await secondPrepRes.json()) as { proReason?: string }).proReason,
+      'free_active_limit'
+    );
+
+    const secondCreateRes = await handleCreateDropLink(session, {
+      itemId: textItem.id,
+      expiry: '1h',
+      formatVersion: 0,
+      encryptedMeta: 'v2:second-free',
+      encryptedBody: 'v2:body',
+    });
+    assert.equal(secondCreateRes.status, 403);
+    const secondErr = (await secondCreateRes.json()) as { code?: string; proReason?: string };
+    assert.equal(secondErr.code, 'pro_required');
+    assert.equal(secondErr.proReason, 'free_active_limit');
+
+    // Clean up Starter taste link so Pro tests start fresh
+    await revokeDropLink(session.workspaceId, freeTasteLink.id);
   });
 
   it('upgrades to pro, creates a v2 Drop Link using item blob_key (ownsBlob=false), and lists it', async () => {
@@ -406,5 +470,159 @@ describe('drop-links-service', () => {
     await setWorkspacePlan(session.workspaceId, { plan: 'free' });
     const freeUpdate = await handleUpdateDropLink(session, dropLink.id, { expiry: 'never' });
     assert.equal(freeUpdate.status, 403);
+    const free1hUpdate = await handleUpdateDropLink(session, dropLink.id, { expiry: '1h' });
+    assert.equal(free1hUpdate.status, 200);
+
+    await revokeDropLink(session.workspaceId, dropLink.id);
+  });
+
+  it('Pro creates album Drop Link (v2 + v1 + v0) with burn cap & passcode, and revoke cleans only owned album blobs', async () => {
+    await setWorkspacePlan(session.workspaceId, { plan: 'pro' });
+    const albumToken = 'pro_album_tok_12345678';
+
+    const prepV1 = await handlePrepareDropUpload(session, {
+      sizeBytes: 256,
+      token: albumToken,
+      itemIndex: 1,
+    });
+    assert.equal(prepV1.status, 200);
+    const prepJson = (await prepV1.json()) as { token: string; blobKey: string };
+    assert.equal(prepJson.blobKey, makeDropAlbumBlobKey(session.workspaceId, albumToken, 1));
+
+    const putRes = await handlePutLocalDropBlob(
+      session,
+      prepJson.blobKey,
+      new Uint8Array([99, 98, 97, 96])
+    );
+    assert.equal(putRes.status, 200);
+
+    const albumRes = await handleCreateDropLink(session, {
+      token: albumToken,
+      expiry: '7d',
+      maxDownloads: 3,
+      passcodeWrappedKey: 'v1:c2FsdDEyMzQ1Njc4OTA:aXYxMjM0NTY3ODkw:Y2lwaGVydGV4dDEyMzQ1Njc4OTA',
+      encryptedMeta: 'v2:album-meta-enc',
+      albumManifest: 'v2:album-manifest-enc',
+      items: [
+        { itemId: v2Item.id, formatVersion: 2 },
+        { itemId: v1Item.id, formatVersion: 1, dropBlobKey: prepJson.blobKey },
+        { itemId: textItem.id, formatVersion: 0 },
+      ],
+    });
+    assert.equal(albumRes.status, 201);
+    const { dropLink } = (await albumRes.json()) as { dropLink: DropLinkSummary };
+    assert.equal(dropLink.kind, 'album');
+    assert.equal(dropLink.itemId, null);
+    assert.equal(dropLink.itemCount, 3);
+    assert.deepEqual(dropLink.itemIds, [v2Item.id, v1Item.id, textItem.id]);
+    assert.equal(dropLink.maxDownloads, 3);
+    assert.equal(dropLink.hasPasscode, true);
+
+    // Duplicate itemId in album rejected with 400
+    const dupRes = await handleCreateDropLink(session, {
+      token: 'pro_album_dup_12345678',
+      expiry: '7d',
+      encryptedMeta: 'v2:m',
+      albumManifest: 'v2:man',
+      items: [
+        { itemId: v2Item.id, formatVersion: 2 },
+        { itemId: v2Item.id, formatVersion: 2 },
+      ],
+    });
+    assert.equal(dupRes.status, 400);
+
+    // Revoke deletes owned album v1 blob while preserving v2 workspace blob
+    assert.notEqual(await getBlobByteLength(prepJson.blobKey), null);
+    const revokeRes = await handleRevokeDropLink(session, dropLink.id);
+    assert.equal(revokeRes.status, 200);
+    assert.equal(await getBlobByteLength(prepJson.blobKey), null);
+    assert.notEqual(await getBlobByteLength(v2BlobKey), null);
+  });
+
+  it('enforces free_size_cap, 50-item album cap, cross-workspace album item isolation, and input validation', async () => {
+    // Seed a 300 MB item while on Pro, then downgrade to Free (tests 250 MB Free Drop Link cap)
+    await setWorkspacePlan(session.workspaceId, { plan: 'pro' });
+    const bigBlobKey = makeWorkspaceBlobKey(session.workspaceId);
+    await saveLocalBlob(bigBlobKey, new Uint8Array([1, 2, 3, 4]));
+    const bigItemRes = await addFeedItem({
+      workspaceId: session.workspaceId,
+      deviceId: session.deviceId,
+      kind: 'file',
+      encryptedMeta: 'v2:big',
+      encryptedBody: null,
+      blobKey: bigBlobKey,
+      sizeBytes: 300 * 1024 * 1024,
+      chunkCount: 60,
+    });
+    assert.equal(bigItemRes.ok, true);
+    if (!bigItemRes.ok) throw new Error('Seed big item failed');
+
+    await setWorkspacePlan(session.workspaceId, { plan: 'free' });
+    const freeSizeRes = await handleCreateDropLink(session, {
+      itemId: bigItemRes.item.id,
+      expiry: '24h',
+      formatVersion: 2,
+      encryptedMeta: 'v2:big-meta',
+    });
+    assert.equal(freeSizeRes.status, 403);
+    assert.equal(((await freeSizeRes.json()) as { proReason?: string }).proReason, 'free_size_cap');
+
+    // Re-upgrade to Pro to validate album boundaries and invalid inputs
+    await setWorkspacePlan(session.workspaceId, { plan: 'pro' });
+
+    // > 50 album items rejected with 400
+    const tooManyRes = await handleCreateDropLink(session, {
+      token: 'pro_alb_51_1234567890',
+      expiry: '7d',
+      encryptedMeta: 'v2:m',
+      albumManifest: 'v2:man',
+      items: Array.from({ length: 51 }, () => ({ itemId: v2Item.id, formatVersion: 2 })),
+    });
+    assert.equal(tooManyRes.status, 400);
+
+    // Cross-workspace itemId injection inside album rejected with 404
+    const otherItemRes = await addFeedItem({
+      workspaceId: otherSession.workspaceId,
+      deviceId: otherSession.deviceId,
+      kind: 'text',
+      encryptedMeta: 'v2:other',
+      encryptedBody: 'v2:body',
+      blobKey: null,
+      sizeBytes: 10,
+      chunkCount: 1,
+    });
+    assert.equal(otherItemRes.ok, true);
+    if (!otherItemRes.ok) throw new Error('Seed other ws item failed');
+
+    const crossWsAlbum = await handleCreateDropLink(session, {
+      token: 'pro_alb_cross_1234567',
+      expiry: '7d',
+      encryptedMeta: 'v2:m',
+      albumManifest: 'v2:man',
+      items: [
+        { itemId: v2Item.id, formatVersion: 0 },
+        { itemId: otherItemRes.item.id, formatVersion: 0 },
+      ],
+    });
+    assert.equal(crossWsAlbum.status, 404);
+
+    // Invalid maxDownloads (0 / 10001) and malformed passcodeWrappedKey rejected with 400
+    for (const badMax of [0, 10001]) {
+      const res = await handleCreateDropLink(session, {
+        itemId: v2Item.id,
+        expiry: '7d',
+        formatVersion: 2,
+        maxDownloads: badMax,
+      });
+      assert.equal(res.status, 400);
+    }
+
+    const badPassRes = await handleCreateDropLink(session, {
+      itemId: v2Item.id,
+      expiry: '7d',
+      formatVersion: 2,
+      passcodeWrappedKey: 'not-a-valid-wrapped-envelope',
+    });
+    assert.equal(badPassRes.status, 400);
   });
 });
