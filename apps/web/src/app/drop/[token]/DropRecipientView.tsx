@@ -953,16 +953,16 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
               ? 'Download limit reached'
               : 'Link expired or revoked',
             state.reason === 'limit_reached'
-              ? 'This one-time or limited drop link has reached its maximum downloads. Ask the sender to share a new link.'
-              : 'This drop link is no longer available. Ask the sender to create a new one.',
+              ? 'This one-time or limited share link has reached its maximum downloads. Ask the sender to share a new link.'
+              : 'This share link is no longer available. Ask the sender to create a new one.',
             'error'
           )}
 
         {state.status === 'not_found' &&
           renderStatusCard(
             <AlertCircle size={22} />,
-            'Drop link not found',
-            "We couldn't find this drop link. Check the URL or ask the sender to share it again.",
+            'Share link not found',
+            "We couldn't find this share link. Check the URL or ask the sender to share it again.",
             'error'
           )}
 

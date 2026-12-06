@@ -290,7 +290,7 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: /Security/i }).click();
     await dialog.getByRole('switch', { name: 'Require passcode to unlock link' }).click();
-    await dialog.getByLabel('Drop link passcode').fill(passcode);
+    await dialog.getByLabel('Share link passcode').fill(passcode);
     await dialog.getByRole('button', { name: 'Create & copy link' }).click();
 
     const urlDisplay = dialog.getByLabel('Shareable encrypted link');
@@ -520,7 +520,7 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
     await dialog.getByRole('button', { name: /Security/i }).click();
     await dialog.getByRole('switch', { name: 'Require passcode to unlock link' }).click();
 
-    const passInput = dialog.getByLabel('Drop link passcode');
+    const passInput = dialog.getByLabel('Share link passcode');
     await expect(passInput).toBeVisible();
     const passFontSize = await passInput.evaluate((el) =>
       parseFloat(getComputedStyle(el).fontSize)

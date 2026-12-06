@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Button, Loader } from '@mantine/core';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { AlertCircle, Check, Lock } from 'lucide-react';
+import { getWorkspacePath } from '@/lib/hosts';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import loginStyles from '../../login/Login.module.css';
 import styles from './Callback.module.css';
@@ -99,7 +100,7 @@ export default function AuthCallbackPage() {
         const safeNext =
           nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
             ? nextParam
-            : '/app';
+            : getWorkspacePath();
         router.replace(safeNext);
       } catch {
         if (active) setErrorMsg('Unable to finish sign-in. Please try again.');

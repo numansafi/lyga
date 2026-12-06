@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Mail, QrCode } from 'lucide-react';
 import { validateAuthEmail } from '@/lib/email-validation';
+import { getWorkspacePath } from '@/lib/hosts';
 import {
   generateWorkspaceKey,
   unwrapWorkspaceKey,
@@ -77,7 +78,7 @@ export default function LoginPage() {
     sharedDevice,
     onApproved: () => {
       setQrPaired(true);
-      redirectTimerRef.current = window.setTimeout(() => router.replace('/app'), 320);
+      redirectTimerRef.current = window.setTimeout(() => router.replace(getWorkspacePath()), 320);
     },
     onError: (msg) => {
       if (msg.includes('2 paired devices')) {
@@ -134,7 +135,8 @@ export default function LoginPage() {
   }, []);
 
   useEffect(() => {
-    router.prefetch('/app');
+    const workspacePath = getWorkspacePath();
+    router.prefetch(workspacePath);
     let active = true;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 8000);
@@ -142,7 +144,7 @@ export default function LoginPage() {
       .then((res) => {
         if (!active) return;
         if (res.ok) {
-          router.replace('/app');
+          router.replace(workspacePath);
         }
       })
       .catch(() => {
@@ -226,7 +228,7 @@ export default function LoginPage() {
     if (passwordForWrap) {
       await syncWrappedKeyForPasswordAuth(passwordForWrap);
     }
-    router.replace('/app');
+    router.replace(getWorkspacePath());
   };
 
   const handleDevLogin = async (e: React.FormEvent) => {
@@ -255,7 +257,7 @@ export default function LoginPage() {
         return;
       }
       redirecting = true;
-      router.replace('/app');
+      router.replace(getWorkspacePath());
     } catch {
       setErrorMsg('Unable to reach sign-in service.');
     } finally {

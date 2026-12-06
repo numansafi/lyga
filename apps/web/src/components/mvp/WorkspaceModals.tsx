@@ -549,7 +549,7 @@ export function ProUpgradeModal({
         </div>
 
         <p className={styles.proAnchorNote}>
-          5 GB files, 100 GB permanent vault, 5 devices, Drop Links, and 1-click HEIC → JPG photo conversion.
+          5 GB files, 100 GB permanent vault, 5 devices, encrypted share links, and 1-click HEIC → JPG photo conversion.
         </p>
 
         <button

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, Loader } from '@mantine/core';
 import { Lock } from 'lucide-react';
+import { getWorkspacePath } from '@/lib/hosts';
 import { importWorkspaceKey } from '@/lib/mvp/crypto';
 import {
   detectDeviceName,
@@ -87,7 +88,7 @@ export default function PairPage() {
         setSharedDeviceMode(false);
         await saveWorkspaceKey(data.workspaceId, wmk);
         if (!active) return;
-        router.replace('/app');
+        router.replace(getWorkspacePath());
       } catch {
         if (!active) return;
         setStatus('error');
