@@ -153,38 +153,87 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
               Only your paired devices can unlock this chat
             </span>
           </div>
-          <div className={styles.emptyThread}>
-            <div className={styles.emptyIcon} aria-hidden="true">
-              <Send size={18} />
-            </div>
-            <h2 className={styles.emptyTitle}>Your encrypted thread is ready</h2>
-            <p className={styles.emptyCopy}>
-              Send a note, link, code snippet, or drag a 4K video anywhere here. Everything arrives
-              encrypted at full original quality.
-            </p>
-            {(onTriggerUpload || onTriggerPair) && (
-              <div className={styles.emptyActions}>
-                {onTriggerUpload && (
-                  <button
-                    type="button"
-                    className={`${styles.emptyActionBtn} ${styles.emptyActionPrimary}`}
-                    onClick={onTriggerUpload}
+          {(() => {
+            const hasPairedSecondDevice = activeDevices.length >= 2;
+            return (
+              <div className={styles.emptyThread}>
+                <div className={styles.emptyIcon} aria-hidden="true">
+                  <Send size={18} />
+                </div>
+                <h2 className={styles.emptyTitle}>Your encrypted thread is ready</h2>
+                <p className={styles.emptyCopy}>
+                  {hasPairedSecondDevice
+                    ? 'Send a note, link, code snippet, or drag a 4K video anywhere here. Everything arrives encrypted at full original quality.'
+                    : 'Pair your second device once, then drop 4K videos, photos, links, or notes at full original quality.'}
+                </p>
+                <ol className={styles.emptySteps} aria-label="Getting started">
+                  <li className={`${styles.emptyStep} ${styles.emptyStepDone}`}>
+                    <span className={styles.emptyStepBadge} aria-hidden="true">
+                      <Check size={11} strokeWidth={3} />
+                    </span>
+                    <span className={styles.emptyStepText}>Workspace encrypted &amp; ready</span>
+                  </li>
+                  <li
+                    className={`${styles.emptyStep} ${
+                      hasPairedSecondDevice ? styles.emptyStepDone : styles.emptyStepActive
+                    }`}
                   >
-                    Upload a file
-                  </button>
-                )}
-                {onTriggerPair && activeDevices.length < 2 && (
-                  <button
-                    type="button"
-                    className={`${styles.emptyActionBtn} ${showQr ? styles.emptyPairMobileOnly : ''}`}
-                    onClick={onTriggerPair}
+                    <span className={styles.emptyStepBadge} aria-hidden="true">
+                      {hasPairedSecondDevice ? <Check size={11} strokeWidth={3} /> : '2'}
+                    </span>
+                    <span className={styles.emptyStepText}>
+                      <span>Connect your phone or computer</span>
+                      {!hasPairedSecondDevice && (
+                        <span className={styles.emptyStepHint}>
+                          {showQr
+                            ? 'Scan the QR code on the right to link'
+                            : 'Tap Pair another device below to scan'}
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                  <li
+                    className={`${styles.emptyStep} ${
+                      hasPairedSecondDevice ? styles.emptyStepActive : ''
+                    }`}
                   >
-                    Pair another device
-                  </button>
+                    <span className={styles.emptyStepBadge} aria-hidden="true">
+                      3
+                    </span>
+                    <span className={styles.emptyStepText}>
+                      Drop your first photo, video, or note
+                    </span>
+                  </li>
+                </ol>
+                {(onTriggerUpload || onTriggerPair) && (
+                  <div className={styles.emptyActions}>
+                    {onTriggerPair && !hasPairedSecondDevice && (
+                      <button
+                        type="button"
+                        className={`${styles.emptyActionBtn} ${styles.emptyActionPrimary} ${
+                          showQr ? styles.emptyPairMobileOnly : ''
+                        }`}
+                        onClick={onTriggerPair}
+                      >
+                        Pair another device
+                      </button>
+                    )}
+                    {onTriggerUpload && (
+                      <button
+                        type="button"
+                        className={`${styles.emptyActionBtn} ${
+                          hasPairedSecondDevice ? styles.emptyActionPrimary : ''
+                        }`}
+                        onClick={onTriggerUpload}
+                      >
+                        Upload a file
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
+            );
+          })()}
         </>
       ) : (
         <div ref={streamWrapRef} className={styles.streamFadeIn}>
@@ -492,6 +541,23 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   const snappedOffset = isSwiped ? (isSelf ? -activeTrayWidth : activeTrayWidth) : 0;
   const isTrayVisible = isSwiped;
 
+  const mobileMoreBtn = (
+    <button
+      type="button"
+      className={`${styles.mobileBubbleMoreBtn} ${
+        isSwiped ? styles.mobileBubbleMoreBtnActive : ''
+      }`}
+      aria-label="Show message actions"
+      aria-expanded={isSwiped}
+      onClick={(e) => {
+        e.stopPropagation();
+        setSelectedBubbleId((curr) => (curr === item.raw.id ? null : item.raw.id));
+      }}
+    >
+      <MoreHorizontal size={15} aria-hidden="true" />
+    </button>
+  );
+
   const hoverActions = (
     <div className={styles.bubbleHoverActions}>
       <button
@@ -756,6 +822,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
         >
           <div className={styles.bubbleCluster}>
             {isSelf && hoverActions}
+            {isSelf && mobileMoreBtn}
 
             <div
               className={`${isSelf ? styles.bubbleOut : `${styles.bubbleIn} ${peerClass}`} ${
@@ -969,6 +1036,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                   );
                 })()}
             </div>
+            {!isSelf && mobileMoreBtn}
             {!isSelf && hoverActions}
           </div>
         </div>

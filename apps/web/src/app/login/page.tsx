@@ -58,12 +58,9 @@ export default function LoginPage() {
   const supabase = getSupabaseBrowser();
   const [isSignUp, setIsSignUp] = useState(false);
   const [pendingConfirmEmail, setPendingConfirmEmail] = useState<string | null>(null);
-  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [secondaryLoading, setSecondaryLoading] = useState(false);
   const [sharedDevice, setSharedDevice] = useState(false);
@@ -73,8 +70,9 @@ export default function LoginPage() {
   const [qrError, setQrError] = useState<string | null>(null);
   const [qrPaired, setQrPaired] = useState(false);
   const redirectTimerRef = useRef<number | null>(null);
+  const showQrPanel = Boolean(!isSignUp && !pendingConfirmEmail);
   const { qrUrl, qrExpired, startQrSession } = useQrLoginSession({
-    enabled: isDesktopQr,
+    enabled: isDesktopQr && showQrPanel,
     sharedDevice,
     onApproved: () => {
       setQrPaired(true);
@@ -90,17 +88,13 @@ export default function LoginPage() {
     },
   });
   const [fieldErrors, setFieldErrors] = useState<{
-    name?: string;
     email?: string;
     password?: string;
-    confirmPassword?: string;
   }>({});
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [requestedPlan, setRequestedPlan] = useState<'free' | 'pro' | null>(null);
-  const nameInputRef = useRef<HTMLInputElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
-  const confirmPasswordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -112,6 +106,8 @@ export default function LoginPage() {
       setInfoMsg('This device was disconnected from the workspace.');
     } else if (params.get('confirmed') === '1') {
       setInfoMsg('Email confirmed! Sign in with your password to unlock your workspace.');
+    } else if (params.get('mode') === 'signup') {
+      setIsSignUp(true);
     }
 
     const mediaQuery = window.matchMedia('(min-width: 761px)');
@@ -328,36 +324,24 @@ export default function LoginPage() {
     setInfoMsg(null);
     const check = validateAuthEmail(email);
     const nextErrors: {
-      name?: string;
       email?: string;
       password?: string;
-      confirmPassword?: string;
     } = {};
-    if (isSignUp && !fullName.trim()) {
-      nextErrors.name = 'Please enter your name.';
-    }
     if (!check.valid) {
       nextErrors.email = check.error ?? 'Please enter a valid email address.';
     }
     if (isSignUp) {
       const pwError = validateSignUpPassword(password);
       if (pwError) nextErrors.password = pwError;
-      if (confirmPassword !== password) {
-        nextErrors.confirmPassword = 'Passwords do not match.';
-      }
     } else if (password.length < 6) {
       nextErrors.password = 'Password must be at least 6 characters.';
     }
-    if (nextErrors.name || nextErrors.email || nextErrors.password || nextErrors.confirmPassword) {
+    if (nextErrors.email || nextErrors.password) {
       setFieldErrors(nextErrors);
-      if (nextErrors.name) {
-        nameInputRef.current?.focus();
-      } else if (nextErrors.email) {
+      if (nextErrors.email) {
         emailInputRef.current?.focus();
-      } else if (nextErrors.password) {
-        passwordInputRef.current?.focus();
       } else {
-        confirmPasswordRef.current?.focus();
+        passwordInputRef.current?.focus();
       }
       return;
     }
@@ -371,7 +355,6 @@ export default function LoginPage() {
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/auth/callback`,
-            data: { full_name: fullName.trim() },
           },
         });
         if (error) {
@@ -384,16 +367,13 @@ export default function LoginPage() {
         } else if (data.user?.identities && data.user.identities.length === 0) {
           setIsSignUp(false);
           setPassword('');
-          setConfirmPassword('');
           setErrorMsg('An account with this email already exists. Sign in instead.');
         } else {
           if (data.session) {
             await supabase.auth.signOut().catch(() => undefined);
           }
           setIsSignUp(false);
-          setFullName('');
           setPassword('');
-          setConfirmPassword('');
           setPendingConfirmEmail(check.normalized);
         }
       } else {
@@ -427,7 +407,7 @@ export default function LoginPage() {
           <span>{infoMsg}</span>
         </div>
       )}
-      <div className={styles.shell}>
+      <div className={`${styles.shell} ${!showQrPanel ? styles.shellSingle : ''}`}>
         <div className={styles.card}>
           <div className={styles.topRow}>
             <Link href="/" className={styles.brand} aria-label="LYGA — Back to home">
@@ -531,35 +511,6 @@ export default function LoginPage() {
                 noValidate
                 onSubmit={(e) => void handlePasswordAuth(e)}
               >
-                {isSignUp && (
-                  <div className={styles.fieldGroup}>
-                    <label htmlFor="login-name" className={styles.label}>
-                      Name
-                    </label>
-                    <input
-                      id="login-name"
-                      ref={nameInputRef}
-                      type="text"
-                      autoComplete="name"
-                      aria-invalid={Boolean(fieldErrors.name)}
-                      aria-describedby={fieldErrors.name ? 'login-name-error' : undefined}
-                      className={`${styles.input} ${fieldErrors.name ? styles.inputError : ''}`}
-                      placeholder="Your name"
-                      value={fullName}
-                      onChange={(e) => {
-                        setFullName(e.currentTarget.value);
-                        if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
-                        if (errorMsg) setErrorMsg(null);
-                      }}
-                      required
-                    />
-                    {fieldErrors.name && (
-                      <p id="login-name-error" className={styles.fieldError} role="alert">
-                        {fieldErrors.name}
-                      </p>
-                    )}
-                  </div>
-                )}
                 <AuthEmailField
                   id="login-password-email"
                   inputRef={emailInputRef}
@@ -650,55 +601,6 @@ export default function LoginPage() {
                     )
                   ) : null}
                 </div>
-                {isSignUp && (
-                  <div className={styles.fieldGroup}>
-                    <label htmlFor="login-confirm-password" className={styles.label}>
-                      Confirm password
-                    </label>
-                    <div className={styles.passwordWrap}>
-                      <input
-                        id="login-confirm-password"
-                        ref={confirmPasswordRef}
-                        type={showConfirmPassword ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        aria-invalid={Boolean(fieldErrors.confirmPassword)}
-                        aria-describedby={
-                          fieldErrors.confirmPassword ? 'login-confirm-password-error' : undefined
-                        }
-                        className={`${styles.input} ${styles.passwordInput} ${fieldErrors.confirmPassword ? styles.inputError : ''}`}
-                        placeholder="Re-enter your password"
-                        minLength={8}
-                        value={confirmPassword}
-                        onChange={(e) => {
-                          setConfirmPassword(e.currentTarget.value);
-                          if (fieldErrors.confirmPassword) {
-                            setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-                          }
-                          if (errorMsg) setErrorMsg(null);
-                        }}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className={styles.eyeBtn}
-                        aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                        aria-pressed={showConfirmPassword}
-                        onClick={() => setShowConfirmPassword((v) => !v)}
-                      >
-                        {showConfirmPassword ? (
-                          <EyeOff size={16} aria-hidden="true" />
-                        ) : (
-                          <Eye size={16} aria-hidden="true" />
-                        )}
-                      </button>
-                    </div>
-                    {fieldErrors.confirmPassword && (
-                      <p id="login-confirm-password-error" className={styles.fieldError} role="alert">
-                        {fieldErrors.confirmPassword}
-                      </p>
-                    )}
-                  </div>
-                )}
                 {!isSignUp && (
                   <SharedDeviceToggle checked={sharedDevice} onChange={setSharedDevice} />
                 )}
@@ -718,7 +620,7 @@ export default function LoginPage() {
                     onClick={() => setScannerOpen(true)}
                   >
                     <QrCode size={15} aria-hidden="true" />
-                    <span>Scan QR from your computer</span>
+                    <span>Scan QR from signed-in computer</span>
                   </button>
                 )}
                 <div className={styles.authSwitchRow}>
@@ -731,12 +633,9 @@ export default function LoginPage() {
                     disabled={loading}
                     onClick={() => {
                       setIsSignUp((v) => !v);
-                      setFullName('');
                       setEmail('');
                       setPassword('');
-                      setConfirmPassword('');
                       setShowPassword(false);
-                      setShowConfirmPassword(false);
                       setErrorMsg(null);
                       setInfoMsg(null);
                       setFieldErrors({});
@@ -785,17 +684,19 @@ export default function LoginPage() {
 
         </div>
 
-        <QrUnlockPanel
-          qrUrl={qrUrl}
-          qrExpired={qrExpired}
-          qrError={qrError}
-          qrPaired={qrPaired}
-          onRetry={() => {
-            setQrError(null);
-            setErrorMsg(null);
-            void startQrSession();
-          }}
-        />
+        {showQrPanel && (
+          <QrUnlockPanel
+            qrUrl={qrUrl}
+            qrExpired={qrExpired}
+            qrError={qrError}
+            qrPaired={qrPaired}
+            onRetry={() => {
+              setQrError(null);
+              setErrorMsg(null);
+              void startQrSession();
+            }}
+          />
+        )}
       </div>
     </main>
   );

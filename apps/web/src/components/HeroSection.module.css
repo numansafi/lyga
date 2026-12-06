@@ -15,10 +15,12 @@
   max-width: 1040px;
   min-height: 440px;
   margin: 0 auto;
-  padding: 104px 24px 96px;
+  padding: 76px 24px 72px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 40px;
 }
 
 .orbitStage {

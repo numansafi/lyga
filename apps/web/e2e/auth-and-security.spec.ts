@@ -58,6 +58,15 @@ test.describe('Auth Guards & E2EE Key Discipline', () => {
         () => document.documentElement.scrollWidth > window.innerWidth
       );
       expect(overflow).toBe(false);
+
+      await page.goto('/login?mode=signup');
+      await page.waitForLoadState('domcontentloaded');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByText(/Scan with your phone/i)).toHaveCount(0);
+      const signupOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+      );
+      expect(signupOverflow).toBe(false);
     }
 
     expect(leakedFragments).toEqual([]);

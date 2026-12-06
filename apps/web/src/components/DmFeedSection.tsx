@@ -187,7 +187,7 @@ export function DmFeedSection() {
 
   const onSelectPlan = (plan: PlanTier) => {
     trackEvent('cta_clicked', { plan });
-    const target = getAppEntryHref(`/login?plan=${plan}`);
+    const target = getAppEntryHref(`/login?mode=signup&plan=${plan}`);
     if (target.startsWith('http://') || target.startsWith('https://')) {
       window.location.assign(target);
       return;

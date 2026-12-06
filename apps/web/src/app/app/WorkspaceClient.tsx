@@ -112,10 +112,6 @@ const SettingsModal = dynamic(
   () => import('@/components/mvp/WorkspaceModals').then((m) => m.SettingsModal),
   { ssr: false }
 );
-const SecurityModal = dynamic(
-  () => import('@/components/mvp/WorkspaceModals').then((m) => m.SecurityModal),
-  { ssr: false }
-);
 const CreateDropLinkModal = dynamic(
   () => import('@/components/mvp/CreateDropLinkModal').then((m) => m.CreateDropLinkModal),
   { ssr: false }
@@ -234,7 +230,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const qrInitializedRef = useRef(Boolean(initialPayload && initialPayload.devices.length >= 2));
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
-  const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [recoveryBackedUp, setRecoveryBackedUp] = useState(false);
   const [exportingZip, setExportingZip] = useState(false);
   const [exportZipOpen, setExportZipOpen] = useState(false);
@@ -1228,7 +1223,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         setExportZipOpen(true);
       },
       onOpenSettings: () => setSettingsModalOpen(true),
-      onOpenSecurity: () => setSecurityModalOpen(true),
       onOpenFeedback: () => setFeedbackOpen(true),
       onManageBilling: () => void latestActionsRef.current.handleManageBilling(),
       onOpenUpgradeModal: () => openProUpgrade(null),
@@ -1988,6 +1982,11 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           storageSummary={storageSummary}
           externalLinkPreviews={externalLinkPreviews}
           onToggleExternalLinkPreviews={handleToggleExternalLinkPreviews}
+          workspaceId={workspace?.id}
+          pairUrl={pairUrl}
+          recoveryCopied={recoveryCopied}
+          recoveryBackedUp={recoveryBackedUp}
+          onCopyRecoveryLink={commonMenuProps.onCopyRecoveryLink}
           itemsCount={summaryItems.length}
           exportingZip={exportingZip}
           onExportZip={() => {
@@ -1996,18 +1995,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           }}
           onOpenClearFeed={() => setClearFeedOpen(true)}
           onOpenDeleteAccount={() => setDeleteAccountOpen(true)}
-        />
-      )}
-
-      {securityModalOpen && (
-        <SecurityModal
-          opened={securityModalOpen}
-          onClose={() => setSecurityModalOpen(false)}
-          workspaceId={workspace?.id}
-          pairUrl={pairUrl}
-          recoveryCopied={recoveryCopied}
-          recoveryBackedUp={recoveryBackedUp}
-          onCopyRecoveryLink={commonMenuProps.onCopyRecoveryLink}
         />
       )}
 

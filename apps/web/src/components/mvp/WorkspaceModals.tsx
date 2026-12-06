@@ -589,6 +589,11 @@ export function SettingsModal({
   storageSummary,
   externalLinkPreviews,
   onToggleExternalLinkPreviews,
+  workspaceId,
+  pairUrl,
+  recoveryCopied,
+  recoveryBackedUp,
+  onCopyRecoveryLink,
   itemsCount,
   exportingZip,
   onExportZip,
@@ -602,6 +607,11 @@ export function SettingsModal({
   storageSummary: string;
   externalLinkPreviews: boolean;
   onToggleExternalLinkPreviews: () => void;
+  workspaceId?: string | null;
+  pairUrl: string;
+  recoveryCopied: boolean;
+  recoveryBackedUp: boolean;
+  onCopyRecoveryLink: () => void;
   itemsCount: number;
   exportingZip: boolean;
   onExportZip: () => void;
@@ -609,154 +619,6 @@ export function SettingsModal({
   onOpenDeleteAccount: () => void;
 }) {
   const accountInitial = (userEmail?.trim()?.[0] || 'L').toUpperCase();
-
-  return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
-      title="Settings"
-      centered
-      classNames={DARK_MODAL_CLASSNAMES}
-      closeButtonProps={{ 'aria-label': 'Close modal' }}
-    >
-      <div className={styles.modalStack}>
-        <div className={styles.settingsCard}>
-          <div className={styles.settingsCardRow}>
-            <div className={styles.settingsAccountIdentity}>
-              <CipherSealAvatar
-                seed={userEmail ?? 'lyga'}
-                initial={accountInitial}
-                isPro={workspacePlan === 'pro'}
-                size={36}
-              />
-              <div className={styles.settingsTextCol}>
-                <div className={styles.settingsCardTitle}>{userEmail ?? 'Signed in'}</div>
-                <div className={styles.settingsCardSub}>{storageSummary}</div>
-              </div>
-            </div>
-            <span className={styles.accountPlanPill}>
-              {workspacePlan === 'pro' ? 'Pro' : 'Free'}
-            </span>
-          </div>
-        </div>
-
-        <div className={styles.settingsSection}>
-          <div className={styles.settingsSectionLabel}>Preferences</div>
-          <div className={styles.settingsLedger}>
-            <div
-              className={styles.settingsLedgerRow}
-              data-on={externalLinkPreviews ? 'true' : 'false'}
-            >
-              <div className={styles.settingsTextCol}>
-                <div className={styles.settingsCardTitle}>Link previews &amp; favicons</div>
-                <div className={styles.settingsCardSub}>
-                  Fetch titles and site icons for dropped URLs.
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={externalLinkPreviews}
-                aria-label="Link previews and favicons"
-                className={styles.settingsSwitch}
-                data-on={externalLinkPreviews ? 'true' : 'false'}
-                onClick={onToggleExternalLinkPreviews}
-              >
-                <span className={styles.settingsSwitchThumb} />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className={styles.settingsSection}>
-          <div className={styles.settingsSectionLabel}>Data</div>
-          <button
-            type="button"
-            className={styles.settingsActionCard}
-            disabled={itemsCount === 0 || exportingZip}
-            onClick={onExportZip}
-          >
-            <div className={styles.settingsTextCol}>
-              <div className={styles.settingsCardTitle}>
-                {exportingZip ? 'Exporting ZIP…' : 'Export (.zip)'}
-              </div>
-              <div className={styles.settingsCardSub}>
-                Choose categories to decrypt and download locally.
-              </div>
-            </div>
-            <span className={styles.settingsActionLabel}>
-              {exportingZip ? 'Working…' : 'Download'}
-            </span>
-          </button>
-        </div>
-
-        <div className={styles.settingsSection}>
-          <div className={styles.settingsDangerTitle}>Danger zone</div>
-          <div className={styles.settingsDangerCard}>
-            <div className={styles.settingsCardRow}>
-              <div className={styles.settingsTextCol}>
-                <div className={styles.settingsCardTitle}>Clear all storage</div>
-                <div className={styles.settingsCardSub}>
-                  Remove every item and file from your vault.
-                </div>
-              </div>
-              <button
-                type="button"
-                className={styles.settingsBtnQuiet}
-                disabled={itemsCount === 0}
-                onClick={() => {
-                  onClose();
-                  onOpenClearFeed();
-                }}
-              >
-                Clear
-              </button>
-            </div>
-          </div>
-
-          <div className={styles.settingsDangerCardStrong}>
-            <div className={styles.settingsCardRow}>
-              <div className={styles.settingsTextCol}>
-                <div className={styles.settingsDangerItemTitle}>Delete account</div>
-                <div className={styles.settingsCardSub}>
-                  Permanently delete workspace and cancel billing.
-                </div>
-              </div>
-              <button
-                type="button"
-                className={styles.settingsBtnDanger}
-                onClick={() => {
-                  onClose();
-                  onOpenDeleteAccount();
-                }}
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-export function SecurityModal({
-  opened,
-  onClose,
-  workspaceId,
-  pairUrl,
-  recoveryCopied,
-  recoveryBackedUp,
-  onCopyRecoveryLink,
-}: {
-  opened: boolean;
-  onClose: () => void;
-  workspaceId?: string | null;
-  pairUrl: string;
-  recoveryCopied: boolean;
-  recoveryBackedUp: boolean;
-  onCopyRecoveryLink: () => void;
-}) {
   const [pwExpanded, setPwExpanded] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
@@ -872,7 +734,7 @@ export function SecurityModal({
     <Modal
       opened={opened}
       onClose={onClose}
-      title="Security"
+      title="Settings"
       centered
       classNames={DARK_MODAL_CLASSNAMES}
       closeButtonProps={{ 'aria-label': 'Close modal' }}
@@ -880,140 +742,259 @@ export function SecurityModal({
       <div className={styles.modalStack}>
         <div className={styles.settingsCard}>
           <div className={styles.settingsCardRow}>
-            <div className={styles.settingsTextCol}>
-              <div className={styles.settingsCardTitle}>Password</div>
-              <div className={styles.settingsCardSub}>••••••••••••</div>
+            <div className={styles.settingsAccountIdentity}>
+              <CipherSealAvatar
+                seed={userEmail ?? 'lyga'}
+                initial={accountInitial}
+                isPro={workspacePlan === 'pro'}
+                size={36}
+              />
+              <div className={styles.settingsTextCol}>
+                <div className={styles.settingsCardTitle}>{userEmail ?? 'Signed in'}</div>
+                <div className={styles.settingsCardSub}>{storageSummary}</div>
+              </div>
             </div>
-            <button
-              type="button"
-              className={styles.settingsBtnQuiet}
-              onClick={() => {
-                setPwSuccess(null);
-                if (pwExpanded) {
-                  resetPwState();
-                } else {
-                  setPwExpanded(true);
-                }
-              }}
-            >
-              {pwExpanded ? 'Close' : 'Change'}
-            </button>
-          </div>
-
-          {pwSuccess && !pwExpanded && (
-            <p className={styles.securityInlineSuccess}>{pwSuccess}</p>
-          )}
-
-          {pwExpanded && (
-            <form className={styles.securityPwForm} onSubmit={(e) => void handlePasswordSubmit(e)} noValidate>
-              <div className={styles.securityPwField}>
-                <label htmlFor="security-current-password" className={styles.securityPwLabel}>
-                  Current password
-                </label>
-                <input
-                  id="security-current-password"
-                  type={showPassword ? 'text' : 'password'}
-                  className={styles.modalInput}
-                  placeholder="Enter current password"
-                  autoComplete="current-password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.currentTarget.value)}
-                />
-              </div>
-
-              <div className={styles.securityPwField}>
-                <label htmlFor="security-new-password" className={styles.securityPwLabel}>
-                  New password
-                </label>
-                <div className={styles.securityPwInputWrap}>
-                  <input
-                    id="security-new-password"
-                    type={showPassword ? 'text' : 'password'}
-                    className={styles.modalInput}
-                    placeholder="8+ chars, upper, lower, number, symbol"
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.currentTarget.value)}
-                  />
-                  <button
-                    type="button"
-                    className={styles.securityPwToggle}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    onClick={() => setShowPassword((prev) => !prev)}
-                  >
-                    {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-                  </button>
-                </div>
-              </div>
-
-              <div className={styles.securityPwField}>
-                <label htmlFor="security-confirm-password" className={styles.securityPwLabel}>
-                  Confirm password
-                </label>
-                <input
-                  id="security-confirm-password"
-                  type={showPassword ? 'text' : 'password'}
-                  className={styles.modalInput}
-                  placeholder="Re-enter new password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.currentTarget.value)}
-                />
-              </div>
-
-              {pwError && <p className={styles.securityInlineError}>{pwError}</p>}
-
-              <p className={styles.settingsCardSub}>
-                Re-wraps your local workspace key for future sign-ins.
-              </p>
-
-              <div className={styles.modalActions}>
-                <button
-                  type="button"
-                  className={styles.secondaryBtn}
-                  onClick={resetPwState}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className={styles.primaryBtn}
-                  disabled={updatingPw}
-                >
-                  {updatingPw ? 'Updating…' : 'Update password'}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-
-        <div className={styles.settingsCard}>
-          <div className={styles.settingsCardHeaderRow}>
-            <div className={styles.settingsCardTitle}>Workspace Master Key</div>
-            <span
-              className={`${styles.securityStatusPill} ${
-                recoveryBackedUp ? styles.securityStatusPillOk : styles.securityStatusPillWarn
-              }`}
-            >
-              {recoveryBackedUp ? 'Backed up' : 'Not backed up'}
+            <span className={styles.accountPlanPill}>
+              {workspacePlan === 'pro' ? 'Pro' : 'Free'}
             </span>
           </div>
-          <p className={styles.settingsCardSub}>
-            Your encryption key stays on this device. Save your recovery link so clearing browser data never locks your files.
-          </p>
+        </div>
+
+        <div className={styles.settingsSection}>
+          <div className={styles.settingsSectionLabel}>Preferences</div>
+          <div className={styles.settingsLedger}>
+            <div
+              className={styles.settingsLedgerRow}
+              data-on={externalLinkPreviews ? 'true' : 'false'}
+            >
+              <div className={styles.settingsTextCol}>
+                <div className={styles.settingsCardTitle}>Link previews &amp; favicons</div>
+                <div className={styles.settingsCardSub}>
+                  Fetch titles and site icons for dropped URLs.
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={externalLinkPreviews}
+                aria-label="Link previews and favicons"
+                className={styles.settingsSwitch}
+                data-on={externalLinkPreviews ? 'true' : 'false'}
+                onClick={onToggleExternalLinkPreviews}
+              >
+                <span className={styles.settingsSwitchThumb} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.settingsSection}>
+          <div className={styles.settingsSectionLabel}>Security</div>
+          <div className={styles.settingsCard}>
+            <div className={styles.settingsCardRow}>
+              <div className={styles.settingsTextCol}>
+                <div className={styles.settingsCardTitle}>Password</div>
+                <div className={styles.settingsCardSub}>••••••••••••</div>
+              </div>
+              <button
+                type="button"
+                className={styles.settingsBtnQuiet}
+                onClick={() => {
+                  setPwSuccess(null);
+                  if (pwExpanded) {
+                    resetPwState();
+                  } else {
+                    setPwExpanded(true);
+                  }
+                }}
+              >
+                {pwExpanded ? 'Close' : 'Change'}
+              </button>
+            </div>
+
+            {pwSuccess && !pwExpanded && (
+              <p className={styles.securityInlineSuccess}>{pwSuccess}</p>
+            )}
+
+            {pwExpanded && (
+              <form className={styles.securityPwForm} onSubmit={(e) => void handlePasswordSubmit(e)} noValidate>
+                <div className={styles.securityPwField}>
+                  <label htmlFor="security-current-password" className={styles.securityPwLabel}>
+                    Current password
+                  </label>
+                  <input
+                    id="security-current-password"
+                    type={showPassword ? 'text' : 'password'}
+                    className={styles.modalInput}
+                    placeholder="Enter current password"
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.currentTarget.value)}
+                  />
+                </div>
+
+                <div className={styles.securityPwField}>
+                  <label htmlFor="security-new-password" className={styles.securityPwLabel}>
+                    New password
+                  </label>
+                  <div className={styles.securityPwInputWrap}>
+                    <input
+                      id="security-new-password"
+                      type={showPassword ? 'text' : 'password'}
+                      className={styles.modalInput}
+                      placeholder="8+ chars, upper, lower, number, symbol"
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.currentTarget.value)}
+                    />
+                    <button
+                      type="button"
+                      className={styles.securityPwToggle}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      onClick={() => setShowPassword((prev) => !prev)}
+                    >
+                      {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className={styles.securityPwField}>
+                  <label htmlFor="security-confirm-password" className={styles.securityPwLabel}>
+                    Confirm password
+                  </label>
+                  <input
+                    id="security-confirm-password"
+                    type={showPassword ? 'text' : 'password'}
+                    className={styles.modalInput}
+                    placeholder="Re-enter new password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.currentTarget.value)}
+                  />
+                </div>
+
+                {pwError && <p className={styles.securityInlineError}>{pwError}</p>}
+
+                <p className={styles.settingsCardSub}>
+                  Keeps your files unlockable when you sign in on a new browser.
+                </p>
+
+                <div className={styles.modalActions}>
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={resetPwState}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className={styles.primaryBtn}
+                    disabled={updatingPw}
+                  >
+                    {updatingPw ? 'Updating…' : 'Update password'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          <div className={styles.settingsCard}>
+            <div className={styles.settingsCardHeaderRow}>
+              <div className={styles.settingsCardTitle}>Recovery link</div>
+              <span
+                className={`${styles.securityStatusPill} ${
+                  recoveryBackedUp ? styles.securityStatusPillOk : styles.securityStatusPillWarn
+                }`}
+              >
+                {recoveryBackedUp ? 'Backed up' : 'Not backed up'}
+              </span>
+            </div>
+            <p className={styles.settingsCardSub}>
+              Your encryption key stays on this device. Save your recovery link so clearing browser data never locks your files.
+            </p>
+            <button
+              type="button"
+              className={styles.securityFullBtn}
+              disabled={!pairUrl}
+              onClick={onCopyRecoveryLink}
+            >
+              {recoveryCopied ? (
+                <Check size={14} aria-hidden="true" />
+              ) : (
+                <ShieldCheck size={14} aria-hidden="true" />
+              )}
+              <span>{recoveryCopied ? 'Recovery link copied' : 'Copy recovery link'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.settingsSection}>
+          <div className={styles.settingsSectionLabel}>Data</div>
           <button
             type="button"
-            className={styles.securityFullBtn}
-            disabled={!pairUrl}
-            onClick={onCopyRecoveryLink}
+            className={styles.settingsActionCard}
+            disabled={itemsCount === 0 || exportingZip}
+            onClick={onExportZip}
           >
-            {recoveryCopied ? (
-              <Check size={14} aria-hidden="true" />
-            ) : (
-              <ShieldCheck size={14} aria-hidden="true" />
-            )}
-            <span>{recoveryCopied ? 'Recovery link copied' : 'Copy recovery link'}</span>
+            <div className={styles.settingsTextCol}>
+              <div className={styles.settingsCardTitle}>
+                {exportingZip ? 'Exporting ZIP…' : 'Export (.zip)'}
+              </div>
+              <div className={styles.settingsCardSub}>
+                Choose categories to decrypt and download locally.
+              </div>
+            </div>
+            <span className={styles.settingsActionLabel}>
+              {exportingZip ? 'Working…' : 'Download'}
+            </span>
           </button>
+        </div>
+
+        <div className={styles.settingsSection}>
+          <div className={styles.settingsDangerTitle}>Danger zone</div>
+          <div className={styles.settingsDangerCard}>
+            <div className={styles.settingsCardRow}>
+              <div className={styles.settingsTextCol}>
+                <div className={styles.settingsCardTitle}>Clear all storage</div>
+                <div className={styles.settingsCardSub}>
+                  Remove every item and file from your vault.
+                </div>
+              </div>
+              <button
+                type="button"
+                className={styles.settingsBtnQuiet}
+                disabled={itemsCount === 0}
+                onClick={() => {
+                  onClose();
+                  onOpenClearFeed();
+                }}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <div className={styles.settingsDangerCardStrong}>
+            <div className={styles.settingsCardRow}>
+              <div className={styles.settingsTextCol}>
+                <div className={styles.settingsDangerItemTitle}>Delete account</div>
+                <div className={styles.settingsCardSub}>
+                  Permanently delete workspace and cancel billing.
+                </div>
+              </div>
+              <button
+                type="button"
+                className={styles.settingsBtnDanger}
+                onClick={() => {
+                  onClose();
+                  onOpenDeleteAccount();
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </Modal>

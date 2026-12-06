@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Menu, Modal } from '@mantine/core';
+import { Modal } from '@mantine/core';
 import {
   Check,
   ChevronDown,
@@ -17,8 +17,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  MAX_DROP_CUSTOM_SECONDS,
-  MIN_DROP_CUSTOM_SECONDS,
   type DropLinkExpiry,
   type DropLinkSummary,
   type PlanName,
@@ -34,39 +32,22 @@ import {
 } from '@/lib/mvp/drop-client';
 import {
   FREE_MAX_ACTIVE_DROP_LINKS,
-  isFreeAllowedExpiry,
   MAX_DROP_ALBUM_ITEMS,
   type DropPolicyFailureReason,
 } from '@/lib/mvp/drop-policy';
+import { buildUpgradePromptCopy } from '@/lib/mvp/upgrade-context';
 import { formatBytes, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import { PLANS } from '@/lib/pricingplan';
 import styles from '@/app/app/Workspace.module.css';
 
-type ExpirySelection = DropLinkExpiry | 'custom';
-type CustomUnit = 'minutes' | 'hours' | 'days';
+type ExpirySelection = DropLinkExpiry;
 
 const EXPIRY_OPTIONS: ReadonlyArray<{ key: ExpirySelection; label: string }> = [
   { key: '1h', label: '1h' },
   { key: '24h', label: '24h' },
   { key: '7d', label: '7d' },
   { key: 'never', label: 'Never' },
-  { key: 'custom', label: 'Custom' },
 ];
-
-const CUSTOM_UNITS: ReadonlyArray<{ key: CustomUnit; label: string; seconds: number }> = [
-  { key: 'minutes', label: 'minutes', seconds: 60 },
-  { key: 'hours', label: 'hours', seconds: 3600 },
-  { key: 'days', label: 'days', seconds: 86400 },
-];
-
-function computeCustomSeconds(rawValue: string, unit: CustomUnit): number | null {
-  const num = Number.parseInt(rawValue, 10);
-  if (!Number.isFinite(num) || num < 1) return null;
-  const multiplier = CUSTOM_UNITS.find((u) => u.key === unit)?.seconds ?? 3600;
-  const total = num * multiplier;
-  if (total < MIN_DROP_CUSTOM_SECONDS || total > MAX_DROP_CUSTOM_SECONDS) return null;
-  return total;
-}
 
 function formatStopWorkingLabel(expiresAtIso: string | null): string {
   if (!expiresAtIso) return 'Stays active until you stop sharing';
@@ -136,8 +117,6 @@ export function CreateDropLinkModal({
   const defaultExpiry: ExpirySelection = isPro ? '7d' : '24h';
 
   const [expiry, setExpiry] = useState<ExpirySelection | null>(defaultExpiry);
-  const [customValue, setCustomValue] = useState('3');
-  const [customUnit, setCustomUnit] = useState<CustomUnit>('hours');
   const [albumTitle, setAlbumTitle] = useState('');
   const [securityOpen, setSecurityOpen] = useState(false);
   const [burnAfterOne, setBurnAfterOne] = useState(false);
@@ -145,6 +124,7 @@ export function CreateDropLinkModal({
   const [passcodeValue, setPasscodeValue] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
   const [copiedPasscode, setCopiedPasscode] = useState(false);
+  const [inlineProPrompt, setInlineProPrompt] = useState<DropPolicyFailureReason | null>(null);
   const [creating, setCreating] = useState(false);
   const [updatingExpiry, setUpdatingExpiry] = useState(false);
   const [generatedLink, setGeneratedLink] = useState<DropLinkSummary | null>(null);
@@ -171,8 +151,6 @@ export function CreateDropLinkModal({
 
   useEffect(() => {
     setExpiry(primaryActiveLink ? (primaryActiveLink.expiresAt ? null : 'never') : defaultExpiry);
-    setCustomValue('3');
-    setCustomUnit('hours');
     setAlbumTitle(isAlbumMode && albumItems ? defaultAlbumTitle(albumItems) : '');
     setSecurityOpen(false);
     setBurnAfterOne(false);
@@ -180,6 +158,7 @@ export function CreateDropLinkModal({
     setPasscodeValue('');
     setShowPasscode(false);
     setCopiedPasscode(false);
+    setInlineProPrompt(null);
     setCreating(false);
     setUpdatingExpiry(false);
     setGeneratedLink(null);
@@ -254,49 +233,31 @@ export function CreateDropLinkModal({
     }, 1800);
   };
 
-  const validatedCustomSeconds = useMemo(
-    () => (expiry === 'custom' ? computeCustomSeconds(customValue, customUnit) : undefined),
-    [expiry, customValue, customUnit]
-  );
-
   const previewStopHint = useMemo(() => {
-    if (primaryActiveLink && expiry !== 'custom') {
+    if (primaryActiveLink) {
       return formatStopWorkingLabel(primaryActiveLink.expiresAt);
     }
     if (expiry === 'never') return formatStopWorkingLabel(null);
-    if (expiry === 'custom') {
-      if (validatedCustomSeconds == null) {
-        return 'Choose between 1 minute and 365 days';
-      }
-      return formatStopWorkingLabel(new Date(Date.now() + validatedCustomSeconds * 1000).toISOString());
-    }
     const presetMs =
       expiry === '1h' ? 3600_000 : expiry === '24h' ? 86400_000 : 7 * 86400_000;
     return formatStopWorkingLabel(new Date(Date.now() + presetMs).toISOString());
-  }, [primaryActiveLink, expiry, validatedCustomSeconds]);
+  }, [primaryActiveLink, expiry]);
 
   const applyExpiryUpdate = async (
     link: DropLinkSummary,
-    nextExpiry: ExpirySelection,
-    customSeconds?: number
+    nextExpiry: ExpirySelection
   ) => {
     if (updatingExpiry || creating) return;
-    if (nextExpiry === 'custom' && customSeconds == null) {
-      setErrorMsg('Enter a duration between 1 minute and 365 days.');
-      return;
-    }
     setUpdatingExpiry(true);
     setErrorMsg(null);
     try {
       const res = await updateDropLinkExpiryForItem({
         dropLinkId: link.id,
         expiry: nextExpiry,
-        customSeconds,
       });
       if (!res.ok) {
         if (res.code === 'pro_required') {
-          onClose();
-          onRequirePro(res.proReason ?? 'free_expiry_cap');
+          setInlineProPrompt(res.proReason ?? 'free_expiry_cap');
           return;
         }
         setErrorMsg(res.error);
@@ -318,33 +279,33 @@ export function CreateDropLinkModal({
 
   const handleSelectExpiry = (next: ExpirySelection) => {
     if (!isPro && (next === '7d' || next === 'never')) {
-      onClose();
-      onRequirePro('free_expiry_cap');
+      setInlineProPrompt('free_expiry_cap');
       return;
     }
+    setInlineProPrompt(null);
     setExpiry(next);
     setErrorMsg(null);
-    if (primaryActiveLink && next !== 'custom') {
+    if (primaryActiveLink) {
       void applyExpiryUpdate(primaryActiveLink, next);
     }
   };
 
   const handleToggleBurn = () => {
     if (!isPro) {
-      onClose();
-      onRequirePro('free_burn');
+      setInlineProPrompt('free_burn');
       return;
     }
+    setInlineProPrompt(null);
     setBurnAfterOne((curr) => !curr);
     setErrorMsg(null);
   };
 
   const handleTogglePasscode = () => {
     if (!isPro) {
-      onClose();
-      onRequirePro('free_passcode');
+      setInlineProPrompt('free_passcode');
       return;
     }
+    setInlineProPrompt(null);
     setPasscodeEnabled((curr) => !curr);
     setErrorMsg(null);
   };
@@ -375,32 +336,16 @@ export function CreateDropLinkModal({
       setErrorMsg(`Albums support up to ${MAX_DROP_ALBUM_ITEMS} items per link.`);
       return;
     }
-    if (expiry === 'custom' && validatedCustomSeconds == null) {
-      setErrorMsg('Enter a duration between 1 minute and 365 days.');
-      return;
-    }
-    if (
-      !isPro &&
-      expiry === 'custom' &&
-      validatedCustomSeconds != null &&
-      !isFreeAllowedExpiry({ customSeconds: validatedCustomSeconds })
-    ) {
-      onClose();
-      onRequirePro('free_expiry_cap');
-      return;
-    }
     if (passcodeEnabled && passcodeValue.trim().length < 1) {
       setErrorMsg('Enter a passcode or turn off passcode lock.');
       return;
     }
     if (!isPro && existingFreeActiveLink) {
-      onClose();
-      onRequirePro('free_active_limit');
+      setInlineProPrompt('free_active_limit');
       return;
     }
     if (!isPro && (item?.raw.kind === 'media' || item?.raw.kind === 'file') && totalSizeBytes > PLANS.free.maxFileBytes) {
-      onClose();
-      onRequirePro('free_size_cap');
+      setInlineProPrompt('free_size_cap');
       return;
     }
 
@@ -417,7 +362,6 @@ export function CreateDropLinkModal({
             cryptoKey,
             hkdfKey,
             expiry: expiry ?? defaultExpiry,
-            customSeconds: validatedCustomSeconds ?? undefined,
             maxDownloads: burnAfterOne ? 1 : null,
             passcode: cleanPasscode,
           })
@@ -426,15 +370,13 @@ export function CreateDropLinkModal({
             cryptoKey,
             hkdfKey,
             expiry: expiry ?? defaultExpiry,
-            customSeconds: validatedCustomSeconds ?? undefined,
             maxDownloads: burnAfterOne ? 1 : null,
             passcode: cleanPasscode,
           });
 
       if (!res.ok) {
         if (res.code === 'pro_required') {
-          onClose();
-          onRequirePro(res.proReason);
+          setInlineProPrompt(res.proReason ?? 'free_expiry_cap');
           return;
         }
         setErrorMsg(res.error);
@@ -699,80 +641,6 @@ export function CreateDropLinkModal({
                   </div>
                 </div>
 
-                {expiry === 'custom' && (
-                  <div className={styles.shareCustomRow}>
-                    <span className={styles.shareCustomLabel}>Valid for</span>
-                    <div className={styles.shareCustomControls}>
-                      <input
-                        type="number"
-                        min={1}
-                        max={Math.floor(
-                          MAX_DROP_CUSTOM_SECONDS /
-                            (CUSTOM_UNITS.find((u) => u.key === customUnit)?.seconds ?? 3600)
-                        )}
-                        inputMode="numeric"
-                        aria-label="Custom expiration duration"
-                        value={customValue}
-                        disabled={isBusy}
-                        onChange={(e) => {
-                          setCustomValue(e.currentTarget.value);
-                          setErrorMsg(null);
-                        }}
-                        className={styles.shareCustomNumber}
-                      />
-                      <Menu position="bottom-end" withinPortal shadow="md">
-                        <Menu.Target>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            aria-label="Custom expiration unit"
-                            className={styles.shareUnitTrigger}
-                          >
-                            <span>{customUnit}</span>
-                            <ChevronDown size={13} aria-hidden="true" />
-                          </button>
-                        </Menu.Target>
-                        <Menu.Dropdown className={styles.shareUnitMenu}>
-                          {CUSTOM_UNITS.map((unit) => {
-                            const active = customUnit === unit.key;
-                            return (
-                              <Menu.Item
-                                key={unit.key}
-                                className={`${styles.shareUnitItem} ${
-                                  active ? styles.shareUnitItemActive : ''
-                                }`}
-                                onClick={() => {
-                                  setCustomUnit(unit.key);
-                                  setErrorMsg(null);
-                                }}
-                                rightSection={active ? <Check size={13} aria-hidden="true" /> : null}
-                              >
-                                {unit.label}
-                              </Menu.Item>
-                            );
-                          })}
-                        </Menu.Dropdown>
-                      </Menu>
-                      {primaryActiveLink && (
-                        <button
-                          type="button"
-                          disabled={isBusy || validatedCustomSeconds == null}
-                          onClick={() =>
-                            void applyExpiryUpdate(
-                              primaryActiveLink,
-                              'custom',
-                              validatedCustomSeconds ?? undefined
-                            )
-                          }
-                          className={styles.shareApplyBtn}
-                        >
-                          Apply
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
                 <div className={styles.shareExpiryHint}>
                   {!isPro ? `${previewStopHint} · Free 24h max` : previewStopHint}
                 </div>
@@ -902,6 +770,40 @@ export function CreateDropLinkModal({
                   )}
                 </div>
               )}
+
+              {inlineProPrompt && (() => {
+                const proCopy = buildUpgradePromptCopy({
+                  reason: 'drop_link',
+                  proReason: inlineProPrompt,
+                });
+                return (
+                  <div className={styles.shareFreeLimitBox} role="note">
+                    <p className={styles.shareFreeLimitTitle}>{proCopy.headline}</p>
+                    <p className={styles.shareFreeLimitCopy}>{proCopy.detail}</p>
+                    <div className={styles.shareFreeLimitActions}>
+                      <button
+                        type="button"
+                        onClick={() => setInlineProPrompt(null)}
+                        className={styles.shareSecondaryActionBtn}
+                      >
+                        Keep Free (24h)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const reason = inlineProPrompt;
+                          setInlineProPrompt(null);
+                          onClose();
+                          onRequirePro(reason);
+                        }}
+                        className={styles.sharePrimaryBtn}
+                      >
+                        Upgrade to Pro
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {errorMsg && (
                 <p className={styles.securityInlineError} role="alert">

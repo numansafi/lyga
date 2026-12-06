@@ -9,7 +9,6 @@ import {
   MessageSquare,
   Moon,
   Settings,
-  ShieldCheck,
   Sun,
 } from 'lucide-react';
 import { CipherSealAvatar } from '@/components/mvp/CipherSealAvatar';
@@ -40,7 +39,6 @@ export interface WorkspaceAccountMenuProps {
   exportingZip: boolean;
   onExportZip: () => void;
   onOpenSettings: () => void;
-  onOpenSecurity: () => void;
   onOpenFeedback: () => void;
   onManageBilling: () => void;
   onOpenUpgradeModal: () => void;
@@ -66,18 +64,18 @@ export function WorkspaceAccountMenu({
   onInstallPwa,
   pairUrl,
   onOpenSettings,
-  onOpenSecurity,
   onOpenFeedback,
   onManageBilling,
   onOpenUpgradeModal,
   onSignOut,
+  itemsCount,
   workspaceTheme = 'dark',
   onSetTheme,
 }: WorkspaceAccountMenuProps) {
   const accountInitial = (userEmail?.trim()?.[0] || 'L').toUpperCase();
   const accountHandle = userEmail?.split('@')[0] || 'Account';
   const planLabel = workspacePlan === 'pro' ? 'Pro' : 'Free';
-  const showRecoveryNudge = !recoveryBackedUp && Boolean(pairUrl);
+  const showRecoveryNudge = !recoveryBackedUp && Boolean(pairUrl) && itemsCount > 0;
   const triggerBtnRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -233,25 +231,12 @@ export function WorkspaceAccountMenu({
             }}
           >
             <Settings size={15} className={styles.accountPopIcon} aria-hidden="true" />
-            <span>Settings</span>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.accountPopBtn}
-            onClick={() => {
-              setAccountMenuOpen(false);
-              onOpenSecurity();
-            }}
-          >
-            <ShieldCheck size={15} className={styles.accountPopIcon} aria-hidden="true" />
-            <span className={styles.accountPopLabel}>Security</span>
+            <span className={styles.accountPopLabel}>Settings</span>
             {showRecoveryNudge && (
               <span
                 className={styles.accountPopDot}
                 aria-hidden="true"
-                title="Recovery key not backed up"
+                title="Recovery link not backed up"
               />
             )}
           </button>

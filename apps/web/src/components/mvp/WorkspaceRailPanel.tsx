@@ -12,7 +12,6 @@ import {
 import dynamic from 'next/dynamic';
 import {
   AlertTriangle,
-  Archive,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -28,7 +27,6 @@ import {
   Pencil,
   QrCode,
   Share2,
-  ShieldCheck,
   Smartphone,
   StickyNote,
   Trash2,
@@ -71,7 +69,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     workspaceLimits,
     vaultBreakdown,
     onSelectFilter,
-    onClearCategory,
     devices,
     deviceId,
     deviceOptionMap,
@@ -100,7 +97,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
   const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const disconnectTimerRef = useRef<number | null>(null);
-  const clearCategoryTimerRef = useRef<number | null>(null);
   const copyDropTimerRef = useRef<number | null>(null);
   const mobileWsRef = useRef<HTMLElement | null>(null);
   const mobileWsBackBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -111,9 +107,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     startY: number;
     active: boolean;
   } | null>(null);
-  const [confirmClearCategory, setConfirmClearCategory] = useState<'media' | 'file' | 'link' | 'text' | null>(null);
-  const [manageDevices, setManageDevices] = useState(false);
-  const [manageStorage, setManageStorage] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [sharedLinksExpanded, setSharedLinksExpanded] = useState<boolean | null>(null);
   const [sharedSheetOpen, setSharedSheetOpen] = useState(false);
@@ -127,7 +120,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
   useEffect(() => {
     return () => {
       if (disconnectTimerRef.current !== null) window.clearTimeout(disconnectTimerRef.current);
-      if (clearCategoryTimerRef.current !== null) window.clearTimeout(clearCategoryTimerRef.current);
       if (copyDropTimerRef.current !== null) window.clearTimeout(copyDropTimerRef.current);
     };
   }, []);
@@ -142,10 +134,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
       return () => window.cancelAnimationFrame(raf);
     }
     if (!qrModalOpen && wasOpen) {
-      setManageDevices(false);
-      setManageStorage(false);
       setCategoriesOpen(false);
-      setConfirmClearCategory(null);
       setEditingDeviceId(null);
       setConfirmDisconnectId(null);
       const raf = window.requestAnimationFrame(() => {
@@ -207,23 +196,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
       () => setConfirmDisconnectId((curr) => (curr === targetId ? null : curr)),
       4000
     );
-  };
-
-  const handleClearCategoryClick = (catFilter: 'media' | 'file' | 'link' | 'text') => {
-    if (!onClearCategory) return;
-    if (confirmClearCategory === catFilter) {
-      if (clearCategoryTimerRef.current !== null) {
-        window.clearTimeout(clearCategoryTimerRef.current);
-      }
-      setConfirmClearCategory(null);
-      onClearCategory(catFilter);
-    } else {
-      setConfirmClearCategory(catFilter);
-      if (clearCategoryTimerRef.current !== null) {
-        window.clearTimeout(clearCategoryTimerRef.current);
-      }
-      clearCategoryTimerRef.current = window.setTimeout(() => setConfirmClearCategory(null), 3000);
-    }
   };
 
   const handleMobileWsPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
@@ -335,7 +307,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
       bytes > 0 ? `${Math.max(2, Math.min(100, (bytes / maxBytes) * 100))}%` : '0%';
 
     const categories = buildVaultCategories();
-    const totalItemsCount = categories.reduce((sum, cat) => sum + cat.count, 0);
     const largestCategory = categories.reduce((best, curr) =>
       curr.bytes > best.bytes ? curr : best
     );
@@ -411,29 +382,11 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                     {pairCopied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
                   </button>
                 </div>
-                {devices.length > 0 && (
-                  <button
-                    type="button"
-                    className={styles.mobileManageToggleBtn}
-                    aria-pressed={manageDevices}
-                    aria-label={manageDevices ? 'Done managing devices' : 'Manage devices'}
-                    onClick={() => {
-                      setManageDevices((prev) => !prev);
-                      setEditingDeviceId(null);
-                      setConfirmDisconnectId(null);
-                    }}
-                  >
-                    {manageDevices ? 'Done' : 'Manage'}
-                  </button>
-                )}
               </div>
             </div>
 
             {devices.length > 0 && (
-              <div
-                className={styles.mobileDevList}
-                data-managing={manageDevices ? 'true' : undefined}
-              >
+              <div className={styles.mobileDevList}>
                 {orderDevicesCurrentFirst(devices, deviceId).map((dev) => {
                   const isCurrent = dev.id === deviceId;
                   const opt = deviceOptionMap.get(dev.id);
@@ -571,8 +524,14 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                     <div className={styles.mobileQrWhiteCard}>
                       <LygaQrCode value={pairUrl} size={236} />
                     </div>
-                    <div className={styles.mobileQrCopyTitle}>Scan to connect another device</div>
-                    <div className={styles.mobileQrCopySub}>Opens directly in your browser</div>
+                    <div className={styles.mobileQrCopyTitle}>
+                      {isMobileOverlay ? 'Scan with another device' : "Scan with your phone's camera"}
+                    </div>
+                    <div className={styles.mobileQrCopySub}>
+                      {isMobileOverlay
+                        ? 'Connects your browser directly — no sign-in needed'
+                        : 'Connects your phone directly — no sign-in needed'}
+                    </div>
                     {devices.length >= maxDevices && workspaceLimits.plan !== 'pro' && (
                       <p className={styles.qrLimitHelper}>
                         {devices.length} of {maxDevices} Free devices used. Pairing a new one swaps
@@ -613,22 +572,6 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                     ? 'Never expires'
                     : `${workspaceLimits.expiryDays}-day expiry`}
                 </span>
-                {totalItemsCount > 0 && onClearCategory && (
-                  <button
-                    type="button"
-                    className={styles.mobileManageToggleBtn}
-                    aria-pressed={manageStorage}
-                    aria-label={manageStorage ? 'Done managing storage' : 'Manage storage'}
-                    onClick={() => {
-                      const nextManage = !manageStorage;
-                      setManageStorage(nextManage);
-                      if (nextManage) setCategoriesOpen(true);
-                      setConfirmClearCategory(null);
-                    }}
-                  >
-                    {manageStorage ? 'Done' : 'Manage'}
-                  </button>
-                )}
               </div>
             </div>
 
@@ -718,49 +661,32 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
               <div
                 id={categoriesListId}
                 className={styles.mobileVaultList}
-                data-managing={manageStorage ? 'true' : undefined}
                 role="list"
                 aria-label="Storage by category"
               >
-                {categories.map((cat) => {
-                  const isConfirmingClear = confirmClearCategory === cat.filter;
-                  return (
-                    <div
-                      key={cat.filter}
-                      className={styles.mobileVaultRow}
-                      data-confirming={isConfirmingClear ? 'true' : undefined}
-                      role="listitem"
-                    >
-                      <div className={styles.mobileVaultRowInfo}>
-                        <span
-                          className={`${styles.mobileVaultTileIcon} ${cat.mobileIconToneClass}`}
-                          aria-hidden="true"
-                        >
-                          <cat.icon size={14} />
+                {categories.map((cat) => (
+                  <div
+                    key={cat.filter}
+                    className={styles.mobileVaultRow}
+                    role="listitem"
+                  >
+                    <div className={styles.mobileVaultRowInfo}>
+                      <span
+                        className={`${styles.mobileVaultTileIcon} ${cat.mobileIconToneClass}`}
+                        aria-hidden="true"
+                      >
+                        <cat.icon size={14} />
+                      </span>
+                      <span className={styles.mobileVaultRowMeta}>
+                        <span className={styles.mobileVaultTileLabel}>{cat.label}</span>
+                        <span className={styles.mobileVaultRowStats}>
+                          {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'} ·{' '}
+                          {formatStorageBytes(cat.bytes)}
                         </span>
-                        <span className={styles.mobileVaultRowMeta}>
-                          <span className={styles.mobileVaultTileLabel}>{cat.label}</span>
-                          <span className={styles.mobileVaultRowStats}>
-                            {cat.count.toLocaleString()} {cat.count === 1 ? 'item' : 'items'} ·{' '}
-                            {formatStorageBytes(cat.bytes)}
-                          </span>
-                        </span>
-                      </div>
-                      {cat.count > 0 && onClearCategory && (
-                        <button
-                          type="button"
-                          className={styles.mobileVaultClearIconBtn}
-                          data-confirm={isConfirmingClear ? 'true' : undefined}
-                          aria-label={isConfirmingClear ? `Confirm clear ${cat.label}` : `Clear ${cat.label}`}
-                          title={isConfirmingClear ? undefined : `Clear ${cat.label}`}
-                          onClick={() => handleClearCategoryClick(cat.filter)}
-                        >
-                          {isConfirmingClear ? 'Confirm?' : <Trash2 size={14} aria-hidden="true" />}
-                        </button>
-                      )}
+                      </span>
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             )}
 
@@ -790,39 +716,11 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
           <span>End-to-end encrypted</span>
         </span>
       </div>
-      {workspaceLimits.plan === 'pro' && (
-        <div className={styles.railFooterActions}>
-          <button
-            type="button"
-            className={styles.railFooterBtn}
-            disabled={!desktopMenuProps.pairUrl}
-            onClick={desktopMenuProps.onCopyRecoveryLink}
-          >
-            {desktopMenuProps.recoveryCopied ? (
-              <Check size={12} aria-hidden="true" />
-            ) : (
-              <ShieldCheck size={12} aria-hidden="true" />
-            )}
-            <span>{desktopMenuProps.recoveryCopied ? 'Copied' : 'Backup key'}</span>
-          </button>
-          <button
-            type="button"
-            className={styles.railFooterBtn}
-            disabled={desktopMenuProps.itemsCount === 0 || desktopMenuProps.exportingZip}
-            onClick={() => {
-              if (isMobileOverlay) onCloseQrModal();
-              desktopMenuProps.onExportZip();
-            }}
-          >
-            <Archive size={12} aria-hidden="true" />
-            <span>{desktopMenuProps.exportingZip ? 'Exporting…' : 'Export ZIP'}</span>
-          </button>
-        </div>
-      )}
     </div>
   );
 
   const renderSharedLinksCard = () => {
+    if (dropLinks.length === 0) return null;
     const visibleLinks = dropLinks.slice(0, 3);
     const triggerCopy = (dl: (typeof dropLinks)[number]) => {
       void onCopyDropLink(dl).then((ok) => {

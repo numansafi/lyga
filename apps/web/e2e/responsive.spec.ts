@@ -192,12 +192,10 @@ test.describe('Cross-device responsive layout invariants', () => {
       await expect.poll(async () => Math.abs((await wsScreen.boundingBox())?.x ?? 999)).toBeLessThan(1);
       await assertResponsiveLayout(page, { checkMobileInputFontSize: true });
 
-      // Inline device rename (via Manage toggle on touch) & cancel (verifies 16px mobile input font size)
-      await wsScreen.getByRole('button', { name: 'Manage devices' }).click();
+      // Inline device rename directly from row & cancel (verifies 16px mobile input font size)
       await wsScreen.getByRole('button', { name: /Rename /i }).first().click();
       await assertResponsiveLayout(page, { checkMobileInputFontSize: true });
       await wsScreen.getByRole('button', { name: 'Cancel rename' }).click();
-      await wsScreen.getByRole('button', { name: 'Done managing devices' }).click();
 
       // 1-column Storage list: verify zero nested buttons and 44px tap targets
       const nestedCount = await wsScreen.locator('button button').count();
