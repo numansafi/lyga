@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button, Loader } from '@mantine/core';
 import { Check, Laptop, Lock } from 'lucide-react';
+import { getWorkspacePath } from '@/lib/hosts';
 import { buildDeviceAttachParams, setStoredDeviceId } from '@/lib/mvp/device-label';
 import { getWorkspaceKey } from '@/lib/mvp/key-store';
 import { encryptWmkForQr } from '@/lib/mvp/qr-crypto';
@@ -208,7 +209,7 @@ export default function QrApprovePage() {
               Your other device is signing in now. You can close this tab or continue to your
               workspace.
             </p>
-            <Button component={Link} href="/app" fullWidth color="spruce">
+            <Button component={Link} href={getWorkspacePath()} fullWidth color="spruce">
               Go to My Lyga
             </Button>
           </>

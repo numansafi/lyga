@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@mantine/core';
 import { Check, Eye, EyeOff, Lock, X } from 'lucide-react';
+import { getWorkspacePath } from '@/lib/hosts';
 import { wrapWorkspaceKey } from '@/lib/mvp/crypto';
 import { buildDeviceAttachParams, setStoredDeviceId } from '@/lib/mvp/device-label';
 import { getWorkspaceKey } from '@/lib/mvp/key-store';
@@ -107,7 +108,10 @@ export default function ResetPasswordPage() {
         // Non-fatal: /app handles unlock fallback.
       }
       setDone(true);
-      redirectTimerRef.current = window.setTimeout(() => router.replace('/app'), 1400);
+      redirectTimerRef.current = window.setTimeout(
+        () => router.replace(getWorkspacePath()),
+        1400
+      );
     } catch {
       setErrorMsg('Unable to update password. Please request a new reset link.');
     } finally {

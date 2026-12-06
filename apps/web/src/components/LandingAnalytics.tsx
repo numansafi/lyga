@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { initAnalytics, trackEvent, type PlanTier } from '@/lib/analytics';
+import { getAppEntryHref } from '@/lib/hosts';
 
 export function LandingAnalyticsBeacon() {
   useEffect(() => {
@@ -31,7 +32,12 @@ export function TrackedCtaButton({
       className={className}
       onClick={() => {
         trackEvent('cta_clicked', { plan });
-        router.push(href);
+        const target = getAppEntryHref(href);
+        if (target.startsWith('http://') || target.startsWith('https://')) {
+          window.location.assign(target);
+          return;
+        }
+        router.push(target);
       }}
     >
       {children}
