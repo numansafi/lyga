@@ -267,10 +267,21 @@ export function DropAlbumGallery({
 
       setZipProgress(95);
       const zipBlob = await buildZipBlobAsync(allZipInputs);
-      const baseArchiveName = sanitizeZipSegment(
-        (albumManifest.title || 'lyga-album').replace(/[^a-zA-Z0-9._ -]+/g, '_')
-      ).trim();
-      triggerBlobDownload(zipBlob, `${baseArchiveName || 'lyga-album'}.zip`);
+      const rawTitle = (albumManifest.title || '').trim();
+      const isDefaultAlbumTitle =
+        !rawTitle ||
+        /^\d+\s+(items|files|photos(?:\s*&\s*videos)?|videos|media)\s*·\s*/i.test(rawTitle);
+      const archiveDate = new Date().toISOString().slice(0, 10);
+      const cleanedTitle = isDefaultAlbumTitle
+        ? `lyga-${archiveDate}`
+        : rawTitle
+            .replace(/·/g, '-')
+            .replace(/&/g, 'and')
+            .replace(/[^a-zA-Z0-9._ -]+/g, '-')
+            .replace(/\s+/g, ' ')
+            .replace(/^[.\s-]+|[.\s-]+$/g, '');
+      const baseArchiveName = sanitizeZipSegment(cleanedTitle || `lyga-${archiveDate}`).trim();
+      triggerBlobDownload(zipBlob, `${baseArchiveName || `lyga-${archiveDate}`}.zip`);
       onDownloadCountChanged(latestDownloadCount);
     } catch (err) {
       if (err instanceof DropGoneError) {
