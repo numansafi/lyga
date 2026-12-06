@@ -3938,11 +3938,11 @@
 }
 
 .groupTableColsFile {
-  grid-template-columns: 32px minmax(0, 1fr) 148px 72px 72px 62px;
+  grid-template-columns: 22px minmax(0, 1fr) 148px 72px 72px 62px;
 }
 
 .groupTableColsNote {
-  grid-template-columns: 32px minmax(0, 1fr) 148px 72px 62px;
+  grid-template-columns: 22px minmax(0, 1fr) 148px 72px 62px;
 }
 
 .groupRow {
@@ -4134,12 +4134,7 @@
 
   .groupTableColsFile,
   .groupTableColsNote {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-  }
-
-  .groupRow {
-    gap: 10px;
-    padding: 6px 8px;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
   }
 
   .groupRowDevice,
@@ -4403,7 +4398,7 @@
   .chatSub {
     display: flex;
     min-width: 0;
-    font-size: 10.5px;
+    font-size: 11px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4412,8 +4407,13 @@
 
   .chatSubEncrypted {
     flex-shrink: 0;
-    padding: 1px 6px;
-    font-size: 10px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .chatSubEncryptedText {
+    display: none;
   }
 
   .filterBtn {
@@ -5787,11 +5787,16 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .previewBtn:hover {
+  .previewBtn:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.08);
     border-color: #2dd4bf;
     color: #ffffff;
   }
+}
+
+.previewBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .linkPreviewCard {
@@ -6857,8 +6862,8 @@
 }
 
 .itemCheckbox {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   border: 1.5px solid rgba(255, 255, 255, 0.26);
   background: transparent;
@@ -6897,7 +6902,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  justify-self: center;
   cursor: pointer;
   flex-shrink: 0;
   opacity: 0.36;
@@ -7097,6 +7101,10 @@
   display: none;
 }
 
+.bulkBtnChip {
+  display: contents;
+}
+
 .bulkActions {
   display: inline-flex;
   align-items: center;
@@ -7104,8 +7112,7 @@
 }
 
 @media (max-width: 720px) {
-  .bulkDesktopLabel,
-  .bulkDesktopIcon {
+  .bulkDesktopLabel {
     display: none;
   }
 
@@ -7116,17 +7123,22 @@
   .bulkBar {
     flex-wrap: nowrap;
     gap: 6px;
-    padding: 4px 6px 4px 12px;
+    min-height: 44px;
+    padding: 0 6px 0 8px;
     margin-top: 6px;
-    border-radius: 15px;
-    background: rgba(17, 25, 24, 0.94);
-    border-color: rgba(45, 212, 191, 0.3);
+    border-radius: 12px;
+    background: rgba(17, 25, 24, 0.96);
+    border-color: rgba(45, 212, 191, 0.28);
   }
 
   .bulkMeta {
     flex-wrap: nowrap;
     gap: 6px;
     min-width: 0;
+  }
+
+  .bulkCount:not([data-single='true']) {
+    display: none;
   }
 
   .bulkCount {
@@ -7141,18 +7153,59 @@
 
   .bulkBar .bulkSelectAllBtn,
   .bulkBar .previewBtn,
-  .bulkBar .bulkDeleteBtn {
-    padding: 0 9px;
-    border-radius: 10px;
-    font-size: 12px;
+  .bulkBar .bulkDeleteBtn,
+  .bulkBar .actionIconBtn {
+    padding: 0;
+    border: 0;
+    background: transparent;
     min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .bulkBar .bulkBtnChip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #0d1312;
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .bulkBar .bulkSelectAllBtn .bulkBtnChip {
+    background: rgba(45, 212, 191, 0.08);
+    border-color: rgba(45, 212, 191, 0.28);
+    color: #5eead4;
+    font-weight: 600;
+  }
+
+  .bulkBar .previewBtn.pinActiveBtn .bulkBtnChip {
+    background: rgba(45, 212, 191, 0.14);
+    border-color: rgba(45, 212, 191, 0.45);
+    color: #2dd4bf;
+  }
+
+  .bulkBar .bulkDeleteBtn .bulkBtnChip {
+    color: #fca5a5;
+    background: rgba(248, 113, 113, 0.14);
+    border-color: rgba(248, 113, 113, 0.28);
   }
 
   .bulkBar .actionIconBtn {
-    width: 34px;
-    min-width: 34px;
-    min-height: 44px;
-    border-radius: 10px;
+    width: 30px;
+    min-width: 30px;
+  }
+
+  .bulkBar .actionIconBtn .bulkBtnChip {
+    width: 28px;
+    padding: 0;
   }
 }
 
@@ -11582,7 +11635,7 @@
   :global([data-workspace-theme='light']) .actionIconBtn:hover,
   :global([data-workspace-theme='light']) .emptyActionBtn:hover,
   :global([data-workspace-theme='light']) .feedbackPill:not(.feedbackPillActive):hover,
-  :global([data-workspace-theme='light']) .previewBtn:hover,
+  :global([data-workspace-theme='light']) .previewBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .proCancelBtn:hover,
   :global([data-workspace-theme='light']) .uploadCancelBtn:hover,
   :global([data-workspace-theme='light']) .secondaryBtn:hover:not(:disabled),

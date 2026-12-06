@@ -141,7 +141,7 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
           <div className={styles.chatSub}>
             <span className={styles.chatSubEncrypted} title="End-to-end encrypted">
               <span className={styles.chatSubDot} aria-hidden="true" />
-              <span>Encrypted</span>
+              <span className={styles.chatSubEncryptedText}>Encrypted</span>
             </span>
           </div>
         </div>
