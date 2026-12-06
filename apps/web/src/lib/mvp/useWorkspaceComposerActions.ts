@@ -20,6 +20,7 @@ import { uploadFileMultipart } from '@/lib/mvp/multipart-client';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { isRasterImageFile, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import type { UpgradeContext } from '@/lib/mvp/upgrade-context';
+import type { WorkspaceBroadcastInput } from '@/lib/mvp/workspace-realtime';
 
 export interface UploadStatusState {
   fileName: string;
@@ -46,7 +47,7 @@ interface UseWorkspaceComposerActionsArgs {
   setItems: Dispatch<SetStateAction<DecryptedFeedItem[]>>;
   decryptedCacheRef: MutableRefObject<Map<string, DecryptedFeedItem>>;
   loadWorkspace: () => Promise<void>;
-  notifyPeers?: () => void;
+  notifyPeers?: (event?: WorkspaceBroadcastInput) => void;
   markLocalMutation?: () => void;
   onSeedLocalPreview?: (item: FeedItemRecord, file: File, meta: DecryptedItemMeta) => void;
   onRequirePro?: (context: UpgradeContext) => void;
@@ -454,7 +455,7 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
       } else {
         await loadWorkspace();
       }
-      notifyPeers?.();
+      notifyPeers?.(payload.item ? { op: 'upsert', item: payload.item } : undefined);
       return true;
     } catch {
       setErrorMsg('Unable to send message. Check your connection and try again.');

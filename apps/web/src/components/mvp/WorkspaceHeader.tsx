@@ -12,6 +12,7 @@ interface WorkspaceHeaderProps {
   totalItems: number;
   counts: Record<FeedItemKind, number>;
   filter: TabFilter;
+  isSyncing?: boolean;
   searchOpen: boolean;
   searchQuery: string;
   searchInputRef: RefObject<HTMLInputElement | null>;
@@ -27,6 +28,7 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
   totalItems,
   counts,
   filter,
+  isSyncing = false,
   searchOpen,
   searchQuery,
   searchInputRef,
@@ -138,10 +140,20 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
               My Lyga
             </button>
           </h1>
-          <div className={styles.chatSub}>
-            <span className={styles.chatSubEncrypted} title="End-to-end encrypted">
-              <span className={styles.chatSubDot} aria-hidden="true" />
-              <span className={styles.chatSubEncryptedText}>Encrypted</span>
+          <div className={styles.chatSub} aria-live="polite">
+            <span
+              className={styles.chatSubEncrypted}
+              title={isSyncing ? 'Syncing latest changes' : 'End-to-end encrypted'}
+            >
+              <span
+                className={
+                  isSyncing ? `${styles.chatSubDot} ${styles.chatSubDotSyncing}` : styles.chatSubDot
+                }
+                aria-hidden="true"
+              />
+              <span className={styles.chatSubEncryptedText}>
+                {isSyncing ? 'Syncing…' : 'Encrypted'}
+              </span>
             </span>
           </div>
         </div>
