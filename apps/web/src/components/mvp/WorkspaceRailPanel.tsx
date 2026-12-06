@@ -569,7 +569,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                 {showQr ? (
                   <div className={styles.mobileQrStagePanel}>
                     <div className={styles.mobileQrWhiteCard}>
-                      <LygaQrCode value={pairUrl} size={142} />
+                      <LygaQrCode value={pairUrl} size={236} />
                     </div>
                     <div className={styles.mobileQrCopyTitle}>Scan to connect another device</div>
                     <div className={styles.mobileQrCopySub}>Opens directly in your browser</div>
