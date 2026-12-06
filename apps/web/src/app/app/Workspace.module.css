@@ -9284,6 +9284,11 @@
     min-height: 44px;
     padding: 0 4px;
   }
+
+  .shareInlineCopyPassBtn {
+    min-height: 44px;
+    padding: 0 6px;
+  }
 }
 
 .dropProgressWrap {
@@ -11391,6 +11396,16 @@
   background: #d1fae5;
   border-color: #a7f3d0;
   color: #065f46;
+}
+
+:global([data-workspace-theme='light']) .sharePasscodeReminder {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+:global([data-workspace-theme='light']) .shareInlineCopyPassBtn {
+  color: var(--light-ws-spruce);
 }
 
 @media (hover: hover) and (pointer: fine) {

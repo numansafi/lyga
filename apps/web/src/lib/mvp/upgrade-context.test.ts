@@ -124,4 +124,33 @@ describe('upgrade-context', () => {
     assert.match(copy.detail, /local folder/i);
     assert.match(copy.ctaLabel, /Save to Folder/i);
   });
+
+  it('formats specific drop_link v2 proReason variants cleanly', () => {
+    const active = buildUpgradePromptCopy({ reason: 'drop_link', proReason: 'free_active_limit' });
+    assert.match(active.headline, /1 active 24h/i);
+
+    const expiry = buildUpgradePromptCopy({ reason: 'drop_link', proReason: 'free_expiry_cap' });
+    assert.match(expiry.detail, /24 hours/i);
+
+    const album = buildUpgradePromptCopy({
+      reason: 'drop_link',
+      proReason: 'free_album',
+      itemCount: 4,
+    });
+    assert.match(album.headline, /4 items/i);
+
+    const burn = buildUpgradePromptCopy({ reason: 'drop_link', proReason: 'free_burn' });
+    assert.match(burn.headline, /Burn-after-download/i);
+
+    const passcode = buildUpgradePromptCopy({ reason: 'drop_link', proReason: 'free_passcode' });
+    assert.match(passcode.headline, /Passcode-locked/i);
+
+    const size = buildUpgradePromptCopy({
+      reason: 'drop_link',
+      proReason: 'free_size_cap',
+      fileName: 'big.mov',
+    });
+    assert.match(size.headline, /big\.mov/);
+    assert.match(size.headline, /250 MB/);
+  });
 });

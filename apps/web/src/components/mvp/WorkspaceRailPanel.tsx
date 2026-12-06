@@ -20,6 +20,7 @@ import {
   Copy,
   Download,
   FileText,
+  Flame,
   Image as ImageIcon,
   Link2,
   Lock,
@@ -39,13 +40,14 @@ import {
 } from '@/components/mvp/WorkspaceAccountMenu';
 import { SharedLinksSheet } from '@/components/mvp/SharedLinksSheet';
 import { DesktopFolderSyncCard } from '@/components/mvp/DesktopFolderSyncCard';
+import { useResolvedAlbumTitles } from '@/components/mvp/useResolvedAlbumTitles';
 import { PLANS } from '@/lib/pricingplan';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { saveDeviceName } from '@/lib/mvp/device-label';
 import {
   formatDropDownloadCount,
   formatDropLinkExpiry,
-  getDropLinkItemTitle,
+  getDropLinkDisplayTitle,
 } from '@/lib/mvp/drop-client';
 import {
   formatStorageBytes,
@@ -119,6 +121,8 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
 
   const itemById = useMemo(() => new Map(items.map((it) => [it.raw.id, it])), [items]);
   const isSharedLinksOpen = sharedLinksExpanded ?? dropLinks.length > 0;
+  const visibleRailDropLinks = useMemo(() => dropLinks.slice(0, 3), [dropLinks]);
+  const resolvedAlbumTitles = useResolvedAlbumTitles(visibleRailDropLinks, itemById);
 
   useEffect(() => {
     return () => {
@@ -876,10 +880,11 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
           ) : (
             <div className={styles.sharedLinksList}>
               {visibleLinks.map((dl) => {
-                const matchedItem = itemById.get(dl.itemId);
-                const title = getDropLinkItemTitle(matchedItem);
+                const title = getDropLinkDisplayTitle(dl, itemById, resolvedAlbumTitles);
                 const expiryInfo = formatDropLinkExpiry(dl.expiresAt);
-                const downloadsLabel = formatDropDownloadCount(dl.downloadCount);
+                const downloadsLabel = formatDropDownloadCount(dl.downloadCount, dl.maxDownloads);
+                const isAlbum = (dl.itemCount ?? 1) > 1 || dl.kind === 'album';
+                const isBurn = dl.maxDownloads === 1;
                 const isCopied = copiedDropLinkId === dl.id;
 
                 return (
@@ -898,9 +903,29 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                           aria-label={downloadsLabel}
                           title={downloadsLabel}
                         >
-                          <Download size={11} aria-hidden="true" />
-                          <span>{dl.downloadCount}</span>
+                          {isBurn ? (
+                            <Flame size={11} aria-hidden="true" />
+                          ) : (
+                            <Download size={11} aria-hidden="true" />
+                          )}
+                          <span>
+                            {dl.maxDownloads != null
+                              ? `${dl.downloadCount}/${dl.maxDownloads}`
+                              : dl.downloadCount}
+                          </span>
                         </span>
+                        {isAlbum && (
+                          <span className={styles.sharedLinkBadge}>{dl.itemCount} items</span>
+                        )}
+                        {dl.hasPasscode && (
+                          <span
+                            className={styles.sharedLinkBadge}
+                            title="Passcode protected"
+                            aria-label="Passcode protected"
+                          >
+                            <Lock size={10} aria-hidden="true" />
+                          </span>
+                        )}
                       </div>
                     </div>
                     <button

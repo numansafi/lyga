@@ -1,8 +1,14 @@
 import { PLANS } from '../pricingplan.ts';
+import type { DropPolicyFailureReason } from './drop-policy.ts';
 import { formatBytes } from './feed-selectors.ts';
 
 export type UpgradeContext =
-  | { reason: 'drop_link'; fileName?: string }
+  | {
+      reason: 'drop_link';
+      fileName?: string;
+      proReason?: DropPolicyFailureReason;
+      itemCount?: number;
+    }
   | { reason: 'heic_convert'; fileName?: string; count?: number }
   | { reason: 'file_size'; fileName: string; fileBytes: number; maxBytes: number }
   | {
@@ -112,14 +118,69 @@ export function buildUpgradePromptCopy(
       };
 
     case 'drop_link':
-      return {
-        headline: ctx.fileName
-          ? `Share ${ctx.fileName} with an encrypted link`
-          : 'Share encrypted public Drop Links',
-        detail: `Share encrypted public Drop Links up to ${PLANS.pro.maxFileLabel} with Lyga Pro.`,
-        ctaLabel: 'Unlock Drop Links →',
-        analyticsReason: 'drop_link',
-      };
+      switch (ctx.proReason) {
+        case 'free_active_limit':
+          return {
+            headline: 'Free includes 1 active 24h Drop Link',
+            detail:
+              'Stop sharing your active link or upgrade to Lyga Pro for unlimited links, 7-day expiry, albums, and burn-after-download.',
+            ctaLabel: 'Unlock unlimited Drop Links →',
+            analyticsReason: 'drop_link',
+          };
+        case 'free_expiry_cap':
+          return {
+            headline: 'Keep Drop Links active longer with Pro',
+            detail:
+              'Free Drop Links expire within 24 hours. Upgrade to Lyga Pro for 7-day, permanent, and custom Drop Link expirations.',
+            ctaLabel: 'Unlock longer links →',
+            analyticsReason: 'drop_link',
+          };
+        case 'free_album':
+          return {
+            headline:
+              ctx.itemCount && ctx.itemCount > 1
+                ? `Share ${ctx.itemCount} items in one album link`
+                : 'Share multi-file albums with one link',
+            detail:
+              'Bundle up to 50 files, photos, and notes into one encrypted gallery with 1-click ZIP download on Lyga Pro.',
+            ctaLabel: 'Unlock album sharing →',
+            analyticsReason: 'drop_link',
+          };
+        case 'free_burn':
+          return {
+            headline: 'Burn-after-download links require Pro',
+            detail:
+              'Limit sensitive files to 1 download or custom download caps with Lyga Pro.',
+            ctaLabel: 'Unlock burn-after-download →',
+            analyticsReason: 'drop_link',
+          };
+        case 'free_passcode':
+          return {
+            headline: 'Passcode-locked Drop Links require Pro',
+            detail:
+              'Protect shared Drop Links with a zero-knowledge passcode factor on Lyga Pro.',
+            ctaLabel: 'Unlock passcode lock →',
+            analyticsReason: 'drop_link',
+          };
+        case 'free_size_cap':
+          return {
+            headline: ctx.fileName
+              ? `${ctx.fileName} is over the ${PLANS.free.maxFileLabel} Free limit`
+              : `Files over ${PLANS.free.maxFileLabel} require Pro`,
+            detail: `Free Drop Links support up to ${PLANS.free.maxFileLabel}. Upgrade to Lyga Pro to share files up to ${PLANS.pro.maxFileLabel}.`,
+            ctaLabel: 'Unlock 5 GB Drop Links →',
+            analyticsReason: 'drop_link',
+          };
+        default:
+          return {
+            headline: ctx.fileName
+              ? `Share ${ctx.fileName} with an encrypted link`
+              : 'Share encrypted public Drop Links',
+            detail: `Share encrypted public Drop Links up to ${PLANS.pro.maxFileLabel} with Lyga Pro.`,
+            ctaLabel: 'Unlock Drop Links →',
+            analyticsReason: 'drop_link',
+          };
+      }
 
     case 'heic_convert':
       return {

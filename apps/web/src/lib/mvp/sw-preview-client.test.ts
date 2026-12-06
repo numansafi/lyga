@@ -95,12 +95,23 @@ describe('sw-preview-client drop stream registration & sw-preview.js refresh beh
     assert.equal(rejectedUrl, null);
     assert.equal(messages.length, 2);
     assert.equal(messages[0].itemId, `drop-preview:${token}`);
-    assert.equal(messages[0].downloadUrlEndpoint, `/api/drop/${token}/download-url?refresh=1`);
+    assert.equal(
+      messages[0].downloadUrlEndpoint,
+      `/api/drop/${token}/download-url?purpose=preview&refresh=1`
+    );
     assert.equal(messages[0].disposition, 'inline');
     assert.equal(messages[0].fileKey, fileKey);
     assert.equal(messages[1].itemId, `drop-dl:${token}`);
-    assert.equal(messages[1].downloadUrlEndpoint, `/api/drop/${token}/download-url`);
+    assert.equal(messages[1].downloadUrlEndpoint, `/api/drop/${token}/download-url?refresh=1`);
     assert.equal(messages[1].disposition, 'attachment');
+
+    const albumVideoUrl = await registerDropVideoStream(token, fileKey, meta, 1, { itemIndex: 2 });
+    assert.equal(albumVideoUrl, `/sw-preview/${encodeURIComponent(`drop-preview:${token}:2`)}`);
+    assert.equal(messages[2].itemId, `drop-preview:${token}:2`);
+    assert.equal(
+      messages[2].downloadUrlEndpoint,
+      `/api/drop/${token}/download-url?purpose=preview&itemIndex=2&refresh=1`
+    );
   });
 
   it('sw-preview.js rejects invalid downloadUrlEndpoint and passes ?refresh=1 only on refresh for drop streams', async () => {

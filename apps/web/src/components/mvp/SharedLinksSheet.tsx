@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Drawer } from '@mantine/core';
-import { Check, Copy, Download, Pencil, Search, Trash2, X } from 'lucide-react';
+import { Check, Copy, Download, Flame, Lock, Pencil, Search, Trash2, X } from 'lucide-react';
 import {
   MAX_DROP_CUSTOM_SECONDS,
   MIN_DROP_CUSTOM_SECONDS,
@@ -12,9 +12,11 @@ import {
 import {
   formatDropDownloadCount,
   formatDropLinkExpiry,
-  getDropLinkItemTitle,
+  getDropLinkDisplayTitle,
   updateDropLinkExpiryForItem,
 } from '@/lib/mvp/drop-client';
+import { useResolvedAlbumTitles } from '@/components/mvp/useResolvedAlbumTitles';
+import type { UpgradeContext } from '@/lib/mvp/upgrade-context';
 import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import styles from '@/app/app/Workspace.module.css';
 
@@ -52,7 +54,7 @@ export interface SharedLinksSheetProps {
   onCopy: (dropLink: DropLinkSummary) => Promise<boolean>;
   onUpdated: (dropLink: DropLinkSummary) => void;
   onRevoke: (dropLinkId: string) => Promise<void>;
-  onRequirePro: () => void;
+  onRequirePro: (context?: UpgradeContext) => void;
 }
 
 export function SharedLinksSheet({
@@ -77,6 +79,7 @@ export function SharedLinksSheet({
   const [appliedPresets, setAppliedPresets] = useState<Record<string, ExpirySelection>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const resolvedTitles = useResolvedAlbumTitles(dropLinks, itemById, opened);
 
   useEffect(() => {
     if (!opened) {
@@ -101,10 +104,10 @@ export function SharedLinksSheet({
       if (filter === 'expiring' && !expiryInfo.urgent) return false;
       if (filter === 'never' && dl.expiresAt !== null) return false;
       if (!q) return true;
-      const title = getDropLinkItemTitle(itemById.get(dl.itemId)).toLowerCase();
+      const title = getDropLinkDisplayTitle(dl, itemById, resolvedTitles).toLowerCase();
       return title.includes(q) || expiryInfo.label.toLowerCase().includes(q);
     });
-  }, [dropLinks, itemById, filter, query]);
+  }, [dropLinks, itemById, resolvedTitles, filter, query]);
 
   const handleApplyExpiry = async (
     dl: DropLinkSummary,
@@ -127,7 +130,10 @@ export function SharedLinksSheet({
       if (!res.ok) {
         if (res.code === 'pro_required') {
           onClose();
-          onRequirePro();
+          onRequirePro({
+            reason: 'drop_link',
+            proReason: res.proReason ?? 'free_expiry_cap',
+          });
           return;
         }
         setErrorMsg(res.error);
@@ -235,9 +241,11 @@ export function SharedLinksSheet({
             </p>
           ) : (
             filteredLinks.map((dl) => {
-              const title = getDropLinkItemTitle(itemById.get(dl.itemId));
+              const title = getDropLinkDisplayTitle(dl, itemById, resolvedTitles);
               const expiryInfo = formatDropLinkExpiry(dl.expiresAt);
-              const downloadsLabel = formatDropDownloadCount(dl.downloadCount);
+              const downloadsLabel = formatDropDownloadCount(dl.downloadCount, dl.maxDownloads);
+              const isAlbum = (dl.itemCount ?? 1) > 1 || dl.kind === 'album';
+              const isBurn = dl.maxDownloads === 1;
               const isCopied = copiedId === dl.id;
               const isRevoking = revokingId === dl.id;
               const isEditing = editingId === dl.id;
@@ -254,7 +262,7 @@ export function SharedLinksSheet({
                   <div className={styles.sharedSheetCardTop}>
                     <div className={styles.sharedLinkInfo}>
                       <div className={styles.sharedLinkTitle} title={title}>
-                        {title}
+                        <span>{title}</span>
                       </div>
                       <div className={styles.sharedLinkMeta}>
                         <button
@@ -279,9 +287,34 @@ export function SharedLinksSheet({
                           aria-label={downloadsLabel}
                           title={downloadsLabel}
                         >
-                          <Download size={11} aria-hidden="true" />
-                          <span>{dl.downloadCount}</span>
+                          {isBurn ? (
+                            <Flame size={11} aria-hidden="true" />
+                          ) : (
+                            <Download size={11} aria-hidden="true" />
+                          )}
+                          <span>
+                            {dl.maxDownloads != null
+                              ? `${dl.downloadCount}/${dl.maxDownloads}`
+                              : dl.downloadCount}
+                          </span>
                         </span>
+                        {isAlbum && (
+                          <span className={styles.sharedLinkBadge}>
+                            {dl.itemCount} items
+                          </span>
+                        )}
+                        {isBurn && (
+                          <span className={styles.sharedLinkBadge}>Burn after 1</span>
+                        )}
+                        {dl.hasPasscode && (
+                          <span
+                            className={styles.sharedLinkBadge}
+                            title="Passcode protected"
+                            aria-label="Passcode protected"
+                          >
+                            <Lock size={10} aria-hidden="true" />
+                          </span>
+                        )}
                       </div>
                     </div>
 

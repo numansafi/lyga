@@ -37,6 +37,23 @@ import {
 } from '@/lib/mvp/preview-blob-cache';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
+function isDropLinkFullyRemoved(dl: DropLinkSummary, deletedIds: ReadonlySet<string>): boolean {
+  if (dl.itemId) return deletedIds.has(dl.itemId);
+  const ids = dl.itemIds ?? [];
+  return ids.length === 0 || ids.every((id) => deletedIds.has(id));
+}
+
+function restorePrunedDropLinks(
+  curr: readonly DropLinkSummary[],
+  removedDropLinks: readonly DropLinkSummary[]
+): DropLinkSummary[] {
+  const restoredById = new Map(removedDropLinks.map((d) => [d.id, d]));
+  const updated = curr.map((d) => restoredById.get(d.id) ?? d);
+  const existingIds = new Set(updated.map((d) => d.id));
+  const missing = removedDropLinks.filter((d) => !existingIds.has(d.id));
+  return missing.length > 0 ? [...missing, ...updated] : updated;
+}
+
 interface UseWorkspaceActionsArgs {
   router: AppRouterInstance;
   workspace: WorkspaceRecord | null;
@@ -527,12 +544,15 @@ export function useWorkspaceActions({
     inFlightDeleteIdsRef?.current.add(id);
     try {
       const res = await workspaceFetch(`/api/mvp/items?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const deletedSet = new Set([id]);
       if (res.status === 404) {
         if (target?.raw.blob_key) {
           void deleteCachedPreviewBlob(target.raw.blob_key);
         }
         for (const dl of removedDropLinks) {
-          void deleteLocalDropKey(dl.token).catch(() => undefined);
+          if (isDropLinkFullyRemoved(dl, deletedSet)) {
+            void deleteLocalDropKey(dl.token).catch(() => undefined);
+          }
         }
         notifyPeers?.();
         return;
@@ -546,7 +566,9 @@ export function useWorkspaceActions({
         void deleteCachedPreviewBlob(target.raw.blob_key);
       }
       for (const dl of removedDropLinks) {
-        void deleteLocalDropKey(dl.token).catch(() => undefined);
+        if (isDropLinkFullyRemoved(dl, deletedSet)) {
+          void deleteLocalDropKey(dl.token).catch(() => undefined);
+        }
       }
       notifyPeers?.();
     } catch {
@@ -561,11 +583,7 @@ export function useWorkspaceActions({
         }
       }
       if (removedDropLinks.length > 0) {
-        setDropLinks?.((curr) => {
-          const existing = new Set(curr.map((d) => d.id));
-          const restored = removedDropLinks.filter((d) => !existing.has(d.id));
-          return restored.length > 0 ? [...restored, ...curr] : curr;
-        });
+        setDropLinks?.((curr) => restorePrunedDropLinks(curr, removedDropLinks));
       }
       setErrorMsg(errorMessage);
     } finally {
@@ -580,7 +598,9 @@ export function useWorkspaceActions({
     setSelectedIds((curr) => curr.filter((id) => !targetSet.has(id)));
     markLocalMutation?.();
     const targetItems = items.filter((it) => targetSet.has(it.raw.id));
-    const removedDropLinks = dropLinks.filter((dl) => targetSet.has(dl.itemId));
+    const removedDropLinks = dropLinks.filter((dl) =>
+      dl.itemId ? targetSet.has(dl.itemId) : (dl.itemIds ?? []).some((id) => targetSet.has(id))
+    );
     setItems((curr) => curr.filter((it) => !targetSet.has(it.raw.id)));
     if (removedDropLinks.length > 0) {
       setDropLinks?.((curr) => pruneDropLinksForItems(curr, targetSet));
@@ -622,7 +642,9 @@ export function useWorkspaceActions({
         }
       }
       for (const dl of removedDropLinks) {
-        void deleteLocalDropKey(dl.token).catch(() => undefined);
+        if (isDropLinkFullyRemoved(dl, targetSet)) {
+          void deleteLocalDropKey(dl.token).catch(() => undefined);
+        }
       }
       notifyPeers?.();
     } catch {
@@ -696,7 +718,9 @@ export function useWorkspaceActions({
       void performServerDelete(prev.id, prev.item, prev.removedDropLinks);
     }
 
-    const removedDropLinks = dropLinks.filter((dl) => dl.itemId === id);
+    const removedDropLinks = dropLinks.filter(
+      (dl) => dl.itemId === id || (dl.itemIds?.includes(id) ?? false)
+    );
     markLocalMutation?.();
     setItems((curr) => curr.filter((it) => it.raw.id !== id));
     if (removedDropLinks.length > 0) {
@@ -744,11 +768,7 @@ export function useWorkspaceActions({
     );
     if (pending.removedDropLinks && pending.removedDropLinks.length > 0) {
       const restoredLinks = pending.removedDropLinks;
-      setDropLinks?.((curr) => {
-        const existing = new Set(curr.map((d) => d.id));
-        const toRestore = restoredLinks.filter((d) => !existing.has(d.id));
-        return toRestore.length > 0 ? [...toRestore, ...curr] : curr;
-      });
+      setDropLinks?.((curr) => restorePrunedDropLinks(curr, restoredLinks));
     }
     if (pending.item.raw.size_bytes) {
       setUsedBytes((curr) => curr + Number(pending.item.raw.size_bytes || 0));
