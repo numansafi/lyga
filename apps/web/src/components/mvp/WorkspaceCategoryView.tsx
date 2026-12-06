@@ -10,7 +10,6 @@ import {
   Copy,
   ExternalLink,
   Eye,
-  FileArchive,
   FolderDown,
   LayoutGrid,
   Link2,
@@ -69,7 +68,6 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     setPins,
     downloadingId,
     convertingId,
-    exportingZip,
     copiedId,
     onCopyText,
     onPreview,
@@ -79,7 +77,6 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     onSaveToFolder,
     onBulkSaveToFolder,
     onBulkDownload,
-    onBulkExportZip,
     onBulkShareAlbum,
     onBulkDelete,
     onEditItem,
@@ -489,33 +486,18 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                   </button>
                 )}
               {(filter === 'file' || filter === 'media') &&
-                selectedIds.length === 1 &&
                 !(connectedFolderName && onBulkSaveToFolder) && (
                 <button
                   type="button"
                   className={styles.previewBtn}
-                  aria-label="Save"
+                  disabled={selectedIds.length === 0}
+                  aria-label={selectedIds.length > 1 ? `Save ${selectedIds.length}` : 'Save'}
                   onClick={onBulkDownload}
                 >
                   <span className={styles.bulkBtnChip}>
                     <ArrowDownToLine size={13} aria-hidden="true" />
-                    <span className={styles.bulkDesktopLabel}>Save</span>
-                  </span>
-                </button>
-              )}
-              {(selectedIds.length !== 1 || (filter !== 'file' && filter !== 'media')) && (
-                <button
-                  type="button"
-                  className={styles.previewBtn}
-                  aria-label={exportingZip ? 'Zipping…' : 'Save ZIP'}
-                  onClick={onBulkExportZip}
-                  disabled={exportingZip || selectedIds.length === 0}
-                >
-                  <span className={styles.bulkBtnChip}>
-                    <FileArchive size={13} aria-hidden="true" />
-                    <span className={styles.bulkDesktopLabel}>{exportingZip ? 'Zipping…' : 'Save ZIP'}</span>
-                    <span className={styles.bulkMobileLabel} aria-hidden="true">
-                      {exportingZip ? 'Zip…' : 'ZIP'}
+                    <span className={styles.bulkDesktopLabel}>
+                      {selectedIds.length > 1 ? `Save ${selectedIds.length}` : 'Save'}
                     </span>
                   </span>
                 </button>
