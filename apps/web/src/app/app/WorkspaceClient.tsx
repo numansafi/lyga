@@ -349,7 +349,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     }
   }, []);
 
-  const { loadWorkspace, notifyPeers, markLocalMutation } = useWorkspaceSync({
+  const { loadWorkspace, notifyPeers, markLocalMutation, isSyncing } = useWorkspaceSync({
     router,
     workspaceId,
     initialPayload,
@@ -475,13 +475,23 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const newestItemId = items[0]?.raw.id ?? null;
   const prevNewestItemIdRef = useRef<string | null>(null);
   const prevFilterForScrollRef = useRef(filter);
+  const flushPendingDeleteRef = useRef<(options?: { keepalive?: boolean }) => void>(() => undefined);
 
   useEffect(() => {
-    return () => {
-      if (pendingDeleteRef.current) {
-        window.clearTimeout(pendingDeleteRef.current.timer);
-        pendingDeleteRef.current = null;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingDeleteRef.current({ keepalive: true });
       }
+    };
+    const handlePageHide = () => {
+      flushPendingDeleteRef.current({ keepalive: true });
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      flushPendingDeleteRef.current({ keepalive: true });
     };
   }, []);
 
@@ -807,6 +817,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleBulkDownload,
     handleBulkExportZip,
     handleDelete,
+    flushPendingDelete,
     handleUndoDelete,
     handleUnlockWithLink,
     handleRemoveDevice,
@@ -865,6 +876,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       openProUpgrade({ reason });
     },
   });
+
+  flushPendingDeleteRef.current = flushPendingDelete;
 
   const folderSync = useFolderAutoSave({
     workspaceId: workspace?.id ?? '',
@@ -1830,6 +1843,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           totalItems={summaryItems.length}
           counts={counts}
           filter={filter}
+          isSyncing={isSyncing}
           searchOpen={allSearchOpen}
           searchQuery={searchQuery}
           searchInputRef={allSearchInputRef}
@@ -1894,7 +1908,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
                   if (errorMsg) {
                     setErrorMsg(null);
                   } else if (undoDelete) {
-                    setUndoDelete(null);
+                    flushPendingDelete();
                   } else {
                     setInfoMsg(null);
                   }

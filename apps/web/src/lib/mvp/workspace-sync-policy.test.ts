@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  applyRemoteDeleteIds,
+  applyRemoteUpsertItem,
   clearWorkspaceSyncError,
   shouldCommitBackgroundSync,
   shouldSurfaceWorkspaceSyncError,
@@ -121,5 +123,66 @@ describe('mvp workspace-sync-policy', () => {
       }),
       true
     );
+  });
+
+  it('applies remote delete IDs without altering order or unrelated items', () => {
+    const items = [
+      { raw: { id: '3', workspace_id: 'ws-1', created_at: '2026-12-06T12:03:00Z' }, v: 3 },
+      { raw: { id: '2', workspace_id: 'ws-1', created_at: '2026-12-06T12:02:00Z' }, v: 2 },
+      { raw: { id: '1', workspace_id: 'ws-1', created_at: '2026-12-06T12:01:00Z' }, v: 1 },
+    ];
+
+    assert.equal(applyRemoteDeleteIds(items, ['missing']), items);
+    assert.deepEqual(
+      applyRemoteDeleteIds(items, ['2']).map((it) => it.raw.id),
+      ['3', '1']
+    );
+    assert.deepEqual(
+      applyRemoteDeleteIds(items, ['1', '3']).map((it) => it.raw.id),
+      ['2']
+    );
+  });
+
+  it('applies remote upsert deltas (insert, in-place edit, wrong-workspace guard)', () => {
+    const items = [
+      { raw: { id: '3', workspace_id: 'ws-1', created_at: '2026-12-06T12:03:00Z' }, label: 'three' },
+      { raw: { id: '1', workspace_id: 'ws-1', created_at: '2026-12-06T12:01:00Z' }, label: 'one' },
+    ];
+
+    // Empty or wrong workspace is ignored
+    assert.equal(
+      applyRemoteUpsertItem(
+        items,
+        { raw: { id: '4', workspace_id: 'ws-1', created_at: '2026-12-06T12:04:00Z' }, label: 'empty' },
+        ''
+      ),
+      items
+    );
+    const wrongWs = applyRemoteUpsertItem(
+      items,
+      { raw: { id: '4', workspace_id: 'ws-other', created_at: '2026-12-06T12:04:00Z' }, label: 'other' },
+      'ws-1'
+    );
+    assert.equal(wrongWs, items);
+
+    // Insert keeps descending created_at order
+    const inserted = applyRemoteUpsertItem(
+      items,
+      { raw: { id: '2', workspace_id: 'ws-1', created_at: '2026-12-06T12:02:00Z' }, label: 'two' },
+      'ws-1'
+    );
+    assert.deepEqual(
+      inserted.map((it) => it.raw.id),
+      ['3', '2', '1']
+    );
+
+    // In-place edit updates existing item
+    const edited = applyRemoteUpsertItem(
+      inserted,
+      { raw: { id: '2', workspace_id: 'ws-1', created_at: '2026-12-06T12:02:00Z' }, label: 'two-edited' },
+      'ws-1'
+    );
+    assert.equal(edited.find((it) => it.raw.id === '2')?.label, 'two-edited');
+    assert.equal(edited.length, 3);
   });
 });
