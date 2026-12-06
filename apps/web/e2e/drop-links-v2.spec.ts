@@ -210,8 +210,8 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 
-    await dialog.getByRole('button', { name: /Security options/i }).click();
-    await dialog.getByRole('switch', { name: /Burn after 1 download/i }).click();
+    await dialog.getByRole('button', { name: /Security/i }).click();
+    await dialog.getByRole('switch', { name: /One-time download/i }).click();
     await dialog.getByRole('button', { name: 'Create & copy link' }).click();
 
     const urlDisplay = dialog.getByLabel('Shareable encrypted link');
@@ -288,7 +288,7 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
 
     await openShareModalForItemDesktop(page, 'locked-notes.txt');
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: /Security options/i }).click();
+    await dialog.getByRole('button', { name: /Security/i }).click();
     await dialog.getByRole('switch', { name: 'Require passcode to unlock link' }).click();
     await dialog.getByLabel('Drop link passcode').fill(passcode);
     await dialog.getByRole('button', { name: 'Create & copy link' }).click();
@@ -365,14 +365,14 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
     await page.getByRole('button', { name: 'Select alpha.txt' }).click();
     await page.getByRole('button', { name: 'Select beta.txt' }).click();
 
-    const shareAlbumBtn = page.getByRole('button', { name: 'Share album' });
-    await expect(shareAlbumBtn).toBeVisible();
-    await shareAlbumBtn.click();
+    const shareBundleBtn = page.getByRole('button', { name: 'Share link' });
+    await expect(shareBundleBtn).toBeVisible();
+    await shareBundleBtn.click();
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByLabel('Album title').fill('Client Bundle');
-    await dialog.getByRole('button', { name: 'Create & copy album link' }).click();
+    await dialog.getByLabel('Link title').fill('Client Bundle');
+    await dialog.getByRole('button', { name: 'Create & copy link' }).click();
 
     const urlDisplay = dialog.getByLabel('Shareable encrypted link');
     await expect(urlDisplay).toBeVisible();
@@ -515,7 +515,7 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
 
     const dialog = mobilePage.getByRole('dialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: /Security options/i }).click();
+    await dialog.getByRole('button', { name: /Security/i }).click();
     await dialog.getByRole('switch', { name: 'Require passcode to unlock link' }).click();
 
     const passInput = dialog.getByLabel('Drop link passcode');

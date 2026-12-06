@@ -9149,6 +9149,19 @@
   white-space: nowrap;
 }
 
+.shareSecurityOptionalTag {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #869693;
+}
+
+.shareSecurityStatusActive {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #2dd4bf;
+  white-space: nowrap;
+}
+
 .shareSecurityActiveDot {
   width: 6px;
   height: 6px;
@@ -11059,6 +11072,7 @@
 :global([data-workspace-theme='light']) .shareReadyStats,
 :global([data-workspace-theme='light']) .shareCustomLabel,
 :global([data-workspace-theme='light']) .shareSecurityStatusHint,
+:global([data-workspace-theme='light']) .shareSecurityOptionalTag,
 :global([data-workspace-theme='light']) .sharedSheetTimingLabel,
 :global([data-workspace-theme='light']) .sharedSheetTabBtn {
   color: var(--light-ws-text-soft);
