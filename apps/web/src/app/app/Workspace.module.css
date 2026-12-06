@@ -9973,132 +9973,111 @@
   }
 }
 
-/* Desktop Save to Folder & Auto-Save (Rail · Concept A: Tactile Conduit) */
-.folderPickBtn {
+/* Desktop Save to Folder & Auto-Save (Rail · Inline Rail Strip) */
+.folderStripBtn,
+.folderStrip {
+  position: relative;
   width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 11px;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #111918;
+  padding: 12px 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 0;
+  border-right: 0;
+  background: transparent;
   color: #f2f5f4;
   font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  min-width: 0;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-
-.folderPickLeft {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 9px;
   min-width: 0;
 }
 
-.folderIconBadge {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: rgba(20, 184, 166, 0.14);
-  color: #2dd4bf;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.folderStripBtn {
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease;
 }
 
-.folderPickText {
+.folderStripBtn:hover .folderChoosePill {
+  background: rgba(20, 184, 166, 0.16);
+}
+
+.folderStripRow {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+.folderStripIdentity {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   min-width: 0;
 }
 
+.folderStripMuted {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #8a9996;
+}
+
 .folderPickTitle {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #f2f5f4;
   line-height: 1.25;
-}
-
-.folderPickSub {
-  font-size: 11px;
-  color: #8a9996;
-  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .folderProPill,
 .folderChoosePill {
   flex-shrink: 0;
-  padding: 4px 8px;
-  border-radius: 7px;
-  font-size: 11px;
-  font-weight: 500;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
   color: #2dd4bf;
   background: rgba(45, 212, 191, 0.08);
+  transition: background-color 130ms ease;
 }
 
 .folderProPill {
   border-radius: 999px;
   padding: 2px 7px;
   font-size: 10.5px;
-  font-weight: 600;
   background: rgba(20, 184, 166, 0.14);
   border: 1px solid rgba(45, 212, 191, 0.25);
 }
 
-.folderCard {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 11px 12px;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #111918;
-  min-width: 0;
-}
-
-.folderHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-
-.folderPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 3px 8px 3px 6px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.055);
-  color: #f2f5f4;
-}
-
 .folderStatusDot {
-  width: 6px;
-  height: 6px;
+  width: 6.5px;
+  height: 6.5px;
   border-radius: 50%;
   background: #2dd4bf;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.14);
   flex-shrink: 0;
+}
+
+.folderStatusDotOff {
+  background: #5d6b68;
+  box-shadow: none;
 }
 
 .folderStatusDotWarn {
   background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
 }
 
 .folderName {
-  font-size: 12px;
-  font-weight: 600;
-  color: #f2f5f4;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #8a9996;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -10106,66 +10085,103 @@
 }
 
 .folderHeaderActions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .folderLinkBtn {
   border: 0;
   background: transparent;
-  padding: 2px 3px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #8a9996;
+  cursor: pointer;
+  transition: color 130ms ease, background-color 130ms ease;
+}
+
+.folderLinkBtn:hover {
+  color: #f2f5f4;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.folderLinkBtnDanger:hover {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.folderConfirmInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 7px;
+  border-radius: 6px;
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.22);
+  font-size: 11px;
+  color: #f2f5f4;
+  flex-shrink: 0;
+}
+
+.folderConfirmYes {
+  border: 0;
+  background: rgba(248, 113, 113, 0.14);
+  color: #f87171;
   font-family: inherit;
   font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.folderConfirmNo {
+  border: 0;
+  background: transparent;
   color: #8a9996;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 2px 5px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
 .folderReconnectBtn {
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(45, 212, 191, 0.28);
-  background: rgba(20, 184, 166, 0.14);
-  color: #2dd4bf;
+  flex-shrink: 0;
+  border: 0;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.folderSwitchRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-}
-
 .folderToggleLabel {
-  font-size: 12px;
-  font-weight: 500;
-  color: #e4eae8;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f2f5f4;
   line-height: 1.25;
   min-width: 0;
 }
 
 .folderSwitch {
   position: relative;
-  width: 30px;
-  height: 17px;
+  width: 34px;
+  height: 20px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   cursor: pointer;
   flex-shrink: 0;
   padding: 0;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .folderSwitch::after {
@@ -10173,35 +10189,27 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 11px;
-  height: 11px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: #c8d3d0;
-  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+  background: #cdd6d4;
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 150ms ease;
 }
 
 .folderSwitch[aria-checked='true'] {
   background: #14b8a6;
-  border-color: rgba(45, 212, 191, 0.45);
+  border-color: #2dd4bf;
 }
 
 .folderSwitch[aria-checked='true']::after {
-  transform: translateX(13px);
-  background: #061311;
-}
-
-.folderProgressRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.055);
-  min-width: 0;
+  transform: translateX(14px);
+  background: #081210;
 }
 
 .folderProgressText {
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: #2dd4bf;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -10214,28 +10222,34 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: transparent;
-  color: #9ba8a5;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: #8a9996;
   cursor: pointer;
+}
+
+.folderCancelBtn:hover {
+  color: #f2f5f4;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .folderProgressLine {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: -1px;
   height: 2px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(45, 212, 191, 0.15);
+  overflow: hidden;
 }
 
 .folderProgressFill {
   height: 100%;
   background: #2dd4bf;
-  transition: width 160ms ease;
+  transition: width 160ms linear;
 }
 
 .folderErrorText {
