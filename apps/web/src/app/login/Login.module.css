@@ -43,6 +43,11 @@
     0 24px 60px rgba(0, 0, 0, 0.45);
 }
 
+.shellSingle {
+  max-width: 440px;
+  grid-template-columns: 1fr;
+}
+
 .card {
   min-width: 0;
   padding: 32px 30px;

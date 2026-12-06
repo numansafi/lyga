@@ -31,7 +31,7 @@ export function MobileQrScannerModal({
   onDetectedRef.current = onDetected;
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [scanHint, setScanHint] = useState(
-    'Open Lyga on your computer → Show QR, then point your camera at it.'
+    'Open Lyga on your signed-in computer → Devices → Add, then scan its QR code.'
   );
 
   useEffect(() => {
@@ -57,7 +57,9 @@ export function MobileQrScannerModal({
     const handleRawValue = (raw: string): boolean => {
       const pairPath = parseAllowedPairQrUrl(raw, window.location.origin);
       if (!pairPath) {
-        setScanHint('Not a Lyga pairing QR code. Point at the Show QR code on your computer.');
+        setScanHint(
+          'Not a Lyga pairing QR code. Open Devices → Add on your signed-in computer and scan that code.'
+        );
         return false;
       }
       stopStream();
@@ -113,7 +115,9 @@ export function MobileQrScannerModal({
 
     async function startCamera() {
       setCameraError(null);
-      setScanHint('Open Lyga on your computer → Show QR, then point your camera at it.');
+      setScanHint(
+        'Open Lyga on your signed-in computer → Devices → Add, then scan its QR code.'
+      );
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError('Live camera preview is unavailable here. Use Take QR photo below.');
         return;

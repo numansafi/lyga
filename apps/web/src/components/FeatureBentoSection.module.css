@@ -1,0 +1,596 @@
+.section {
+  background-color: var(--bg-page);
+  padding: 64px 24px 68px;
+  color: var(--text-primary);
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.sectionHeader {
+  max-width: 660px;
+  margin: 0 auto 38px;
+  text-align: center;
+}
+
+.title {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: #111827;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #4b5563;
+}
+
+.grid {
+  max-width: 1000px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.cardHead {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 17.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #111827;
+}
+
+.cardDesc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #4b5563;
+}
+
+/* Dark /app Vignette Shell */
+.vignette {
+  background: #0a0f0e;
+  border: 1px solid rgba(15, 31, 28, 0.16);
+  border-radius: 14px;
+  padding: 14px;
+  color: #f0fdfa;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  box-shadow: 0 12px 28px rgba(7, 43, 40, 0.08);
+  color-scheme: dark;
+}
+
+/* Vignette 1: HEIC -> JPG */
+.heicStage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.bubbleCard {
+  flex: 1 1 190px;
+  min-width: 0;
+  background: #101716;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.bubbleMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+
+.senderSky {
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+.metaMuted {
+  color: #849a94;
+}
+
+.attachmentRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.attachmentMeta {
+  min-width: 0;
+  flex: 1;
+}
+
+.attachmentName {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f0fdfa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.attachmentSub {
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: #9bb5af;
+  margin-top: 2px;
+}
+
+.contextMenuCard {
+  width: 158px;
+  flex-shrink: 0;
+  background: rgba(16, 23, 22, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 11px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.menuRowBtn {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: transparent;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuRowAction {
+  background: rgba(20, 184, 166, 0.16);
+  color: #99f6e4;
+  border: 1px solid rgba(45, 212, 191, 0.4);
+  font-weight: 600;
+}
+
+.vignetteStatusBar {
+  margin-top: auto;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono), monospace;
+  font-size: 11.5px;
+  color: #9bb5af;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vignetteStatusDone {
+  background: rgba(20, 184, 166, 0.12);
+  border-color: rgba(45, 212, 191, 0.32);
+  color: #99f6e4;
+}
+
+/* Vignette 2: Auto-save to PC */
+.railSurface {
+  background: #0d1312;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.folderTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.folderIdentity {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.folderDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #2dd4bf;
+  flex-shrink: 0;
+}
+
+.folderDotOff {
+  background: #849a94;
+}
+
+.folderName {
+  font-family: var(--font-mono), monospace;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #f0fdfa;
+}
+
+.folderActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #9bb5af;
+}
+
+.switchBtn {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  padding: 2px;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.switchBtn::after {
+  content: '';
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.switchBtn[aria-checked='true'] {
+  background: #14b8a6;
+}
+
+.switchBtn[aria-checked='true']::after {
+  transform: translateX(13px);
+}
+
+.progressTrack {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  width: 100%;
+  background: #2dd4bf;
+}
+
+.saveFileTriggerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #101716;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: auto;
+}
+
+.pillBtn {
+  appearance: none;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  background: rgba(20, 184, 166, 0.14);
+  color: #99f6e4;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Vignette 3: Shared links */
+.sharedHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sharedHeadTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.sharedCountPill {
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.1);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.sharedRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(10, 15, 14, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sharedRowInfo {
+  min-width: 0;
+  flex: 1;
+}
+
+.sharedRowTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f0fdfa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sharedRowMeta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #849a94;
+  margin-top: 2px;
+}
+
+.sharedStat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sharedBadgeInline {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #cbd5e1;
+  font-size: 10px;
+}
+
+.copyBtn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e6f0ee;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 5px 9px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.copyBtnCopied {
+  border-color: rgba(45, 212, 191, 0.45);
+  color: #2dd4bf;
+}
+
+/* Vignette 4: Media grid & Bulk */
+.mediaTileGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mediaTileBtn {
+  appearance: none;
+  position: relative;
+  background: #101716;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+}
+
+.mediaTileSelected {
+  border-color: #2dd4bf;
+  box-shadow: 0 0 0 1px #2dd4bf;
+}
+
+.tileCheck {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  background: rgba(7, 30, 27, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #04221e;
+}
+
+.tileCheckActive {
+  background: #5eead4;
+  border-color: #5eead4;
+}
+
+.tileSharedTag {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(10, 15, 14, 0.86);
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  color: #5eead4;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tilePreviewSurface {
+  height: 76px;
+  width: 100%;
+  background: #0d1312;
+  display: grid;
+  place-items: center;
+}
+
+.tileLabelBar {
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f0fdfa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bulkBar {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(94, 234, 212, 0.08);
+  border: 1px solid rgba(94, 234, 212, 0.24);
+}
+
+.bulkCount {
+  font-size: 12px;
+  font-weight: 600;
+  color: #99f6e4;
+}
+
+.bulkBtns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.bulkChip {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(16, 23, 22, 0.8);
+  color: #f0fdfa;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.bulkChip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menuRowBtn:hover:not(.menuRowAction) {
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+  }
+  .menuRowAction:hover {
+    background: rgba(20, 184, 166, 0.24);
+    border-color: rgba(45, 212, 191, 0.6);
+  }
+  .pillBtn:hover {
+    background: rgba(20, 184, 166, 0.24);
+    border-color: rgba(45, 212, 191, 0.6);
+  }
+  .copyBtn:hover,
+  .bulkChip:not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+@media (max-width: 820px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .section {
+    padding: 48px 16px 52px;
+  }
+  .card {
+    padding: 18px;
+  }
+  .contextMenuCard {
+    width: 100%;
+  }
+  .pillBtn,
+  .copyBtn {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switchBtn::after {
+    transition-duration: 0.01ms !important;
+  }
+}

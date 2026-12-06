@@ -25,9 +25,7 @@ import { resolveShareUrlForActiveDropLink } from '@/lib/mvp/drop-client';
 import { MAX_DROP_ALBUM_ITEMS } from '@/lib/mvp/drop-policy';
 import {
   detectDeviceName,
-  getExternalLinkPreviewsEnabled,
   getOrCreateBrowserInstanceId,
-  setExternalLinkPreviewsEnabled,
   setStoredDeviceId,
 } from '@/lib/mvp/device-label';
 import {
@@ -112,10 +110,6 @@ const SettingsModal = dynamic(
   () => import('@/components/mvp/WorkspaceModals').then((m) => m.SettingsModal),
   { ssr: false }
 );
-const SecurityModal = dynamic(
-  () => import('@/components/mvp/WorkspaceModals').then((m) => m.SecurityModal),
-  { ssr: false }
-);
 const CreateDropLinkModal = dynamic(
   () => import('@/components/mvp/CreateDropLinkModal').then((m) => m.CreateDropLinkModal),
   { ssr: false }
@@ -154,7 +148,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [hkdfKey, setHkdfKey] = useState<CryptoKey | null>(null);
   const [pairUrl, setPairUrl] = useState('');
   const [filter, setFilter] = useState<TabFilter>('all');
-  const [externalLinkPreviews, setExternalLinkPreviews] = useState(false);
+  const externalLinkPreviews = true;
 
   useIsomorphicLayoutEffect(() => {
     if (typeof initialPayload?.isSharedDevice === 'boolean') {
@@ -163,21 +157,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   }, [initialPayload?.isSharedDevice]);
 
   useEffect(() => {
-    setExternalLinkPreviews(getExternalLinkPreviewsEnabled());
     try {
       const saved = parseTabFilter(window.sessionStorage.getItem('lyga:active-tab'));
       if (saved !== 'all') setFilter(saved);
     } catch {
       // ignore storage errors
     }
-  }, []);
-
-  const handleToggleExternalLinkPreviews = useCallback(() => {
-    setExternalLinkPreviews((prev) => {
-      const next = !prev;
-      setExternalLinkPreviewsEnabled(next);
-      return next;
-    });
   }, []);
 
   const selectFilter = useCallback((next: TabFilter) => {
@@ -234,7 +219,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const qrInitializedRef = useRef(Boolean(initialPayload && initialPayload.devices.length >= 2));
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
-  const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [recoveryBackedUp, setRecoveryBackedUp] = useState(false);
   const [exportingZip, setExportingZip] = useState(false);
   const [exportZipOpen, setExportZipOpen] = useState(false);
@@ -1054,7 +1038,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   }, []);
 
   const onClearCategoryCb = useCallback((category: 'media' | 'file' | 'link' | 'text') => {
-    void latestActionsRef.current.handleClearCategory(category);
+    return latestActionsRef.current.handleClearCategory(category);
   }, []);
 
   const onEditItemModal = useCallback((item: DecryptedFeedItem) => {
@@ -1228,7 +1212,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         setExportZipOpen(true);
       },
       onOpenSettings: () => setSettingsModalOpen(true),
-      onOpenSecurity: () => setSecurityModalOpen(true),
       onOpenFeedback: () => setFeedbackOpen(true),
       onManageBilling: () => void latestActionsRef.current.handleManageBilling(),
       onOpenUpgradeModal: () => openProUpgrade(null),
@@ -1237,8 +1220,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       },
       onOpenClearFeed: () => setClearFeedOpen(true),
       onOpenDeleteAccount: () => setDeleteAccountOpen(true),
-      externalLinkPreviews,
-      onToggleExternalLinkPreviews: handleToggleExternalLinkPreviews,
       workspaceTheme,
       onSetTheme: handleSetTheme,
     }),
@@ -1247,10 +1228,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       copyToClipboard,
       deferredInstallPrompt,
       exportingZip,
-      externalLinkPreviews,
       handleSetTheme,
       handleSignOut,
-      handleToggleExternalLinkPreviews,
       summaryItems.length,
       pairUrl,
       recoveryBackedUp,
@@ -1391,6 +1370,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onBulkExportZip: onBulkExportZipItems,
       onBulkShareAlbum: onBulkShareAlbumItems,
       onBulkDelete: onBulkDeleteItems,
+      onClearCategory: onClearCategoryCb,
       onEditItem: onEditItemModal,
       onDeleteItem: onDeleteItemById,
       activeDropLinkItemIds,
@@ -1443,6 +1423,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       onBulkExportZipItems,
       onBulkShareAlbumItems,
       onBulkDeleteItems,
+      onClearCategoryCb,
       onEditItemModal,
       onDeleteItemById,
       activeDropLinkItemIds,
@@ -1986,8 +1967,11 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           userEmail={userEmail}
           workspacePlan={workspace?.plan}
           storageSummary={storageSummary}
-          externalLinkPreviews={externalLinkPreviews}
-          onToggleExternalLinkPreviews={handleToggleExternalLinkPreviews}
+          workspaceId={workspace?.id}
+          pairUrl={pairUrl}
+          recoveryCopied={recoveryCopied}
+          recoveryBackedUp={recoveryBackedUp}
+          onCopyRecoveryLink={commonMenuProps.onCopyRecoveryLink}
           itemsCount={summaryItems.length}
           exportingZip={exportingZip}
           onExportZip={() => {
@@ -1996,18 +1980,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           }}
           onOpenClearFeed={() => setClearFeedOpen(true)}
           onOpenDeleteAccount={() => setDeleteAccountOpen(true)}
-        />
-      )}
-
-      {securityModalOpen && (
-        <SecurityModal
-          opened={securityModalOpen}
-          onClose={() => setSecurityModalOpen(false)}
-          workspaceId={workspace?.id}
-          pairUrl={pairUrl}
-          recoveryCopied={recoveryCopied}
-          recoveryBackedUp={recoveryBackedUp}
-          onCopyRecoveryLink={commonMenuProps.onCopyRecoveryLink}
         />
       )}
 

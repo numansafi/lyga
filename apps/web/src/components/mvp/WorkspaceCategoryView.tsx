@@ -1,11 +1,12 @@
 'use client';
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader, Menu } from '@mantine/core';
+import { Loader, Menu, Modal } from '@mantine/core';
 import {
   AlignLeft,
   ArrowDownToLine,
   Check,
+  CheckSquare,
   Code2,
   Copy,
   ExternalLink,
@@ -79,6 +80,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     onBulkDownload,
     onBulkShareAlbum,
     onBulkDelete,
+    onClearCategory,
     onEditItem,
     onDeleteItem,
     activeDropLinkItemIds,
@@ -92,6 +94,8 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
   const allSelectedPinned = selectedIds.length > 0 && selectedIds.every((id) => pinnedSet.has(id));
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [selectionBarOpen, setSelectionBarOpen] = useState(() => selectedIds.length > 0);
+  const [clearCategoryOpen, setClearCategoryOpen] = useState(false);
+  const [clearingCategory, setClearingCategory] = useState(false);
 
   useEffect(() => {
     if (selectedIds.length === 0) {
@@ -103,6 +107,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
 
   useEffect(() => {
     setSelectionBarOpen(false);
+    setClearCategoryOpen(false);
   }, [filter]);
 
   useEffect(() => {
@@ -195,6 +200,21 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     if (filter === 'code') return count === 1 ? 'snippet' : 'snippets';
     return count === 1 ? 'item' : 'items';
   };
+  const clearableCategory =
+    filter === 'text' || filter === 'media' || filter === 'link' || filter === 'file'
+      ? filter
+      : null;
+  const categoryPlural =
+    filter === 'text'
+      ? 'notes'
+      : filter === 'media'
+        ? 'media'
+        : filter === 'link'
+          ? 'links'
+          : filter === 'file'
+            ? 'files'
+            : 'items';
+  const categoryTotalCount = totalDeviceItemCount;
   const summaryText =
     deviceFilter !== 'all' && !searchQuery
       ? `${visibleIds.length} of ${totalDeviceItemCount} ${itemNoun(totalDeviceItemCount)}`
@@ -290,6 +310,28 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
               </button>
             )}
 
+            {visibleIds.length > 0 && (
+              <button
+                type="button"
+                className={`${styles.commandControlBtn} ${
+                  selectionBarOpen ? styles.commandControlBtnActive : ''
+                }`}
+                aria-label={selectionBarOpen ? 'Done selecting' : 'Select items'}
+                aria-pressed={selectionBarOpen}
+                title={selectionBarOpen ? 'Done selecting' : 'Select items'}
+                onClick={() => {
+                  if (selectionBarOpen) {
+                    setSelectedIds([]);
+                    setSelectionBarOpen(false);
+                  } else {
+                    setSelectionBarOpen(true);
+                  }
+                }}
+              >
+                <CheckSquare size={14} aria-hidden="true" />
+              </button>
+            )}
+
             <Menu
               position="bottom-end"
               offset={{ mainAxis: 10, crossAxis: 8 }}
@@ -304,7 +346,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                   aria-label="Filter and options"
                   title="Filter & options"
                   className={`${styles.commandControlBtn} ${
-                    hasActiveFilter || someSelected || allSelected
+                    hasActiveFilter
                       ? styles.commandControlBtnActive
                       : ''
                   }`}
@@ -374,31 +416,6 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                     ))}
                   </div>
                 </div>
-
-                {visibleIds.length > 0 && (
-                  <>
-                    <Menu.Divider />
-                    <Menu.Item
-                      className={styles.bubbleMenuItem}
-                      data-active={allSelected ? 'true' : undefined}
-                      rightSection={
-                        <span className={styles.deviceMenuMeta}>
-                          {visibleIds.length}
-                          {allSelected && <Check size={12} />}
-                        </span>
-                      }
-                      onClick={() => {
-                        if (allSelected) {
-                          setSelectedIds([]);
-                        } else {
-                          setSelectedIds(visibleIds);
-                        }
-                      }}
-                    >
-                      {allSelected ? 'Deselect all' : 'Select all'}
-                    </Menu.Item>
-                  </>
-                )}
               </Menu.Dropdown>
             </Menu>
 
@@ -412,6 +429,19 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
               >
                 <UploadCloud size={14} aria-hidden="true" />
                 <span className={styles.bulkDesktopLabel}>Upload</span>
+              </button>
+            )}
+
+            {clearableCategory && onClearCategory && categoryTotalCount > 0 && (
+              <button
+                type="button"
+                className={styles.commandClearBtn}
+                aria-label={`Clear all ${categoryPlural}`}
+                title={`Clear all ${categoryPlural}`}
+                onClick={() => setClearCategoryOpen(true)}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                <span className={styles.bulkDesktopLabel}>Clear</span>
               </button>
             )}
             </div>
@@ -572,11 +602,11 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
             {searchQuery || deviceFilter !== 'all'
               ? 'No items match your current filter.'
               : filter === 'text'
-                ? 'No saved notes yet. Send text from Feed to view it here.'
+                ? 'No notes yet. Write one below to save it here.'
                 : filter === 'media'
                   ? 'No photos or videos yet. Click Upload or drop files anywhere.'
                   : filter === 'link'
-                    ? 'No saved links yet. Send a URL in Feed to view it here.'
+                    ? 'No links yet. Paste a URL below to save it here.'
                     : 'No files yet. Click Upload or drop documents anywhere.'}
           </div>
           {(searchQuery || deviceFilter !== 'all') && (
@@ -1208,6 +1238,65 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
             )}
           </div>
         ))
+      )}
+
+      {clearCategoryOpen && clearableCategory && onClearCategory && (
+        <Modal
+          opened={clearCategoryOpen}
+          onClose={() => {
+            if (!clearingCategory) setClearCategoryOpen(false);
+          }}
+          title={`Clear all ${categoryPlural}?`}
+          centered
+          classNames={{
+            inner: styles.darkModalInner,
+            content: styles.darkModalContent,
+            header: styles.darkModalHeader,
+            title: styles.darkModalTitle,
+            close: styles.darkModalClose,
+            body: styles.darkModalBody,
+          }}
+          closeButtonProps={{ 'aria-label': 'Close modal' }}
+        >
+          <div className={styles.modalStack}>
+            <p className={styles.modalConfirmCopy}>
+              This permanently deletes all {categoryTotalCount.toLocaleString()}{' '}
+              {itemNoun(categoryTotalCount)} in this tab from your encrypted storage. Other tabs
+              stay intact.
+            </p>
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                disabled={clearingCategory}
+                onClick={() => setClearCategoryOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.dangerBtn}
+                disabled={clearingCategory}
+                onClick={() => {
+                  setClearingCategory(true);
+                  void Promise.resolve(onClearCategory(clearableCategory))
+                    .then(() => {
+                      setSelectedIds([]);
+                      setSelectionBarOpen(false);
+                      setClearCategoryOpen(false);
+                    })
+                    .finally(() => {
+                      setClearingCategory(false);
+                    });
+                }}
+              >
+                {clearingCategory
+                  ? 'Clearing…'
+                  : `Clear ${categoryTotalCount.toLocaleString()} ${itemNoun(categoryTotalCount)}`}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

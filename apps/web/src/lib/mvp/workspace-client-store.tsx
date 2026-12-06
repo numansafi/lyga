@@ -54,6 +54,7 @@ export interface WorkspaceCategorySlice {
   onBulkExportZip: () => void;
   onBulkShareAlbum?: () => void;
   onBulkDelete: () => void;
+  onClearCategory?: (category: 'media' | 'file' | 'link' | 'text') => Promise<void> | void;
   onEditItem: (item: DecryptedFeedItem) => void;
   onDeleteItem: (id: string) => void;
   activeDropLinkItemIds: ReadonlySet<string>;

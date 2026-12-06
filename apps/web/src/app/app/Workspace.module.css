@@ -433,6 +433,86 @@
   text-wrap: pretty;
 }
 
+.emptySteps {
+  list-style: none;
+  margin: 4px 0 2px;
+  padding: 12px 14px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  border-radius: 14px;
+  background: rgba(16, 23, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.emptyStep {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  color: rgba(204, 251, 241, 0.56);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.emptyStepDone {
+  color: rgba(204, 251, 241, 0.78);
+}
+
+.emptyStepActive {
+  color: #f0fdfa;
+  font-weight: 600;
+}
+
+.emptyStepBadge {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(204, 251, 241, 0.65);
+}
+
+.emptyStepDone .emptyStepBadge {
+  background: rgba(20, 184, 166, 0.2);
+  border-color: rgba(45, 212, 191, 0.45);
+  color: #5eead4;
+}
+
+.emptyStepActive .emptyStepBadge {
+  background: #5eead4;
+  border-color: transparent;
+  color: #042220;
+}
+
+.emptyStepText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.emptyStepHint {
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(204, 251, 241, 0.68);
+}
+
+@media (max-width: 920px) {
+  .emptyStepHint {
+    font-size: 12px;
+  }
+}
+
 .emptyActions {
   display: flex;
   align-items: center;
@@ -1198,6 +1278,33 @@
   color: #fecaca;
 }
 
+.mobileBubbleMoreBtn {
+  display: none;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(204, 251, 241, 0.48);
+  min-width: 36px;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+
+.mobileBubbleMoreBtnActive {
+  color: #5eead4;
+  background: rgba(94, 234, 212, 0.12);
+}
+
+.mobileBubbleMoreBtn:focus-visible {
+  outline: 2px solid #5eead4;
+  outline-offset: 2px;
+}
+
 @media (hover: none), (max-width: 920px) {
   .swipeViewport {
     overflow: hidden;
@@ -1210,6 +1317,10 @@
 
   .bubbleHoverActions {
     display: none;
+  }
+
+  .mobileBubbleMoreBtn {
+    display: inline-flex;
   }
 
   .swipeTray {
@@ -3905,6 +4016,32 @@
   color: #5eead4;
 }
 
+.commandClearBtn {
+  appearance: none;
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  background: transparent;
+  color: #fca5a5;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .commandClearBtn:hover {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #fecaca;
+  }
+}
+
 .commandUploadBtn {
   appearance: none;
   border: 0;
@@ -4907,10 +5044,6 @@
 }
 
 @media (hover: none) {
-  .mobileDevList:not([data-managing='true']) .mobileDevActions {
-    display: none;
-  }
-
   .mobileVaultList:not([data-managing='true']) .mobileVaultClearIconBtn {
     display: none;
   }
@@ -5894,12 +6027,27 @@
   color: rgba(204, 251, 241, 0.72);
 }
 
+.darkModalInner {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.darkModalInner::-webkit-scrollbar {
+  display: none;
+}
+
 .darkModalContent {
   background: #101716;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 18px;
   color: #f0fdfa;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.darkModalContent::-webkit-scrollbar {
+  display: none;
 }
 
 .darkModalHeader {
@@ -5930,6 +6078,12 @@
 .darkModalBody {
   background: #101716;
   padding-top: 16px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.darkModalBody::-webkit-scrollbar {
+  display: none;
 }
 
 /* Darkroom Loupe full-viewport preview overlay */
@@ -6850,28 +7004,24 @@
 }
 
 .rail,
-.bubbleCode,
-.darkModalBody {
+.bubbleCode {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
 }
 
 .rail::-webkit-scrollbar,
-.bubbleCode::-webkit-scrollbar,
-.darkModalBody::-webkit-scrollbar {
+.bubbleCode::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 .rail::-webkit-scrollbar-track,
-.bubbleCode::-webkit-scrollbar-track,
-.darkModalBody::-webkit-scrollbar-track {
+.bubbleCode::-webkit-scrollbar-track {
   background: transparent;
 }
 
 .rail::-webkit-scrollbar-thumb,
-.bubbleCode::-webkit-scrollbar-thumb,
-.darkModalBody::-webkit-scrollbar-thumb {
+.bubbleCode::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   border: 2px solid transparent;
@@ -7084,8 +7234,10 @@
     gap: 2px;
   }
 
-  .commandControlBtn {
+  .commandControlBtn,
+  .commandClearBtn {
     min-width: 44px;
+    min-height: 44px;
     justify-content: center;
   }
 
@@ -8324,6 +8476,7 @@
 .mobileUploadFab:focus-visible,
 .commandUploadBtn:focus-visible,
 .commandControlBtn:focus-visible,
+.commandClearBtn:focus-visible,
 .previewBtn:focus-visible,
 .bulkDeleteBtn:focus-visible,
 .accountTriggerBtn:focus-visible,
@@ -10889,6 +11042,45 @@
   color: var(--light-ws-text-soft);
 }
 
+:global([data-workspace-theme='light']) .emptySteps {
+  background: var(--light-ws-well);
+  border-color: var(--light-ws-border);
+}
+
+:global([data-workspace-theme='light']) .emptyStep {
+  color: var(--light-ws-text-muted);
+}
+
+:global([data-workspace-theme='light']) .emptyStepDone {
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .emptyStepActive {
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .emptyStepBadge {
+  background: var(--light-ws-surface);
+  border-color: var(--light-ws-border);
+  color: var(--light-ws-text-muted);
+}
+
+:global([data-workspace-theme='light']) .emptyStepDone .emptyStepBadge {
+  background: rgba(17, 94, 89, 0.12);
+  border-color: rgba(17, 94, 89, 0.3);
+  color: var(--light-ws-spruce);
+}
+
+:global([data-workspace-theme='light']) .emptyStepActive .emptyStepBadge {
+  background: var(--light-ws-spruce);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+:global([data-workspace-theme='light']) .emptyStepHint {
+  color: var(--light-ws-text-soft);
+}
+
 :global([data-workspace-theme='light']) .emptyActionBtn,
 :global([data-workspace-theme='light']) .secondaryBtn,
 :global([data-workspace-theme='light']) .previewBtn {
@@ -10976,6 +11168,12 @@
   background: var(--light-ws-surface);
   border-color: var(--light-ws-border);
   color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .commandClearBtn {
+  background: var(--light-ws-surface);
+  border-color: rgba(220, 38, 38, 0.28);
+  color: #dc2626;
 }
 
 :global([data-workspace-theme='light']) .actionIconBtn {
@@ -11380,6 +11578,19 @@
 
 :global([data-workspace-theme='light']) .swipeTrayBtn {
   color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .mobileBubbleMoreBtn {
+  color: var(--light-ws-text-muted);
+}
+
+:global([data-workspace-theme='light']) .mobileBubbleMoreBtnActive {
+  color: var(--light-ws-spruce);
+  background: var(--light-ws-spruce-tint);
+}
+
+:global([data-workspace-theme='light']) .mobileBubbleMoreBtn:focus-visible {
+  outline-color: var(--light-ws-spruce);
 }
 
 :global([data-workspace-theme='light']) .swipeTrayBtn:active {

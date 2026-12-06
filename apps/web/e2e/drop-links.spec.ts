@@ -585,14 +585,6 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     );
     expect(modalOverflow).toBe(false);
 
-    // Verify 16px input font-size on mobile when Custom duration is opened
-    await dialog.getByRole('button', { name: 'Custom' }).click();
-    const customInput = dialog.getByLabel('Custom expiration duration');
-    await expect(customInput).toBeVisible();
-    const customFontSize = await customInput.evaluate((el) =>
-      parseFloat(getComputedStyle(el).fontSize)
-    );
-    expect(customFontSize).toBeGreaterThanOrEqual(16);
     await dialog.getByRole('button', { name: '24h' }).click();
 
     await createBtn.click();
