@@ -194,7 +194,7 @@ async function openShareModalForItemDesktop(page: Page, itemText: string): Promi
   const cluster = page.locator('[class*="bubbleCluster"]', { hasText: itemText }).first();
   await cluster.scrollIntoViewIfNeeded();
   await cluster.hover();
-  await cluster.getByRole('button', { name: 'Share link' }).click({ force: true });
+  await cluster.getByRole('button', { name: 'Share', exact: true }).click({ force: true });
 }
 
 test.describe('Encrypted Public Drop Links (#key=)', () => {
@@ -570,7 +570,7 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     });
 
     await mobilePage.waitForTimeout(260);
-    await tray.getByRole('button', { name: 'Share link' }).click();
+    await tray.getByRole('button', { name: 'Share', exact: true }).click();
 
     const dialog = mobilePage.getByRole('dialog');
     await expect(dialog).toBeVisible();

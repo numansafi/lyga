@@ -437,14 +437,14 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                   <span>{exportingZip ? 'Zipping…' : 'Save ZIP'}</span>
                 </button>
               )}
-              {selectedIds.length >= 2 && onBulkShareAlbum && (
+              {selectedIds.length >= 1 && onBulkShareAlbum && (
                 <button
                   type="button"
                   className={styles.previewBtn}
                   onClick={onBulkShareAlbum}
                 >
                   <Share2 size={13} />
-                  <span>{filter === 'media' ? 'Share album' : 'Share link'}</span>
+                  <span>{selectedIds.length >= 2 && filter === 'media' ? 'Share album' : 'Share'}</span>
                 </button>
               )}
               <button
@@ -669,7 +669,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                 leftSection={<Share2 size={13} />}
                                 onClick={() => onShareItem(item)}
                               >
-                                Share link
+                                Share
                               </Menu.Item>
                               <Menu.Item
                                 className={styles.bubbleMenuItem}
@@ -1052,7 +1052,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                     leftSection={<Share2 size={13} />}
                                     onClick={() => onShareItem(item)}
                                   >
-                                    Share link
+                                    Share
                                   </Menu.Item>
                                   <Menu.Item
                                     className={styles.bubbleMenuItem}

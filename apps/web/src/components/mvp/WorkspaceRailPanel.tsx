@@ -875,7 +875,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
         {isSharedLinksOpen && (
           dropLinks.length === 0 ? (
             <p className={styles.sharedLinksEmpty}>
-              No active links yet. Use Share link on any item.
+              No active links yet. Use Share on any item.
             </p>
           ) : (
             <div className={styles.sharedLinksList}>

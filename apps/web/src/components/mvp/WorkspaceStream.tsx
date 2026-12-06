@@ -484,8 +484,8 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
       <button
         type="button"
         className={`${styles.actionIconBtn} ${isShared ? styles.actionIconBtnActive : ''}`}
-        title="Share link"
-        aria-label="Share link"
+        title="Share"
+        aria-label="Share"
         onClick={(e) => {
           e.stopPropagation();
           onShareItem(item);
@@ -563,7 +563,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
             leftSection={<Share2 size={13} aria-hidden="true" />}
             onClick={() => onShareItem(item)}
           >
-            Share link
+            Share
           </Menu.Item>
           {canEdit && (
             <Menu.Item
@@ -673,8 +673,8 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
             className={`${styles.swipeTrayBtn} ${isShared ? styles.swipeTrayBtnActive : ''} ${
               flashedAction === 'share' ? styles.swipeTrayBtnFlashed : ''
             }`}
-            title="Share link"
-            aria-label="Share link"
+            title="Share"
+            aria-label="Share"
             onClick={() => triggerActionWithFlash('share', () => onShareItem(item))}
           >
             <Share2 size={16} aria-hidden="true" />
