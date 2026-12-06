@@ -636,8 +636,21 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                           <button
                             type="button"
                             className={styles.actionIconBtn}
-                            aria-label="Save"
-                            onClick={() => onDownload(item)}
+                            aria-label={
+                              connectedFolderName && onSaveToFolder
+                                ? `Save to ${connectedFolderName}`
+                                : 'Save'
+                            }
+                            title={
+                              connectedFolderName && onSaveToFolder
+                                ? `Save to ${connectedFolderName}`
+                                : 'Save'
+                            }
+                            onClick={() =>
+                              connectedFolderName && onSaveToFolder
+                                ? onSaveToFolder(item)
+                                : onDownload(item)
+                            }
                           >
                             <ArrowDownToLine size={13} />
                           </button>
@@ -665,10 +678,10 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                               {connectedFolderName && onSaveToFolder && (
                                 <Menu.Item
                                   className={styles.bubbleMenuItem}
-                                  leftSection={<FolderDown size={13} />}
-                                  onClick={() => onSaveToFolder(item)}
+                                  leftSection={<ArrowDownToLine size={13} />}
+                                  onClick={() => onDownload(item)}
                                 >
-                                  Save to {connectedFolderName}
+                                  Download copy
                                 </Menu.Item>
                               )}
                               {isHeicItem(item) && (
@@ -977,10 +990,26 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                 <button
                                   type="button"
                                   className={`${styles.actionIconBtn} ${styles.actionPrimaryBtn}`}
-                                  aria-label={isDownloading ? 'Saving' : 'Save'}
-                                  title={isDownloading ? 'Saving…' : 'Save'}
+                                  aria-label={
+                                    isDownloading
+                                      ? 'Saving'
+                                      : connectedFolderName && onSaveToFolder
+                                        ? `Save to ${connectedFolderName}`
+                                        : 'Save'
+                                  }
+                                  title={
+                                    isDownloading
+                                      ? 'Saving…'
+                                      : connectedFolderName && onSaveToFolder
+                                        ? `Save to ${connectedFolderName}`
+                                        : 'Save'
+                                  }
                                   disabled={isDownloading}
-                                  onClick={() => onDownload(item)}
+                                  onClick={() =>
+                                    connectedFolderName && onSaveToFolder
+                                      ? onSaveToFolder(item)
+                                      : onDownload(item)
+                                  }
                                 >
                                   {isDownloading ? (
                                     <Loader size={13} color="currentColor" />
@@ -1039,10 +1068,10 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                   {isFile && connectedFolderName && onSaveToFolder && (
                                     <Menu.Item
                                       className={styles.bubbleMenuItem}
-                                      leftSection={<FolderDown size={13} />}
-                                      onClick={() => onSaveToFolder(item)}
+                                      leftSection={<ArrowDownToLine size={13} />}
+                                      onClick={() => onDownload(item)}
                                     >
-                                      Save to {connectedFolderName}
+                                      Download copy
                                     </Menu.Item>
                                   )}
                                   {isHeicItem(item) && (
