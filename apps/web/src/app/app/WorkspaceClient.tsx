@@ -25,9 +25,7 @@ import { resolveShareUrlForActiveDropLink } from '@/lib/mvp/drop-client';
 import { MAX_DROP_ALBUM_ITEMS } from '@/lib/mvp/drop-policy';
 import {
   detectDeviceName,
-  getExternalLinkPreviewsEnabled,
   getOrCreateBrowserInstanceId,
-  setExternalLinkPreviewsEnabled,
   setStoredDeviceId,
 } from '@/lib/mvp/device-label';
 import {
@@ -150,7 +148,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [hkdfKey, setHkdfKey] = useState<CryptoKey | null>(null);
   const [pairUrl, setPairUrl] = useState('');
   const [filter, setFilter] = useState<TabFilter>('all');
-  const [externalLinkPreviews, setExternalLinkPreviews] = useState(false);
+  const externalLinkPreviews = true;
 
   useIsomorphicLayoutEffect(() => {
     if (typeof initialPayload?.isSharedDevice === 'boolean') {
@@ -159,21 +157,12 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   }, [initialPayload?.isSharedDevice]);
 
   useEffect(() => {
-    setExternalLinkPreviews(getExternalLinkPreviewsEnabled());
     try {
       const saved = parseTabFilter(window.sessionStorage.getItem('lyga:active-tab'));
       if (saved !== 'all') setFilter(saved);
     } catch {
       // ignore storage errors
     }
-  }, []);
-
-  const handleToggleExternalLinkPreviews = useCallback(() => {
-    setExternalLinkPreviews((prev) => {
-      const next = !prev;
-      setExternalLinkPreviewsEnabled(next);
-      return next;
-    });
   }, []);
 
   const selectFilter = useCallback((next: TabFilter) => {
@@ -1231,8 +1220,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       },
       onOpenClearFeed: () => setClearFeedOpen(true),
       onOpenDeleteAccount: () => setDeleteAccountOpen(true),
-      externalLinkPreviews,
-      onToggleExternalLinkPreviews: handleToggleExternalLinkPreviews,
       workspaceTheme,
       onSetTheme: handleSetTheme,
     }),
@@ -1241,10 +1228,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
       copyToClipboard,
       deferredInstallPrompt,
       exportingZip,
-      externalLinkPreviews,
       handleSetTheme,
       handleSignOut,
-      handleToggleExternalLinkPreviews,
       summaryItems.length,
       pairUrl,
       recoveryBackedUp,
@@ -1980,8 +1965,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           userEmail={userEmail}
           workspacePlan={workspace?.plan}
           storageSummary={storageSummary}
-          externalLinkPreviews={externalLinkPreviews}
-          onToggleExternalLinkPreviews={handleToggleExternalLinkPreviews}
           workspaceId={workspace?.id}
           pairUrl={pairUrl}
           recoveryCopied={recoveryCopied}

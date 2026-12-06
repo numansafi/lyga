@@ -22,6 +22,7 @@ import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import styles from '@/app/app/Workspace.module.css';
 
 const DARK_MODAL_CLASSNAMES = {
+  inner: styles.darkModalInner,
   content: styles.darkModalContent,
   header: styles.darkModalHeader,
   title: styles.darkModalTitle,
@@ -587,8 +588,6 @@ export function SettingsModal({
   userEmail,
   workspacePlan,
   storageSummary,
-  externalLinkPreviews,
-  onToggleExternalLinkPreviews,
   workspaceId,
   pairUrl,
   recoveryCopied,
@@ -605,8 +604,6 @@ export function SettingsModal({
   userEmail: string | null;
   workspacePlan?: WorkspaceRecord['plan'];
   storageSummary: string;
-  externalLinkPreviews: boolean;
-  onToggleExternalLinkPreviews: () => void;
   workspaceId?: string | null;
   pairUrl: string;
   recoveryCopied: boolean;
@@ -757,34 +754,6 @@ export function SettingsModal({
             <span className={styles.accountPlanPill}>
               {workspacePlan === 'pro' ? 'Pro' : 'Free'}
             </span>
-          </div>
-        </div>
-
-        <div className={styles.settingsSection}>
-          <div className={styles.settingsSectionLabel}>Preferences</div>
-          <div className={styles.settingsLedger}>
-            <div
-              className={styles.settingsLedgerRow}
-              data-on={externalLinkPreviews ? 'true' : 'false'}
-            >
-              <div className={styles.settingsTextCol}>
-                <div className={styles.settingsCardTitle}>Link previews &amp; favicons</div>
-                <div className={styles.settingsCardSub}>
-                  Fetch titles and site icons for dropped URLs.
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={externalLinkPreviews}
-                aria-label="Link previews and favicons"
-                className={styles.settingsSwitch}
-                data-on={externalLinkPreviews ? 'true' : 'false'}
-                onClick={onToggleExternalLinkPreviews}
-              >
-                <span className={styles.settingsSwitchThumb} />
-              </button>
-            </div>
           </div>
         </div>
 

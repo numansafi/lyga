@@ -567,11 +567,11 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                 Storage
               </h2>
               <div className={styles.mobileSectionHeadRight}>
-                <span className={styles.mobileRetentionPill}>
-                  {workspaceLimits.expiryDays === null
-                    ? 'Never expires'
-                    : `${workspaceLimits.expiryDays}-day expiry`}
-                </span>
+                {workspaceLimits.expiryDays !== null && (
+                  <span className={styles.mobileRetentionPill}>
+                    {`${workspaceLimits.expiryDays}-day expiry`}
+                  </span>
+                )}
               </div>
             </div>
 
