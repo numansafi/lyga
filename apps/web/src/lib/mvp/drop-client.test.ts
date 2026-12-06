@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import {
-  decryptFileChunked,
-  encryptFileChunked,
   encryptString,
   generateWorkspaceKey,
   importWorkspaceHkdfKey,
@@ -135,128 +133,6 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
       hkdfKey,
     });
     assert.equal(resolved, result.shareUrl);
-  });
-
-  it('re-encrypts v1 file with fresh drop key, uploads, creates drop link, and persists local drop key', async () => {
-    setOrigin('https://uselyga.com');
-    const wmk = generateWorkspaceKey();
-    const cryptoKey = await importWorkspaceKey(wmk);
-    const hkdfKey = await importWorkspaceHkdfKey(wmk);
-    const plainBytes = new TextEncoder().encode('hello v1 drop link payload');
-    const workspaceEncrypted = await encryptFileChunked(
-      cryptoKey,
-      new File([plainBytes], 'note.txt', { type: 'text/plain' })
-    );
-    const workspaceEncBuf = await workspaceEncrypted.blob.arrayBuffer();
-
-    const item: DecryptedFeedItem = {
-      raw: {
-        id: 'item_v1_1',
-        workspace_id: 'ws_1',
-        kind: 'file',
-        encrypted_meta: 'meta',
-        encrypted_body: null,
-        blob_key: 'ws_1_blob_v1',
-        size_bytes: plainBytes.byteLength,
-        chunk_count: 1,
-        expires_at: null,
-        created_at: new Date().toISOString(),
-      },
-      meta: {
-        title: 'note.txt',
-        fileName: 'note.txt',
-        mimeType: 'text/plain',
-        sizeBytes: plainBytes.byteLength,
-        formatVersion: 1,
-      },
-      bodyText: null,
-    };
-
-    const serverToken = 'tok_v1_1234567890abcdef';
-    const serverBlobKey = `drop_ws_1_${serverToken}`;
-    const uploadedBuffers: ArrayBuffer[] = [];
-    const createPayloads: Array<Record<string, unknown>> = [];
-
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url === `/api/mvp/download-url?id=${item.raw.id}`) {
-        return new Response(JSON.stringify({ downloadUrl: 'https://r2.test/v1-src' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-      if (url === 'https://r2.test/v1-src') {
-        return new Response(workspaceEncBuf, { status: 200 });
-      }
-      if (url === '/api/mvp/drop-links/upload-url') {
-        const body = JSON.parse(String(init?.body ?? '{}')) as { sizeBytes: number };
-        assert.equal(body.sizeBytes, plainBytes.byteLength);
-        return new Response(
-          JSON.stringify({
-            token: serverToken,
-            blobKey: serverBlobKey,
-            uploadUrl: 'https://r2.test/drop-put',
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-      if (url === 'https://r2.test/drop-put') {
-        assert.equal(init?.method, 'PUT');
-        const bodyBlob = init?.body as Blob;
-        uploadedBuffers.push(await bodyBlob.arrayBuffer());
-        return new Response(null, { status: 200 });
-      }
-      if (url === '/api/mvp/drop-links') {
-        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
-        createPayloads.push(body);
-        return new Response(
-          JSON.stringify({
-            dropLink: {
-              id: 'dl_v1_1',
-              itemId: item.raw.id,
-              token: serverToken,
-              kind: 'file',
-              formatVersion: 1,
-              encryptedMeta: String(body.encryptedMeta),
-              sizeBytes: plainBytes.byteLength,
-              downloadCount: 0,
-              expiresAt: null,
-              createdAt: new Date().toISOString(),
-            },
-          }),
-          { status: 201, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-      throw new Error(`Unexpected fetch URL: ${url}`);
-    }) as typeof fetch;
-
-    const progress: number[] = [];
-    const result = await createDropLinkForItem({
-      item,
-      cryptoKey,
-      hkdfKey,
-      expiry: '24h',
-      onProgress: (p) => progress.push(p),
-    });
-
-    assert.equal(result.ok, true);
-    if (!result.ok) return;
-
-    assert.equal(uploadedBuffers.length, 1);
-    assert.equal(createPayloads.length, 1);
-    const uploadedBytes = uploadedBuffers[0];
-    const createPayload = createPayloads[0];
-    assert.equal(createPayload.token, serverToken);
-    assert.equal(createPayload.dropBlobKey, serverBlobKey);
-    assert.equal(createPayload.formatVersion, 1);
-
-    const dropKey = await importRawAesKey(result.keyBase64Url);
-    const decryptedBlob = await decryptFileChunked(dropKey, uploadedBytes, 'text/plain');
-    assert.equal(await decryptedBlob.text(), 'hello v1 drop link payload');
-    assert.equal(await getLocalDropKey(serverToken), result.keyBase64Url);
-    assert.equal(progress[progress.length - 1], 100);
-
-    await deleteLocalDropKey(serverToken);
   });
 
   it('creates a formatVersion 0 text/link/code Drop Link and resolves via local drop key', async () => {
@@ -535,20 +411,13 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
     await deleteLocalDropKey(result.dropLink.token);
   });
 
-  it('creates multi-file album Drop Link mixing v2 (zero re-upload), v1, and text items', async () => {
+  it('creates multi-file album Drop Link mixing v2 (zero re-upload) and text items', async () => {
     setOrigin('https://uselyga.com');
     const wmk = generateWorkspaceKey();
     const cryptoKey = await importWorkspaceKey(wmk);
     const hkdfKey = await importWorkspaceHkdfKey(wmk);
 
-    const v1Plain = new TextEncoder().encode('album-v1-photo');
-    const v1Enc = await encryptFileChunked(
-      cryptoKey,
-      new File([v1Plain], 'photo.jpg', { type: 'image/jpeg' })
-    );
-    const v1EncBuf = await v1Enc.blob.arrayBuffer();
-
-    const v2Item: DecryptedFeedItem = {
+    const v2VideoItem: DecryptedFeedItem = {
       raw: {
         id: 'alb_v2',
         workspace_id: 'ws_1',
@@ -572,15 +441,15 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
       bodyText: null,
     };
 
-    const v1Item: DecryptedFeedItem = {
+    const v2PhotoItem: DecryptedFeedItem = {
       raw: {
-        id: 'alb_v1',
+        id: 'alb_v2_photo',
         workspace_id: 'ws_1',
         kind: 'media',
         encrypted_meta: 'm1',
         encrypted_body: null,
-        blob_key: 'ws_1_v1photo',
-        size_bytes: v1Plain.byteLength,
+        blob_key: 'ws_1_v2photo',
+        size_bytes: 1_800_000,
         chunk_count: 1,
         expires_at: null,
         created_at: new Date().toISOString(),
@@ -589,8 +458,9 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
         title: 'photo.jpg',
         fileName: 'photo.jpg',
         mimeType: 'image/jpeg',
-        sizeBytes: v1Plain.byteLength,
-        formatVersion: 1,
+        sizeBytes: 1_800_000,
+        formatVersion: 2,
+        totalChunks: 1,
       },
       bodyText: null,
     };
@@ -612,39 +482,10 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
       bodyText: 'Shot list notes',
     };
 
-    const uploadedV1: ArrayBuffer[] = [];
     let postedAlbumBody: Record<string, unknown> | undefined;
 
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url === `/api/mvp/download-url?id=${v1Item.raw.id}`) {
-        return new Response(JSON.stringify({ downloadUrl: 'https://r2.test/v1-src' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-      if (url === 'https://r2.test/v1-src') {
-        return new Response(v1EncBuf, { status: 200 });
-      }
-      if (url === '/api/mvp/drop-links/upload-url') {
-        const body = JSON.parse(String(init?.body ?? '{}')) as {
-          token: string;
-          itemIndex: number;
-        };
-        assert.equal(body.itemIndex, 1);
-        return new Response(
-          JSON.stringify({
-            token: body.token,
-            blobKey: `drop_ws_1_${body.token}_1`,
-            uploadUrl: 'https://r2.test/album-v1-put',
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-      if (url === 'https://r2.test/album-v1-put') {
-        uploadedV1.push(await (init?.body as Blob).arrayBuffer());
-        return new Response(null, { status: 200 });
-      }
       if (url === '/api/mvp/drop-links') {
         const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
         postedAlbumBody = body;
@@ -653,12 +494,12 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
             dropLink: {
               id: 'dl_album_1',
               itemId: null,
-              itemIds: ['alb_v2', 'alb_v1', 'alb_v0'],
+              itemIds: ['alb_v2', 'alb_v2_photo', 'alb_v0'],
               token: String(body.token),
               kind: 'album',
               formatVersion: 2,
               encryptedMeta: String(body.encryptedMeta),
-              sizeBytes: 50_000_000 + v1Plain.byteLength,
+              sizeBytes: 51_800_000,
               downloadCount: 0,
               maxDownloads: null,
               hasPasscode: false,
@@ -674,7 +515,7 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
     }) as typeof fetch;
 
     const result = await createAlbumDropLink({
-      items: [v2Item, v1Item, noteItem],
+      items: [v2VideoItem, v2PhotoItem, noteItem],
       title: 'Client Shoot',
       cryptoKey,
       hkdfKey,
@@ -684,7 +525,6 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
     assert.equal(result.ok, true);
     if (!result.ok) return;
 
-    assert.equal(uploadedV1.length, 1);
     assert.ok(postedAlbumBody);
     const albumKey = await importRawAesKey(result.keyBase64Url);
     const manifest = await decryptAlbumManifest(
@@ -696,6 +536,8 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
     assert.equal(manifest.items.length, 3);
     assert.equal(manifest.items[0]?.fileName, 'clip.mov');
     assert.ok(manifest.items[0]?.fileKeyB64);
+    assert.equal(manifest.items[1]?.fileName, 'photo.jpg');
+    assert.ok(manifest.items[1]?.fileKeyB64);
     assert.equal(manifest.items[2]?.bodyText, 'Shot list notes');
 
     assert.equal(
@@ -709,7 +551,7 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
     const shrunk = pruneDropLinksForItems([result.dropLink], ['alb_v0']);
     assert.equal(shrunk.length, 1);
     assert.equal(shrunk[0]?.itemCount, 2);
-    assert.deepEqual(pruneDropLinksForItems(shrunk, ['alb_v2', 'alb_v1']), []);
+    assert.deepEqual(pruneDropLinksForItems(shrunk, ['alb_v2', 'alb_v2_photo']), []);
 
     await deleteLocalDropKey(result.dropLink.token);
   });

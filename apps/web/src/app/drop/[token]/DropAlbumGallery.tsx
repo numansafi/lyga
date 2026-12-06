@@ -12,7 +12,6 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import type { DropLinkPublicPayload } from '@/lib/mvp/constants';
-import { decryptFileChunked } from '@/lib/mvp/crypto';
 import {
   importRawAesKey,
   type DropAlbumItemManifest,
@@ -154,27 +153,7 @@ export function DropAlbumGallery({
         return { blob: res.blob, grant: activeGrant, downloadCount: firstResolved.downloadCount };
       }
 
-      const resolved = await resolveDropDownloadUrl(token, {
-        purpose: 'download',
-        itemIndex: entry.index,
-        grant: options.grant,
-        refresh: Boolean(options.refresh),
-      });
-      const blobRes = await fetch(resolved.downloadUrl);
-      if (!blobRes.ok) {
-        throw new Error('Unable to download encrypted album file.');
-      }
-      const encBuf = await blobRes.arrayBuffer();
-      const plainBlob = await decryptFileChunked(
-        itemKey,
-        encBuf,
-        entry.mimeType || 'application/octet-stream'
-      );
-      return {
-        blob: plainBlob,
-        grant: resolved.grant ?? options.grant,
-        downloadCount: resolved.downloadCount,
-      };
+      throw new Error('Unsupported album item format.');
     },
     [payload.expiresAt, token]
   );
@@ -221,7 +200,7 @@ export function DropAlbumGallery({
 
     try {
       const fileEntries = survivingAlbumItems.filter(
-        (entry) => entry.formatVersion === 1 || entry.formatVersion === 2
+        (entry) => entry.formatVersion === 2
       );
       const textEntries = survivingAlbumItems.filter((entry) => entry.formatVersion === 0);
 
@@ -325,7 +304,7 @@ export function DropAlbumGallery({
     0
   );
   const hasFiles = survivingAlbumItems.some(
-    (it) => it.formatVersion === 1 || it.formatVersion === 2
+    (it) => it.formatVersion === 2
   );
   const exceedsZipLimit = totalFileBytes > ZIP32_MAX_BYTES;
 

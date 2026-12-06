@@ -14,7 +14,6 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { DropLinkPublicPayload } from '@/lib/mvp/constants';
-import { decryptFileChunked } from '@/lib/mvp/crypto';
 import {
   decryptAlbumManifest,
   decryptDropBody,
@@ -375,22 +374,7 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
       setPreview({ kind: 'loading' });
       try {
         let plainBlob: Blob | null = null;
-        if (payload.formatVersion === 1) {
-          const { downloadUrl } = await resolveDropDownloadUrl(token, {
-            purpose: 'preview',
-            refresh: true,
-          });
-          const blobRes = await fetch(downloadUrl);
-          if (!blobRes.ok) {
-            throw new Error('Unable to load preview.');
-          }
-          const encBuf = await blobRes.arrayBuffer();
-          plainBlob = await decryptFileChunked(
-            key,
-            encBuf,
-            meta.mimeType || 'application/octet-stream'
-          );
-        } else if (payload.formatVersion === 2) {
+        if (payload.formatVersion === 2) {
           const res = await downloadV2Streamed(null, syntheticItem, {
             saveToDisk: false,
             overrideFileKey: key,
@@ -398,6 +382,9 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
               (await resolveDropDownloadUrl(token, { purpose: 'preview', refresh: true })).downloadUrl,
           });
           plainBlob = res.streamedToDisk ? null : res.blob;
+        } else {
+          setPreview({ kind: 'none', reason: 'unsupported' });
+          return;
         }
 
         if (cancelled || !plainBlob) return;
@@ -529,7 +516,7 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
         let initialUrl: string | undefined = firstResolved.downloadUrl;
 
         const result = await downloadV2Streamed(null, syntheticItem, {
-          saveToDisk: true,
+          saveToDisk: totalChunks > 1,
           onProgress: (pct) => setDownloadProgress(pct),
           overrideFileKey: key,
           resolveDownloadUrl: async (refresh) => {
@@ -565,26 +552,7 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
         }
         syncDownloadCountState(firstResolved.downloadCount);
       } else {
-        const { downloadUrl, downloadCount } = await resolveDropDownloadUrl(token, {
-          purpose: 'download',
-        });
-        if (rawPlainBlobRef.current) {
-          triggerBlobDownload(rawPlainBlobRef.current, displayName);
-        } else {
-          const blobRes = await fetch(downloadUrl);
-          if (!blobRes.ok) {
-            throw new Error('Unable to download encrypted file.');
-          }
-          const encBuf = await blobRes.arrayBuffer();
-          const plainBlob = await decryptFileChunked(
-            key,
-            encBuf,
-            meta.mimeType || 'application/octet-stream'
-          );
-          rawPlainBlobRef.current = plainBlob;
-          triggerBlobDownload(plainBlob, displayName);
-        }
-        syncDownloadCountState(downloadCount);
+        throw new Error('Unsupported drop format.');
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
@@ -644,7 +612,7 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
 
     const { meta, bodyText } = state;
     const payload = readyPayloadWithCount ?? state.payload;
-    const isFileDrop = payload.formatVersion === 1 || payload.formatVersion === 2;
+    const isFileDrop = payload.formatVersion === 2;
     const displayName =
       meta.fileName ||
       meta.title ||

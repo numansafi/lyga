@@ -11,7 +11,8 @@ import {
   buildItemFieldAad,
   classifyFileKind,
   classifyTextKind,
-  encryptFileChunked,
+  deriveFileKey,
+  encryptFileFrameV2,
   encryptString,
   type DecryptedItemMeta,
 } from '@/lib/mvp/crypto';
@@ -82,7 +83,7 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
       onSeedLocalPreview,
       onRequirePro,
     } = argsRef.current;
-    if (!cryptoKey || !fileList || fileList.length === 0 || sending || uploadingRef.current) return;
+    if (!cryptoKey || !hkdfKey || !fileList || fileList.length === 0 || sending || uploadingRef.current) return;
     setErrorMsg(null);
 
     let uploadedAny = false;
@@ -203,6 +204,12 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
           break;
         }
 
+        const singlePartMeta: DecryptedItemMeta = {
+          ...meta,
+          formatVersion: 2,
+          totalChunks: 1,
+        };
+
         const [prepRes, encryptedMeta] = await Promise.all([
           workspaceFetch('/api/mvp/upload-url', {
             method: 'POST',
@@ -211,7 +218,7 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
           }),
           encryptString(
             cryptoKey,
-            JSON.stringify(meta),
+            JSON.stringify(singlePartMeta),
             workspace ? buildItemFieldAad(workspace.id, 'meta') : undefined
           ),
         ]);
@@ -248,13 +255,28 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
           uploadUrl: string;
         };
 
-        const { blob, chunkCount } = await encryptFileChunked(cryptoKey, file, (pct) => {
-          setUploadStatus({
-            fileName: file.name,
-            sizeBytes: file.size,
-            stage: 'Encrypting',
-            pct: Math.max(5, Math.round(pct * 0.5)),
-          });
+        setUploadStatus({
+          fileName: file.name,
+          sizeBytes: file.size,
+          stage: 'Encrypting',
+          pct: 15,
+        });
+
+        const [fileKey, plainBuf] = await Promise.all([
+          deriveFileKey(hkdfKey, blobKey),
+          file.arrayBuffer(),
+        ]);
+        const frame = await encryptFileFrameV2(fileKey, plainBuf, 0, 1);
+        const blob = new Blob([frame as Uint8Array<ArrayBuffer>], {
+          type: 'application/octet-stream',
+        });
+        const chunkCount = 1;
+
+        setUploadStatus({
+          fileName: file.name,
+          sizeBytes: file.size,
+          stage: 'Encrypting',
+          pct: 50,
         });
 
         if (uploadCancelledRef.current) {
@@ -331,7 +353,7 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
           item?: FeedItemRecord;
         } | null;
         if (savePayload?.item) {
-          onSeedLocalPreview?.(savePayload.item, file, meta);
+          onSeedLocalPreview?.(savePayload.item, file, singlePartMeta);
         }
 
         runningUsedBytes += file.size;

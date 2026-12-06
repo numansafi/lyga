@@ -147,7 +147,6 @@ export function CreateDropLinkModal({
   const [copiedPasscode, setCopiedPasscode] = useState(false);
   const [creating, setCreating] = useState(false);
   const [updatingExpiry, setUpdatingExpiry] = useState(false);
-  const [progressPct, setProgressPct] = useState<number | null>(null);
   const [generatedLink, setGeneratedLink] = useState<DropLinkSummary | null>(null);
   const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
   const [generatedHasPasscode, setGeneratedHasPasscode] = useState(false);
@@ -183,7 +182,6 @@ export function CreateDropLinkModal({
     setCopiedPasscode(false);
     setCreating(false);
     setUpdatingExpiry(false);
-    setProgressPct(null);
     setGeneratedLink(null);
     setGeneratedUrl(null);
     setGeneratedHasPasscode(false);
@@ -407,7 +405,6 @@ export function CreateDropLinkModal({
     }
 
     setCreating(true);
-    setProgressPct(null);
     setErrorMsg(null);
     setStatusMsg(null);
 
@@ -423,7 +420,6 @@ export function CreateDropLinkModal({
             customSeconds: validatedCustomSeconds ?? undefined,
             maxDownloads: burnAfterOne ? 1 : null,
             passcode: cleanPasscode,
-            onProgress: (pct) => setProgressPct(pct),
           })
         : await createDropLinkForItem({
             item: item!,
@@ -433,7 +429,6 @@ export function CreateDropLinkModal({
             customSeconds: validatedCustomSeconds ?? undefined,
             maxDownloads: burnAfterOne ? 1 : null,
             passcode: cleanPasscode,
-            onProgress: (pct) => setProgressPct(pct),
           });
 
       if (!res.ok) {
@@ -462,7 +457,6 @@ export function CreateDropLinkModal({
       setErrorMsg('Unable to create encrypted link.');
     } finally {
       setCreating(false);
-      setProgressPct(null);
     }
   };
 
@@ -535,14 +529,11 @@ export function CreateDropLinkModal({
   const isFile = isAlbumMode || item?.raw.kind === 'media' || item?.raw.kind === 'file';
   const isMediaAlbum =
     isAlbumMode && Boolean(albumItems?.every((it) => it.raw.kind === 'media'));
-  const ctaLabel =
-    creating && progressPct !== null
-      ? `Encrypting… ${progressPct}%`
-      : creating
-        ? 'Creating link…'
-        : isMediaAlbum
-          ? 'Create & copy album link'
-          : 'Create & copy link';
+  const ctaLabel = creating
+    ? 'Creating link…'
+    : isMediaAlbum
+      ? 'Create & copy album link'
+      : 'Create & copy link';
   const splitUrl = activeShareUrl ? splitShareUrl(activeShareUrl) : null;
   const primaryUnavailableOnDevice =
     primaryActiveLink !== null && resolvedUrls[primaryActiveLink.id] === null && !generatedUrl;
@@ -909,17 +900,6 @@ export function CreateDropLinkModal({
                       )}
                     </div>
                   )}
-                </div>
-              )}
-
-              {creating && progressPct !== null && (
-                <div className={styles.dropProgressWrap} aria-live="polite">
-                  <div className={styles.dropProgressTrack}>
-                    <div
-                      className={styles.dropProgressFill}
-                      style={{ width: `${Math.max(4, Math.min(100, progressPct))}%` }}
-                    />
-                  </div>
                 </div>
               )}
 

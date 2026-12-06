@@ -345,21 +345,18 @@ export function useWorkspaceActions({
     setDownloadingId(item.raw.id);
     setErrorMsg(null);
     try {
-      let plainBlob: Blob | null = null;
-      if (item.meta.formatVersion === 2 && hkdfKey) {
-        const streamed = await downloadV2Streamed(hkdfKey, item, { saveToDisk: true });
-        if (streamed.streamedToDisk) {
-          return;
-        }
-        plainBlob = streamed.blob;
-      } else {
-        plainBlob = await fetchDecryptedPlainBlob(item);
-      }
-
-      if (!plainBlob) {
+      if (item.meta.formatVersion !== 2 || !hkdfKey) {
         setErrorMsg('Failed to decrypt downloaded file.');
         return;
       }
+      const totalChunks = item.meta.totalChunks ?? item.raw.chunk_count;
+      const streamed = await downloadV2Streamed(hkdfKey, item, {
+        saveToDisk: totalChunks > 1,
+      });
+      if (streamed.streamedToDisk) {
+        return;
+      }
+      const plainBlob = streamed.blob;
       const objectUrl = URL.createObjectURL(plainBlob);
       const a = document.createElement('a');
       a.href = objectUrl;
