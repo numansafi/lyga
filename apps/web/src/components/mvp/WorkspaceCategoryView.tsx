@@ -200,7 +200,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     <div ref={categoryViewRef} className={styles.categoryView}>
       <div className={styles.categoryToolbar}>
         <div className={styles.commandBarRow}>
-          <div className={styles.categorySummaryGroup}>
+          <div className={`${styles.categorySummaryGroup} ${hasActiveFilter ? styles.categorySummaryGroupActive : ''}`}>
             <span className={styles.categorySummary}>{summaryText}</span>
 
             {activeDevice && (
@@ -412,9 +412,15 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                 <button
                   type="button"
                   className={styles.bulkSelectAllBtn}
+                  aria-label={allVisibleSelected ? 'Deselect all' : `Select all (${visibleItemIds.length})`}
                   onClick={() => setSelectedIds(allVisibleSelected ? [] : visibleItemIds)}
                 >
-                  {allVisibleSelected ? 'Deselect all' : `Select all (${visibleItemIds.length})`}
+                  <span className={styles.bulkDesktopLabel}>
+                    {allVisibleSelected ? 'Deselect all' : `Select all (${visibleItemIds.length})`}
+                  </span>
+                  <span className={styles.bulkMobileLabel} aria-hidden="true">
+                    {allVisibleSelected ? 'None' : 'All'}
+                  </span>
                 </button>
               )}
             </div>
@@ -441,7 +447,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                   className={styles.previewBtn}
                   onClick={onBulkDownload}
                 >
-                  <ArrowDownToLine size={13} />
+                  <ArrowDownToLine size={13} className={styles.bulkDesktopIcon} aria-hidden="true" />
                   <span>Save</span>
                 </button>
               )}
@@ -449,11 +455,15 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                 <button
                   type="button"
                   className={styles.previewBtn}
+                  aria-label={exportingZip ? 'Zipping…' : 'Save ZIP'}
                   onClick={onBulkExportZip}
                   disabled={exportingZip}
                 >
-                  <FileArchive size={13} />
-                  <span>{exportingZip ? 'Zipping…' : 'Save ZIP'}</span>
+                  <FileArchive size={13} className={styles.bulkDesktopIcon} aria-hidden="true" />
+                  <span className={styles.bulkDesktopLabel}>{exportingZip ? 'Zipping…' : 'Save ZIP'}</span>
+                  <span className={styles.bulkMobileLabel} aria-hidden="true">
+                    {exportingZip ? 'Zip…' : 'ZIP'}
+                  </span>
                 </button>
               )}
               {selectedIds.length >= 1 && onBulkShareAlbum && (
@@ -462,7 +472,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                   className={styles.previewBtn}
                   onClick={onBulkShareAlbum}
                 >
-                  <Share2 size={13} />
+                  <Share2 size={13} className={styles.bulkDesktopIcon} aria-hidden="true" />
                   <span>{selectedIds.length >= 2 && filter === 'media' ? 'Share album' : 'Share'}</span>
                 </button>
               )}
@@ -471,6 +481,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                 className={`${styles.bulkDeleteBtn} ${
                   confirmBulkDelete ? styles.removeDevConfirm : ''
                 }`}
+                aria-label={confirmBulkDelete ? 'Confirm delete?' : 'Delete'}
                 onClick={() => {
                   if (confirmBulkDelete) {
                     setConfirmBulkDelete(false);
@@ -480,8 +491,13 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                   }
                 }}
               >
-                <Trash2 size={13} />
-                <span>{confirmBulkDelete ? 'Confirm delete?' : 'Delete'}</span>
+                <Trash2 size={13} className={styles.bulkDesktopIcon} aria-hidden="true" />
+                <span className={styles.bulkDesktopLabel}>
+                  {confirmBulkDelete ? 'Confirm delete?' : 'Delete'}
+                </span>
+                <span className={styles.bulkMobileLabel} aria-hidden="true">
+                  {confirmBulkDelete ? 'Confirm?' : 'Del'}
+                </span>
               </button>
               <button
                 type="button"
