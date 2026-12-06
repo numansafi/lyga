@@ -254,7 +254,7 @@ export function QrUnlockPanel({
 
       <h2 className={styles.qrTitle}>Scan with your phone</h2>
       <p className={styles.qrCopy}>
-        Point your phone&apos;s camera at this code to sign in and unlock this device.
+        Already signed in on your phone? Point its camera at this code to sign in here.
       </p>
     </aside>
   );

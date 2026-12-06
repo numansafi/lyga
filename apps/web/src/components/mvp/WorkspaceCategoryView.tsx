@@ -6,6 +6,7 @@ import {
   AlignLeft,
   ArrowDownToLine,
   Check,
+  CheckSquare,
   Code2,
   Copy,
   ExternalLink,
@@ -290,6 +291,28 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
               </button>
             )}
 
+            {visibleIds.length > 0 && (
+              <button
+                type="button"
+                className={`${styles.commandControlBtn} ${
+                  selectionBarOpen ? styles.commandControlBtnActive : ''
+                }`}
+                aria-label={selectionBarOpen ? 'Done selecting' : 'Select items'}
+                aria-pressed={selectionBarOpen}
+                title={selectionBarOpen ? 'Done selecting' : 'Select items'}
+                onClick={() => {
+                  if (selectionBarOpen) {
+                    setSelectedIds([]);
+                    setSelectionBarOpen(false);
+                  } else {
+                    setSelectionBarOpen(true);
+                  }
+                }}
+              >
+                <CheckSquare size={14} aria-hidden="true" />
+              </button>
+            )}
+
             <Menu
               position="bottom-end"
               offset={{ mainAxis: 10, crossAxis: 8 }}
@@ -304,7 +327,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                   aria-label="Filter and options"
                   title="Filter & options"
                   className={`${styles.commandControlBtn} ${
-                    hasActiveFilter || someSelected || allSelected
+                    hasActiveFilter
                       ? styles.commandControlBtnActive
                       : ''
                   }`}
@@ -374,31 +397,6 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                     ))}
                   </div>
                 </div>
-
-                {visibleIds.length > 0 && (
-                  <>
-                    <Menu.Divider />
-                    <Menu.Item
-                      className={styles.bubbleMenuItem}
-                      data-active={allSelected ? 'true' : undefined}
-                      rightSection={
-                        <span className={styles.deviceMenuMeta}>
-                          {visibleIds.length}
-                          {allSelected && <Check size={12} />}
-                        </span>
-                      }
-                      onClick={() => {
-                        if (allSelected) {
-                          setSelectedIds([]);
-                        } else {
-                          setSelectedIds(visibleIds);
-                        }
-                      }}
-                    >
-                      {allSelected ? 'Deselect all' : 'Select all'}
-                    </Menu.Item>
-                  </>
-                )}
               </Menu.Dropdown>
             </Menu>
 
@@ -572,11 +570,11 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
             {searchQuery || deviceFilter !== 'all'
               ? 'No items match your current filter.'
               : filter === 'text'
-                ? 'No saved notes yet. Send text from Feed to view it here.'
+                ? 'No notes yet. Write one below to save it here.'
                 : filter === 'media'
                   ? 'No photos or videos yet. Click Upload or drop files anywhere.'
                   : filter === 'link'
-                    ? 'No saved links yet. Send a URL in Feed to view it here.'
+                    ? 'No links yet. Paste a URL below to save it here.'
                     : 'No files yet. Click Upload or drop documents anywhere.'}
           </div>
           {(searchQuery || deviceFilter !== 'all') && (

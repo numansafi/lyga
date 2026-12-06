@@ -8,8 +8,6 @@ import {
 import { Loader } from '@mantine/core';
 import {
   Camera,
-  FileText,
-  Image as ImageIcon,
   Plus,
   UploadCloud,
 } from 'lucide-react';
@@ -68,13 +66,7 @@ export function WorkspaceComposer() {
   }, []);
 
   useEffect(() => {
-    if (!attachMenuOpen) return;
-    if (!isTouchDevice && openedByKeyboardRef.current) {
-      const firstItem = attachPopoverRef.current?.querySelector<HTMLButtonElement>(
-        '[role="menuitem"]:not(:disabled)'
-      );
-      firstItem?.focus();
-    }
+    if (!attachMenuOpen || !isTouchDevice) return;
     openedByKeyboardRef.current = false;
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -202,7 +194,7 @@ export function WorkspaceComposer() {
         >
           <div className={styles.attachMenuWrap} ref={attachMenuWrapRef}>
             {renderFileInputs(styles.anchoredFileInput)}
-            {attachMenuOpen && (
+            {isTouchDevice && attachMenuOpen && (
               <div
                 ref={attachPopoverRef}
                 className={styles.attachPopover}
@@ -229,87 +221,63 @@ export function WorkspaceComposer() {
                   items[nextIdx]?.focus();
                 }}
               >
-                {isTouchDevice ? (
-                  <>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={styles.attachPopoverItem}
-                      onClick={() => handleAttachAction(() => cameraInputRef.current?.click())}
-                    >
-                      <span
-                        className={`${styles.attachPopoverIcon} ${styles.attachIconCamera}`}
-                        aria-hidden="true"
-                      >
-                        <Camera size={14} />
-                      </span>
-                      <span>Camera</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={styles.attachPopoverItem}
-                      onClick={() => handleAttachAction(() => fileInputRef.current?.click())}
-                    >
-                      <span
-                        className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
-                        aria-hidden="true"
-                      >
-                        <UploadCloud size={14} />
-                      </span>
-                      <span>Upload</span>
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={styles.attachPopoverItem}
-                      onClick={() => handleAttachAction(() => mediaInputRef.current?.click())}
-                    >
-                      <span
-                        className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
-                        aria-hidden="true"
-                      >
-                        <ImageIcon size={14} />
-                      </span>
-                      <span>Photos &amp; Videos</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={styles.attachPopoverItem}
-                      onClick={() => handleAttachAction(() => docsInputRef.current?.click())}
-                    >
-                      <span
-                        className={`${styles.attachPopoverIcon} ${styles.attachIconFiles}`}
-                        aria-hidden="true"
-                      >
-                        <FileText size={14} />
-                      </span>
-                      <span>Browse Files</span>
-                    </button>
-                  </>
-                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.attachPopoverItem}
+                  onClick={() => handleAttachAction(() => cameraInputRef.current?.click())}
+                >
+                  <span
+                    className={`${styles.attachPopoverIcon} ${styles.attachIconCamera}`}
+                    aria-hidden="true"
+                  >
+                    <Camera size={14} />
+                  </span>
+                  <span>Camera</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.attachPopoverItem}
+                  onClick={() => handleAttachAction(() => fileInputRef.current?.click())}
+                >
+                  <span
+                    className={`${styles.attachPopoverIcon} ${styles.attachIconPhotos}`}
+                    aria-hidden="true"
+                  >
+                    <UploadCloud size={14} />
+                  </span>
+                  <span>Upload</span>
+                </button>
               </div>
             )}
             <button
               ref={attachBtnRef}
               type="button"
-              className={`${styles.attachBtn} ${attachMenuOpen ? styles.attachBtnOpen : ''}`}
-              aria-label={attachMenuOpen ? 'Close attachment menu' : 'Open attachment menu'}
-              aria-expanded={attachMenuOpen}
-              aria-haspopup="menu"
+              className={`${styles.attachBtn} ${isTouchDevice && attachMenuOpen ? styles.attachBtnOpen : ''}`}
+              aria-label={
+                isTouchDevice
+                  ? attachMenuOpen
+                    ? 'Close attachment menu'
+                    : 'Open attachment menu'
+                  : 'Attach files'
+              }
+              aria-expanded={isTouchDevice ? attachMenuOpen : undefined}
+              aria-haspopup={isTouchDevice ? 'menu' : undefined}
               disabled={sending}
               onKeyDown={(e) => {
-                if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+                if (isTouchDevice && ['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
                   openedByKeyboardRef.current = true;
                 }
               }}
               onClick={() => {
                 textareaRef.current?.blur();
-                setAttachMenuOpen((prev) => !prev);
+                if (isTouchDevice) {
+                  setAttachMenuOpen((prev) => !prev);
+                } else {
+                  setAttachMenuOpen(false);
+                  fileInputRef.current?.click();
+                }
               }}
             >
               <Plus size={18} />

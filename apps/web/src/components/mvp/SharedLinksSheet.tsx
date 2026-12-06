@@ -4,8 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Drawer } from '@mantine/core';
 import { Check, Copy, Download, Flame, Lock, Pencil, Search, Trash2, X } from 'lucide-react';
 import {
-  MAX_DROP_CUSTOM_SECONDS,
-  MIN_DROP_CUSTOM_SECONDS,
   type DropLinkExpiry,
   type DropLinkSummary,
 } from '@/lib/mvp/constants';
@@ -21,30 +19,14 @@ import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import styles from '@/app/app/Workspace.module.css';
 
 type SheetFilter = 'all' | 'expiring' | 'never';
-type CustomUnit = 'minutes' | 'hours' | 'days';
-type ExpirySelection = DropLinkExpiry | 'custom';
+type ExpirySelection = DropLinkExpiry;
 
 const EXPIRY_OPTIONS: ReadonlyArray<{ key: ExpirySelection; label: string }> = [
   { key: '1h', label: '1h' },
   { key: '24h', label: '24h' },
   { key: '7d', label: '7d' },
   { key: 'never', label: 'Never' },
-  { key: 'custom', label: 'Custom' },
 ];
-
-const CUSTOM_UNIT_SECONDS: Record<CustomUnit, number> = {
-  minutes: 60,
-  hours: 3600,
-  days: 86400,
-};
-
-function computeCustomSeconds(rawValue: string, unit: CustomUnit): number | null {
-  const num = Number(rawValue);
-  if (!Number.isInteger(num) || num < 1) return null;
-  const total = num * CUSTOM_UNIT_SECONDS[unit];
-  if (total < MIN_DROP_CUSTOM_SECONDS || total > MAX_DROP_CUSTOM_SECONDS) return null;
-  return total;
-}
 
 export interface SharedLinksSheetProps {
   opened: boolean;
@@ -72,9 +54,6 @@ export function SharedLinksSheet({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [customOpenId, setCustomOpenId] = useState<string | null>(null);
-  const [customValue, setCustomValue] = useState('6');
-  const [customUnit, setCustomUnit] = useState<CustomUnit>('hours');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [appliedPresets, setAppliedPresets] = useState<Record<string, ExpirySelection>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -86,7 +65,6 @@ export function SharedLinksSheet({
       setQuery('');
       setFilter('all');
       setEditingId(null);
-      setCustomOpenId(null);
       setErrorMsg(null);
     }
   }, [opened]);
@@ -111,21 +89,15 @@ export function SharedLinksSheet({
 
   const handleApplyExpiry = async (
     dl: DropLinkSummary,
-    nextExpiry: ExpirySelection,
-    customSeconds?: number
+    nextExpiry: ExpirySelection
   ) => {
     if (updatingId || revokingId) return;
-    if (nextExpiry === 'custom' && customSeconds == null) {
-      setErrorMsg('Enter a duration between 1 minute and 365 days.');
-      return;
-    }
     setUpdatingId(dl.id);
     setErrorMsg(null);
     try {
       const res = await updateDropLinkExpiryForItem({
         dropLinkId: dl.id,
         expiry: nextExpiry,
-        customSeconds,
       });
       if (!res.ok) {
         if (res.code === 'pro_required') {
@@ -141,7 +113,6 @@ export function SharedLinksSheet({
       }
       onUpdated(res.dropLink);
       setAppliedPresets((curr) => ({ ...curr, [dl.id]: nextExpiry }));
-      setCustomOpenId(null);
     } catch {
       setErrorMsg('Unable to update link timing.');
     } finally {
@@ -249,7 +220,6 @@ export function SharedLinksSheet({
               const isCopied = copiedId === dl.id;
               const isRevoking = revokingId === dl.id;
               const isEditing = editingId === dl.id;
-              const isCustomOpen = customOpenId === dl.id;
               const isUpdating = updatingId === dl.id;
 
               return (
@@ -274,7 +244,6 @@ export function SharedLinksSheet({
                           aria-label={`Adjust timing for ${title}: ${expiryInfo.label}`}
                           onClick={() => {
                             setEditingId((curr) => (curr === dl.id ? null : dl.id));
-                            setCustomOpenId(null);
                             setErrorMsg(null);
                           }}
                         >
@@ -379,68 +348,20 @@ export function SharedLinksSheet({
                               type="button"
                               disabled={isUpdating}
                               className={`${styles.shareSegmentedBtn} ${
-                                (opt.key === 'custom' && isCustomOpen) ||
-                                (!isCustomOpen && appliedPresets[dl.id] === opt.key) ||
+                                appliedPresets[dl.id] === opt.key ||
                                 (opt.key === 'never' &&
                                   dl.expiresAt === null &&
-                                  !isCustomOpen &&
                                   !appliedPresets[dl.id])
                                   ? styles.shareSegmentedBtnActive
                                   : ''
                               }`}
-                              onClick={() => {
-                                if (opt.key === 'custom') {
-                                  setCustomOpenId((curr) => (curr === dl.id ? null : dl.id));
-                                  setErrorMsg(null);
-                                  return;
-                                }
-                                setCustomOpenId(null);
-                                void handleApplyExpiry(dl, opt.key);
-                              }}
+                              onClick={() => void handleApplyExpiry(dl, opt.key)}
                             >
                               {opt.label}
                             </button>
                           ))}
                         </div>
                       </div>
-
-                      {isCustomOpen && (
-                        <div className={styles.sharedSheetCustomRow}>
-                          <input
-                            type="number"
-                            min={1}
-                            max={Math.floor(MAX_DROP_CUSTOM_SECONDS / CUSTOM_UNIT_SECONDS[customUnit])}
-                            inputMode="numeric"
-                            aria-label="Custom expiration duration"
-                            value={customValue}
-                            disabled={isUpdating}
-                            onChange={(e) => setCustomValue(e.currentTarget.value)}
-                            className={styles.shareCustomNumber}
-                          />
-                          <select
-                            aria-label="Custom expiration unit"
-                            value={customUnit}
-                            disabled={isUpdating}
-                            onChange={(e) => setCustomUnit(e.currentTarget.value as CustomUnit)}
-                            className={styles.sharedSheetUnitSelect}
-                          >
-                            <option value="minutes">minutes</option>
-                            <option value="hours">hours</option>
-                            <option value="days">days</option>
-                          </select>
-                          <button
-                            type="button"
-                            disabled={isUpdating}
-                            className={styles.shareApplyBtn}
-                            onClick={() => {
-                              const secs = computeCustomSeconds(customValue, customUnit);
-                              void handleApplyExpiry(dl, 'custom', secs ?? undefined);
-                            }}
-                          >
-                            {isUpdating ? 'Saving…' : 'Apply'}
-                          </button>
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>

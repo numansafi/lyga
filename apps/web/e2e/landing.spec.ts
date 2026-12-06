@@ -60,8 +60,13 @@ test.describe('Landing Page (/)', () => {
     await installFaq.click();
     await expect(installFaq).toHaveAttribute('aria-expanded', 'true');
 
-    // Hero CTA navigates to /login
+    // Hero CTA navigates to /login?mode=signup
     await page.getByRole('button', { name: /Get started free/i }).click();
+    await expect(page).toHaveURL(/\/login\?mode=signup$/);
+
+    // Header Log in button navigates to /login
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Log in$/i }).click();
     await expect(page).toHaveURL(/\/login$/);
   });
 });
