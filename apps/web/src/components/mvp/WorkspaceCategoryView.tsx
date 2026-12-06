@@ -113,6 +113,12 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     }
     return map;
   }, [categoryGroups]);
+  const visibleItemIds = useMemo(
+    () => categoryGroups.flatMap((group) => group.items.map((item) => item.raw.id)),
+    [categoryGroups]
+  );
+  const allVisibleSelected =
+    visibleItemIds.length > 0 && visibleItemIds.every((id) => selectedSet.has(id));
 
   const visibleIds = useMemo(
     () => Array.from(categoryItemById.keys()),
@@ -400,7 +406,18 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
 
         {selectedIds.length > 0 && (
           <div className={styles.bulkBar}>
-            <span className={styles.bulkCount}>{selectedIds.length} selected</span>
+            <div className={styles.bulkMeta}>
+              <span className={styles.bulkCount}>{selectedIds.length} selected</span>
+              {visibleItemIds.length > 1 && (
+                <button
+                  type="button"
+                  className={styles.bulkSelectAllBtn}
+                  onClick={() => setSelectedIds(allVisibleSelected ? [] : visibleItemIds)}
+                >
+                  {allVisibleSelected ? 'Deselect all' : `Select all (${visibleItemIds.length})`}
+                </button>
+              )}
+            </div>
             <div className={styles.bulkActions}>
               {connectedFolderName &&
                 onBulkSaveToFolder &&

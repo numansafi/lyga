@@ -364,7 +364,8 @@ test.describe('Drop Links v2: Burn-after-download, Passcode & Multi-File Albums'
 
     await page.getByRole('button', { name: 'Select alpha.txt' }).click();
     await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Select beta.txt' }).click();
+    await page.getByRole('button', { name: /Select all \(/i }).click();
+    await expect(page.getByRole('button', { name: 'Deselect all', exact: true })).toBeVisible();
 
     const shareBundleBtn = page.getByRole('button', { name: 'Share', exact: true });
     await expect(shareBundleBtn).toBeVisible();

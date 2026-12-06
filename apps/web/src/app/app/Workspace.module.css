@@ -7014,6 +7014,7 @@
   .filterBtn,
 .commandControlBtn,
 .previewBtn,
+.bulkSelectAllBtn,
 .bulkDeleteBtn,
 .qrToggleBtn,
 .qrCopyLinkBtn,
@@ -7028,10 +7029,38 @@
   }
 }
 
+.bulkMeta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .bulkCount {
   font-size: 12px;
   font-weight: 600;
   color: #5eead4;
+}
+
+.bulkSelectAllBtn {
+  appearance: none;
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  background: rgba(94, 234, 212, 0.1);
+  color: #5eead4;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bulkSelectAllBtn:hover {
+    background: rgba(94, 234, 212, 0.18);
+    border-color: rgba(94, 234, 212, 0.42);
+  }
 }
 
 .bulkActions {
@@ -10750,6 +10779,19 @@
   background: var(--light-ws-surface);
   border-color: var(--light-ws-border);
   color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .bulkSelectAllBtn {
+  background: var(--light-ws-spruce-tint);
+  border-color: rgba(17, 94, 89, 0.26);
+  color: var(--light-ws-spruce);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global([data-workspace-theme='light']) .bulkSelectAllBtn:hover {
+    background: rgba(17, 94, 89, 0.16);
+    border-color: var(--light-ws-spruce);
+  }
 }
 
 :global([data-workspace-theme='light']) .groupRow {
