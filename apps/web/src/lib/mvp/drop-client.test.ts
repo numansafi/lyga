@@ -244,7 +244,7 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
       new Response(
         JSON.stringify({
           code: 'pro_required',
-          error: 'Upgrade to Lyga Pro to share encrypted Drop Links.',
+          error: 'Upgrade to Lyga Pro to create encrypted share links.',
         }),
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       )) as typeof fetch;
@@ -259,7 +259,7 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
     assert.deepEqual(result, {
       ok: false,
       code: 'pro_required',
-      error: 'Upgrade to Lyga Pro to share encrypted Drop Links.',
+      error: 'Upgrade to Lyga Pro to create encrypted share links.',
     });
   });
 

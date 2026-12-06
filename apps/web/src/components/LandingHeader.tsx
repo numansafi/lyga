@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { trackEvent } from '@/lib/analytics';
+import { getAppEntryHref } from '@/lib/hosts';
 import styles from './LandingHeader.module.css';
 
 export function LandingHeader() {
@@ -90,7 +91,12 @@ export function LandingHeader() {
             className={styles.ctaButton}
             onClick={() => {
               trackEvent('cta_clicked', { plan: 'hero' });
-              router.push('/login');
+              const target = getAppEntryHref('/login');
+              if (target.startsWith('http://') || target.startsWith('https://')) {
+                window.location.assign(target);
+                return;
+              }
+              router.push(target);
             }}
           >
             Log in

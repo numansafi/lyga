@@ -615,7 +615,7 @@ export function CreateDropLinkModal({
           {existingFreeActiveLink ? (
             <div className={styles.shareFreeLimitBox}>
               <p className={styles.shareFreeLimitTitle}>
-                Free includes 1 active 24h Drop Link
+                Free includes 1 active 24h share link
               </p>
               <p className={styles.shareFreeLimitCopy}>
                 Stop sharing your current link to create a new one, or upgrade to Lyga Pro for
@@ -867,7 +867,7 @@ export function CreateDropLinkModal({
                               disabled={isBusy}
                               autoComplete="new-password"
                               data-ph-no-capture="true"
-                              aria-label="Drop link passcode"
+                              aria-label="Share link passcode"
                               placeholder="Enter passcode…"
                               onChange={(e) => {
                                 setPasscodeValue(e.currentTarget.value);

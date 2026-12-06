@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, Lock } from 'lucide-react';
 import { trackEvent, type PlanTier } from '@/lib/analytics';
+import { getAppEntryHref } from '@/lib/hosts';
 import { PLANS } from '@/lib/pricingplan';
 import styles from './DmFeedSection.module.css';
 
@@ -186,7 +187,12 @@ export function DmFeedSection() {
 
   const onSelectPlan = (plan: PlanTier) => {
     trackEvent('cta_clicked', { plan });
-    router.push(`/login?plan=${plan}`);
+    const target = getAppEntryHref(`/login?plan=${plan}`);
+    if (target.startsWith('http://') || target.startsWith('https://')) {
+      window.location.assign(target);
+      return;
+    }
+    router.push(target);
   };
 
   const selectedCompetitor =

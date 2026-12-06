@@ -1,5 +1,6 @@
 'use client';
 
+import { getSiteOrigin } from '../hosts.ts';
 import type { DropLinkExpiry, DropLinkSummary } from './constants.ts';
 import { workspaceFetch } from './client-auth.ts';
 import { deriveFileKeyBytes, toBase64Url } from './crypto.ts';
@@ -39,7 +40,7 @@ function generateDropToken(): string {
 }
 
 function getClientOrigin(): string {
-  return typeof window !== 'undefined' ? window.location.origin : '';
+  return typeof window !== 'undefined' ? getSiteOrigin(window.location.origin) : '';
 }
 
 async function mapApiErrorResponse(
@@ -56,7 +57,7 @@ async function mapApiErrorResponse(
       ok: false,
       code: 'pro_required',
       ...(err.proReason ? { proReason: err.proReason } : {}),
-      error: err.error ?? 'Upgrade to Lyga Pro to share encrypted Drop Links.',
+      error: err.error ?? 'Upgrade to Lyga Pro to create encrypted share links.',
     };
   }
   return { ok: false, error: err?.error ?? fallbackMessage };
@@ -74,7 +75,7 @@ async function postDropLink(
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    return mapApiErrorResponse(res, 'Unable to create drop link.');
+    return mapApiErrorResponse(res, 'Unable to create share link.');
   }
   const data = (await res.json()) as { dropLink: DropLinkSummary };
   return { ok: true, dropLink: data.dropLink };

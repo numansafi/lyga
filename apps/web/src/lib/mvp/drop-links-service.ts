@@ -82,7 +82,7 @@ function jsonNoStore(data: unknown, status = 200): NextResponse {
 function proRequiredResponse(proReason?: string, message?: string): NextResponse {
   return jsonNoStore(
     {
-      error: message ?? 'Upgrade to Lyga Pro to share encrypted Drop Links.',
+      error: message ?? 'Upgrade to Lyga Pro to create encrypted share links.',
       code: 'pro_required',
       ...(proReason ? { proReason } : {}),
     },
@@ -143,7 +143,7 @@ async function createAlbumDropLinkRecord(
     if (ctx.plan !== 'pro' && payload.items.length >= 2) {
       return proRequiredResponse(
         'free_album',
-        'Upgrade to Pro to share multi-file albums in one encrypted Drop Link.'
+        'Upgrade to Pro to share multi-file albums in one encrypted share link.'
       );
     }
     return jsonNoStore({ error: 'Invalid drop album payload.' }, 400);

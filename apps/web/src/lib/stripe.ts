@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { getAppOrigin, getWorkspacePath } from './hosts';
 
 export type BillingInterval = 'monthly' | 'yearly';
 
@@ -29,4 +30,18 @@ export function getAppBaseUrl(req?: Request): string {
     return new URL(req.url).origin;
   }
   return 'http://localhost:3000';
+}
+
+export function getAppWorkspaceUrl(req?: Request): string {
+  const reqHost = req?.headers.get('x-forwarded-host') ?? req?.headers.get('host');
+  if (req && reqHost) {
+    const reqUrl = new URL(req.url);
+    const proto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || reqUrl.protocol.replace(/:$/, '');
+    const origin = getAppOrigin(reqHost, `${proto}:`);
+    const wsPath = getWorkspacePath(new URL(origin).host);
+    return wsPath === '/' ? origin : `${origin}${wsPath}`;
+  }
+  const baseUrl = getAppBaseUrl(req);
+  const wsPath = getWorkspacePath(new URL(baseUrl).host);
+  return wsPath === '/' ? baseUrl : `${baseUrl}${wsPath}`;
 }

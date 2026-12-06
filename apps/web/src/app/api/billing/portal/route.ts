@@ -1,7 +1,7 @@
 import { after, NextResponse } from 'next/server';
 import { isAuthWorkspaceMatch, mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
 import { getWorkspaceState } from '@/lib/mvp/workspace-store';
-import { getAppBaseUrl, getStripeClient } from '@/lib/stripe';
+import { getAppWorkspaceUrl, getStripeClient } from '@/lib/stripe';
 
 export async function POST(req: Request) {
   return withWorkspaceSession(
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
 
       const portal = await stripe.billingPortal.sessions.create({
         customer: customerId,
-        return_url: `${getAppBaseUrl(req)}/app`,
+        return_url: getAppWorkspaceUrl(req),
       });
 
       return NextResponse.json({ url: portal.url });

@@ -10,7 +10,7 @@ import {
   setWorkspacePlan,
 } from '@/lib/mvp/workspace-store';
 import {
-  getAppBaseUrl,
+  getAppWorkspaceUrl,
   getStripeClient,
   getStripePriceId,
   type BillingInterval,
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
     if (workspace.plan === 'pro' && workspace.stripe_customer_id) {
       const portal = await stripe.billingPortal.sessions.create({
         customer: workspace.stripe_customer_id,
-        return_url: `${getAppBaseUrl(req)}/app`,
+        return_url: getAppWorkspaceUrl(req),
       });
       return NextResponse.json({ url: portal.url });
     }
@@ -99,14 +99,14 @@ export async function POST(req: Request) {
       });
     }
 
-    const baseUrl = getAppBaseUrl(req);
+    const workspaceUrl = getAppWorkspaceUrl(req);
     const checkout = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: customerId,
       line_items: [{ price: priceId, quantity: 1 }],
       allow_promotion_codes: true,
-      success_url: `${baseUrl}/app?billing=success`,
-      cancel_url: `${baseUrl}/app?billing=cancelled`,
+      success_url: `${workspaceUrl}?billing=success`,
+      cancel_url: `${workspaceUrl}?billing=cancelled`,
       metadata: {
         workspaceId: workspace.id,
         interval,

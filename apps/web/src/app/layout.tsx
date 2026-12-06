@@ -29,6 +29,7 @@ export const viewport: Viewport = {
 
 function resolveMetadataBase(): URL {
   const candidates = [
+    process.env.NEXT_PUBLIC_SITE_URL,
     process.env.NEXT_PUBLIC_APP_URL,
     process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
