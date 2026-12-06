@@ -373,12 +373,20 @@
 }
 
 .input:-webkit-autofill,
-.input:-webkit-autofill:hover,
 .input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--login-text);
   -webkit-box-shadow: 0 0 0 1000px #061c1a inset;
   caret-color: var(--login-accent);
   transition: background-color 5000s ease-in-out 0s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .input:-webkit-autofill:hover {
+    -webkit-text-fill-color: var(--login-text);
+    -webkit-box-shadow: 0 0 0 1000px #061c1a inset;
+    caret-color: var(--login-accent);
+    transition: background-color 5000s ease-in-out 0s;
+  }
 }
 
 .passwordWrap {
@@ -824,8 +832,10 @@
   transition: background-color 150ms ease;
 }
 
-.sharedSwitchCard:hover {
-  background: rgba(255, 255, 255, 0.03);
+@media (hover: hover) and (pointer: fine) {
+  .sharedSwitchCard:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
 }
 
 .sharedSwitchCard:has(.sharedSwitchInput:focus-visible) {
