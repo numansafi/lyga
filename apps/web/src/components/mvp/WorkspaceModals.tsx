@@ -30,9 +30,9 @@ const DARK_MODAL_CLASSNAMES = {
 };
 
 const FEEDBACK_PLACEHOLDERS: Record<'idea' | 'bug' | 'other', string> = {
-  idea: 'What would you like to see next?',
-  bug: 'What broke? A screenshot or quick note helps a lot.',
-  other: "Anything else you'd like to share…",
+  idea: 'What would make Lyga more useful for you?',
+  bug: 'What happened, and what did you expect instead?',
+  other: 'Questions, billing, or anything else on your mind…',
 };
 
 const MAX_FEEDBACK_FILES = 3;
@@ -270,6 +270,8 @@ export function FeedbackModal({
               ref={fileInputRef}
               type="file"
               multiple
+              hidden
+              style={{ display: 'none' }}
               accept="image/*,.pdf,.txt,.log,.json,.zip"
               className={styles.hiddenFileInput}
               onChange={(e) => {
@@ -282,7 +284,7 @@ export function FeedbackModal({
           </div>
           {attachError && <p className={styles.feedbackAttachError}>{attachError}</p>}
           <div className={styles.feedbackModalFoot}>
-            <span className={styles.feedbackReassurance}>We read every note</span>
+            <span className={styles.feedbackReassurance}>We read all feedback</span>
             <div className={styles.modalActions}>
               <button type="button" className={styles.secondaryBtn} onClick={onClose}>
                 Cancel
