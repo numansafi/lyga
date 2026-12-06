@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
@@ -33,10 +34,14 @@ import {
 import { clearVideoStreams } from '@/lib/mvp/sw-preview-client';
 import {
   subscribeWorkspaceRealtime,
+  type WorkspaceBroadcastEvent,
+  type WorkspaceBroadcastInput,
   type WorkspaceRealtimeHandle,
 } from '@/lib/mvp/workspace-realtime';
 import type { InitialWorkspacePayload } from '@/lib/mvp/workspace-snapshot';
 import {
+  applyRemoteDeleteIds,
+  applyRemoteUpsertItem,
   clearWorkspaceSyncError,
   shouldCommitBackgroundSync,
   shouldSurfaceWorkspaceSyncError,
@@ -108,6 +113,7 @@ export function useWorkspaceSync({
 }: UseWorkspaceSyncArgs) {
   const inFlightLoadRef = useRef<Promise<void> | null>(null);
   const queuedLoadRef = useRef<Promise<void> | null>(null);
+  const queuedIsBackgroundRef = useRef(true);
   const realtimeHandleRef = useRef<WorkspaceRealtimeHandle | null>(null);
   const workspaceIdRef = useRef(workspaceId);
   workspaceIdRef.current = workspaceId;
@@ -125,6 +131,9 @@ export function useWorkspaceSync({
     hkdfKey: CryptoKey;
   } | null>(null);
   const didInitMountRef = useRef(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const syncIndicatorTimerRef = useRef<number | null>(null);
+  const activeIndicatorLoadsRef = useRef(0);
 
   const decryptItems = useCallback(
     async (rawItems: FeedItemRecord[], key: CryptoKey): Promise<DecryptedFeedItem[]> => {
@@ -271,130 +280,163 @@ export function useWorkspaceSync({
     ]
   );
 
-  const loadWorkspace = useCallback(async (options?: { background?: boolean }) => {
-    const isBackground = Boolean(options?.background);
-    const runSingleLoad = (background: boolean) => {
-      const task = (async () => {
-        try {
-          const startedEpoch = mutationEpochRef.current;
-          const wsQuery = buildDeviceAttachParams().toString();
-          const wsUrl = wsQuery ? `/api/mvp/workspace?${wsQuery}` : '/api/mvp/workspace';
-          const res = await fetch(wsUrl, {
-            cache: 'no-store',
-            ...(background && lastEtagRef.current
-              ? { headers: { 'If-None-Match': lastEtagRef.current } }
-              : {}),
-          });
+  const loadWorkspace = useCallback(
+    async (options?: { background?: boolean; showSyncIndicator?: boolean }) => {
+      const isBackground = Boolean(options?.background);
+      const showSyncIndicator = Boolean(options?.showSyncIndicator);
 
-      if (res.status === 304) {
-        consecutiveBackgroundFailuresRef.current = 0;
-        onWorkspaceHydratedRef.current?.();
-        return;
+      if (showSyncIndicator) {
+        activeIndicatorLoadsRef.current += 1;
+        if (syncIndicatorTimerRef.current === null) {
+          syncIndicatorTimerRef.current = window.setTimeout(() => {
+            syncIndicatorTimerRef.current = null;
+            if (activeIndicatorLoadsRef.current > 0) {
+              setIsSyncing(true);
+            }
+          }, 200);
+        }
       }
 
-      if (!res.ok) {
-        if (res.status === 403) {
-          const err = (await res.json().catch(() => null)) as {
-            code?: string;
-            maxDevices?: number;
-            devices?: WorkspaceDeviceSummary[];
-          } | null;
-          if (err?.code === 'DEVICE_LIMIT' && Array.isArray(err.devices)) {
-            setDeviceLimitState({
-              maxDevices: err.maxDevices ?? 2,
-              devices: err.devices,
+      const runSingleLoad = (background: boolean) => {
+        const task = (async () => {
+          try {
+            const startedEpoch = mutationEpochRef.current;
+            const wsQuery = buildDeviceAttachParams().toString();
+            const wsUrl = wsQuery ? `/api/mvp/workspace?${wsQuery}` : '/api/mvp/workspace';
+            const res = await fetch(wsUrl, {
+              cache: 'no-store',
+              ...(background && lastEtagRef.current
+                ? { headers: { 'If-None-Match': lastEtagRef.current } }
+                : {}),
             });
-            return;
-          }
-        }
-        if (res.status === 401) {
-          const err = (await res.json().catch(() => null)) as { code?: string } | null;
-          setWorkspace(null);
-          await clearVideoStreams().catch(() => undefined);
-          await clearSharedDeviceSessionState().catch(() => undefined);
-          if (err?.code === 'AUTH_REQUIRED') {
-            router.replace('/login');
-            return;
-          }
-          await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
-          router.replace('/login?disconnected=1');
-          return;
-        } else {
-          const hasLoadedWorkspace = Boolean(workspaceIdRef.current);
-          if (background && hasLoadedWorkspace) {
-            consecutiveBackgroundFailuresRef.current += 1;
-          }
-          if (
-            shouldSurfaceWorkspaceSyncError({
-              hasLoadedWorkspace,
-              isBackground: background,
-              consecutiveFailures: consecutiveBackgroundFailuresRef.current,
-            })
-          ) {
-            setErrorMsg(WORKSPACE_HTTP_ERROR_MESSAGE);
-          }
-        }
-        return;
-      }
-      setDeviceLimitState(null);
-      const nextEtag = res.headers.get('etag');
-      const data = (await res.json()) as InitialWorkspacePayload;
-      if (
-        !shouldCommitBackgroundSync({
-          isBackground: background,
-          syncStartedEpoch: startedEpoch,
-          currentMutationEpoch: mutationEpochRef.current,
-        })
-      ) {
-        return;
-      }
-      if (nextEtag) {
-        lastEtagRef.current = nextEtag;
-      }
-      await hydrateWorkspaceData(data, { showDecryptSkeleton: !workspaceIdRef.current });
-        } catch (err) {
-          const hasLoadedWorkspace = Boolean(workspaceIdRef.current);
-          if (background && hasLoadedWorkspace) {
-            consecutiveBackgroundFailuresRef.current += 1;
-          }
-          if (
-            shouldSurfaceWorkspaceSyncError({
-              hasLoadedWorkspace,
-              isBackground: background,
-              consecutiveFailures: consecutiveBackgroundFailuresRef.current,
-              error: err,
-            })
-          ) {
-            setErrorMsg(WORKSPACE_LOAD_ERROR_MESSAGE);
-          }
-        } finally {
-          inFlightLoadRef.current = null;
-        }
-      })();
-      inFlightLoadRef.current = task;
-      return task;
-    };
 
-    if (inFlightLoadRef.current) {
-      if (!queuedLoadRef.current) {
-        queuedLoadRef.current = inFlightLoadRef.current
-          .catch(() => undefined)
-          .then(() => {
-            queuedLoadRef.current = null;
-            return runSingleLoad(isBackground);
-          });
-      }
-      return queuedLoadRef.current;
-    }
+            if (res.status === 304) {
+              consecutiveBackgroundFailuresRef.current = 0;
+              onWorkspaceHydratedRef.current?.();
+              return;
+            }
 
-    return runSingleLoad(isBackground);
-  }, [
-    hydrateWorkspaceData,
-    router,
-    setDeviceLimitState,
-    setErrorMsg,
-    setWorkspace,
-  ]);
+            if (!res.ok) {
+              if (res.status === 403) {
+                const err = (await res.json().catch(() => null)) as {
+                  code?: string;
+                  maxDevices?: number;
+                  devices?: WorkspaceDeviceSummary[];
+                } | null;
+                if (err?.code === 'DEVICE_LIMIT' && Array.isArray(err.devices)) {
+                  setDeviceLimitState({
+                    maxDevices: err.maxDevices ?? 2,
+                    devices: err.devices,
+                  });
+                  return;
+                }
+              }
+              if (res.status === 401) {
+                const err = (await res.json().catch(() => null)) as { code?: string } | null;
+                setWorkspace(null);
+                await clearVideoStreams().catch(() => undefined);
+                await clearSharedDeviceSessionState().catch(() => undefined);
+                if (err?.code === 'AUTH_REQUIRED') {
+                  router.replace('/login');
+                  return;
+                }
+                await getSupabaseBrowser()?.auth.signOut().catch(() => undefined);
+                router.replace('/login?disconnected=1');
+                return;
+              } else {
+                const hasLoadedWorkspace = Boolean(workspaceIdRef.current);
+                if (background && hasLoadedWorkspace) {
+                  consecutiveBackgroundFailuresRef.current += 1;
+                }
+                if (
+                  shouldSurfaceWorkspaceSyncError({
+                    hasLoadedWorkspace,
+                    isBackground: background,
+                    consecutiveFailures: consecutiveBackgroundFailuresRef.current,
+                  })
+                ) {
+                  setErrorMsg(WORKSPACE_HTTP_ERROR_MESSAGE);
+                }
+              }
+              return;
+            }
+            setDeviceLimitState(null);
+            const nextEtag = res.headers.get('etag');
+            const data = (await res.json()) as InitialWorkspacePayload;
+            if (
+              !shouldCommitBackgroundSync({
+                isBackground: background,
+                syncStartedEpoch: startedEpoch,
+                currentMutationEpoch: mutationEpochRef.current,
+              })
+            ) {
+              return;
+            }
+            if (nextEtag) {
+              lastEtagRef.current = nextEtag;
+            }
+            await hydrateWorkspaceData(data, { showDecryptSkeleton: !workspaceIdRef.current });
+          } catch (err) {
+            const hasLoadedWorkspace = Boolean(workspaceIdRef.current);
+            if (background && hasLoadedWorkspace) {
+              consecutiveBackgroundFailuresRef.current += 1;
+            }
+            if (
+              shouldSurfaceWorkspaceSyncError({
+                hasLoadedWorkspace,
+                isBackground: background,
+                consecutiveFailures: consecutiveBackgroundFailuresRef.current,
+                error: err,
+              })
+            ) {
+              setErrorMsg(WORKSPACE_LOAD_ERROR_MESSAGE);
+            }
+          } finally {
+            inFlightLoadRef.current = null;
+          }
+        })();
+        inFlightLoadRef.current = task;
+        return task;
+      };
+
+      try {
+        if (inFlightLoadRef.current) {
+          if (!queuedLoadRef.current) {
+            queuedIsBackgroundRef.current = isBackground;
+            queuedLoadRef.current = inFlightLoadRef.current
+              .catch(() => undefined)
+              .then(() => {
+                queuedLoadRef.current = null;
+                return runSingleLoad(queuedIsBackgroundRef.current);
+              });
+          } else {
+            queuedIsBackgroundRef.current = queuedIsBackgroundRef.current && isBackground;
+          }
+          return await queuedLoadRef.current;
+        }
+
+        return await runSingleLoad(isBackground);
+      } finally {
+        if (showSyncIndicator) {
+          activeIndicatorLoadsRef.current = Math.max(0, activeIndicatorLoadsRef.current - 1);
+          if (activeIndicatorLoadsRef.current === 0) {
+            if (syncIndicatorTimerRef.current !== null) {
+              window.clearTimeout(syncIndicatorTimerRef.current);
+              syncIndicatorTimerRef.current = null;
+            }
+            setIsSyncing(false);
+          }
+        }
+      }
+    },
+    [
+      hydrateWorkspaceData,
+      router,
+      setDeviceLimitState,
+      setErrorMsg,
+      setWorkspace,
+    ]
+  );
 
   useEffect(() => {
     if (didInitMountRef.current) return;
@@ -415,12 +457,26 @@ export function useWorkspaceSync({
     let pollTimer: number | null = null;
     let lastRefreshAt = 0;
 
-    const refreshIfVisible = () => {
+    const refreshIfVisible = (showSyncIndicator = false) => {
       if (disposed || document.visibilityState !== 'visible') return;
       const now = Date.now();
       if (now - lastRefreshAt < 400) return;
       lastRefreshAt = now;
-      void loadWorkspace({ background: true });
+      void loadWorkspace({ background: true, showSyncIndicator });
+    };
+
+    const handleWakeRefresh = () => {
+      refreshIfVisible(true);
+    };
+
+    const handlePollRefresh = () => {
+      refreshIfVisible(false);
+    };
+
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (e.persisted || document.visibilityState === 'visible') {
+        refreshIfVisible(true);
+      }
     };
 
     const setPollInterval = (nextMs: number) => {
@@ -430,7 +486,40 @@ export function useWorkspaceSync({
         window.clearInterval(pollTimer);
       }
       pollMs = nextMs;
-      pollTimer = window.setInterval(refreshIfVisible, pollMs);
+      pollTimer = window.setInterval(handlePollRefresh, pollMs);
+    };
+
+    const handleRealtimeEvent = async (event?: WorkspaceBroadcastEvent) => {
+      if (disposed) return;
+      if (event?.op === 'delete' && event.ids.length > 0) {
+        mutationEpochRef.current += 1;
+        for (const id of event.ids) {
+          decryptedCacheRef.current.delete(id);
+        }
+        setItems((curr) => applyRemoteDeleteIds(curr, event.ids));
+        void loadWorkspace({ background: true });
+        return;
+      }
+      if (event?.op === 'upsert' && event.item) {
+        const activeWorkspaceId = workspaceIdRef.current;
+        const key = importedKeysRef.current?.cryptoKey;
+        if (activeWorkspaceId && key && event.item.workspace_id === activeWorkspaceId) {
+          const [decrypted] = await decryptItems([event.item], key);
+          if (!disposed && decrypted) {
+            mutationEpochRef.current += 1;
+            const pendingId = pendingDeleteRef?.current?.id;
+            const inFlightDeletes = inFlightDeleteIdsRef?.current;
+            if (decrypted.raw.id !== pendingId && !inFlightDeletes?.has(decrypted.raw.id)) {
+              setItems((curr) => applyRemoteUpsertItem(curr, decrypted, activeWorkspaceId));
+            }
+          }
+        }
+        if (!disposed) {
+          void loadWorkspace({ background: true });
+        }
+        return;
+      }
+      void loadWorkspace({ background: true });
     };
 
     // 12s poll fallback; relaxes to 60s once Supabase Realtime is SUBSCRIBED,
@@ -440,16 +529,17 @@ export function useWorkspaceSync({
     const realtimeHandle = subscribeWorkspaceRealtime({
       supabase: getSupabaseBrowser(),
       workspaceId,
-      onRefresh: () => {
-        if (!disposed) void loadWorkspace({ background: true });
+      onRefresh: (event) => {
+        void handleRealtimeEvent(event);
       },
       onPollIntervalChange: setPollInterval,
     });
     realtimeHandleRef.current = realtimeHandle;
 
-    document.addEventListener('visibilitychange', refreshIfVisible);
-    window.addEventListener('focus', refreshIfVisible);
-    window.addEventListener('online', refreshIfVisible);
+    document.addEventListener('visibilitychange', handleWakeRefresh);
+    window.addEventListener('focus', handleWakeRefresh);
+    window.addEventListener('online', handleWakeRefresh);
+    window.addEventListener('pageshow', handlePageShow);
 
     return () => {
       disposed = true;
@@ -458,15 +548,30 @@ export function useWorkspaceSync({
       if (pollTimer !== null) {
         window.clearInterval(pollTimer);
       }
-      document.removeEventListener('visibilitychange', refreshIfVisible);
-      window.removeEventListener('focus', refreshIfVisible);
-      window.removeEventListener('online', refreshIfVisible);
+      if (syncIndicatorTimerRef.current !== null) {
+        window.clearTimeout(syncIndicatorTimerRef.current);
+        syncIndicatorTimerRef.current = null;
+      }
+      activeIndicatorLoadsRef.current = 0;
+      setIsSyncing(false);
+      document.removeEventListener('visibilitychange', handleWakeRefresh);
+      window.removeEventListener('focus', handleWakeRefresh);
+      window.removeEventListener('online', handleWakeRefresh);
+      window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [workspaceId, loadWorkspace]);
+  }, [
+    workspaceId,
+    loadWorkspace,
+    decryptItems,
+    decryptedCacheRef,
+    pendingDeleteRef,
+    inFlightDeleteIdsRef,
+    setItems,
+  ]);
 
-  const notifyPeers = useCallback(() => {
-    realtimeHandleRef.current?.notify();
+  const notifyPeers = useCallback((event?: WorkspaceBroadcastInput) => {
+    realtimeHandleRef.current?.notify(event);
   }, []);
 
-  return { loadWorkspace, notifyPeers, markLocalMutation };
+  return { loadWorkspace, notifyPeers, markLocalMutation, isSyncing };
 }

@@ -58,3 +58,38 @@ export function shouldCommitBackgroundSync({
   if (!isBackground) return true;
   return syncStartedEpoch === currentMutationEpoch;
 }
+
+/**
+ * Applies a remote delete delta to the decrypted item list without touching
+ * local mutation epochs. Returns the original array if no IDs matched.
+ */
+export function applyRemoteDeleteIds<T extends { raw: { id: string } }>(
+  items: readonly T[],
+  ids: readonly string[]
+): T[] {
+  if (ids.length === 0 || items.length === 0) {
+    return items as T[];
+  }
+  const idSet = new Set(ids);
+  const next = items.filter((item) => !idSet.has(item.raw.id));
+  return next.length === items.length ? (items as T[]) : next;
+}
+
+/**
+ * Applies a remote single-item upsert delta (insert or in-place update) scoped
+ * to `workspaceId` while preserving descending `created_at` ordering.
+ */
+export function applyRemoteUpsertItem<
+  T extends { raw: { id: string; workspace_id: string; created_at: string } },
+>(items: readonly T[], incoming: T, workspaceId: string): T[] {
+  if (!workspaceId || incoming.raw.workspace_id !== workspaceId) {
+    return items as T[];
+  }
+  const existingIdx = items.findIndex((item) => item.raw.id === incoming.raw.id);
+  if (existingIdx >= 0) {
+    const next = items.slice();
+    next[existingIdx] = incoming;
+    return next;
+  }
+  return [incoming, ...items].sort((a, b) => b.raw.created_at.localeCompare(a.raw.created_at));
+}

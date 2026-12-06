@@ -129,6 +129,26 @@
   flex-shrink: 0;
 }
 
+.chatSubDotSyncing {
+  animation: chatSubSyncPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes chatSubSyncPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.28;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chatSubDotSyncing {
+    animation: none;
+  }
+}
+
 .headerRight {
   display: flex;
   flex: 1 1 auto;
@@ -4173,6 +4193,7 @@
 @media (prefers-reduced-motion: reduce) {
   .attachPopover,
 .floatingToast,
+.floatingToastProgress,
 .skeletonPulse,
 .skeletonBlock,
 .vaultSeg {
@@ -7081,7 +7102,8 @@
 .storageReviewBtn,
 .recoveryUnlockBtn,
 .recoverySecondaryBtn,
-.headerSearchClearBtn {
+.headerSearchClearBtn,
+.toastUndoBtn {
     min-height: 44px;
   }
 }
@@ -7499,7 +7521,7 @@
   height: 2.5px;
   background: #2dd4bf;
   transform-origin: left center;
-  animation: toastProgress 5s linear forwards;
+  animation: toastProgress 3s linear forwards;
 }
 
 @keyframes toastProgress {
