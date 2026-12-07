@@ -9,9 +9,8 @@
 **Product category:** Cross-platform file transfer and personal encrypted feed
 **Product type:** Web-first SaaS (Next.js) with native iOS and Android companion apps planned for Phase 2
 **Business model:** Freemium SaaS
-- **Starter (Free):** £0/mo (unlimited text, links, and code; files up to 500 MB each; 2 GB active storage; 7-day auto-expiry; 2 paired devices)
-- **Pro:** £5/mo Early Bird / £8/mo Standard (files up to 5 GB, 100 GB persistent vault, up to 5 paired devices, public Drop Links, HEIC to JPG conversion)
-- **Lifetime Deal (optional launch):** £79 one-time (unlimited local Wi-Fi P2P transfers, 25 GB persistent vault)
+- **Starter (Free):** £0/mo (unlimited text, links, and code; files up to 250 MB each; 1 GB active storage; 3-day auto-expiry; 2 paired devices; 1 active 1h/24h single-item Drop Link up to 250 MB)
+- **Pro:** £5/mo Early Bird / £8/mo Standard / £45/yr (files up to 5 GB, 100 GB persistent vault, up to 5 paired devices, unlimited Drop Links v2 with albums, burn caps & passcodes, 1-click HEIC to JPG conversion, Desktop Save to Folder)
 
 ## Target Audience
 **Homepage positioning:** Platform-agnostic (**any phone to any computer** — iOS, Android, Windows, Mac, Linux) so visitors on any setup don't bounce thinking Lyga isn't for them.
@@ -43,7 +42,7 @@
 - **Zero-install desktop onboarding:** Open the web app and scan the live QR code immediately. No `.exe` or `.dmg` installer and no upfront signup wall.
 - **Uncompressed multi-gigabyte media:** Full-res 4K video and RAW photo support up to 5 GB per file on Pro.
 - **End-to-end encryption in the URL fragment:** The Workspace Master Key stays in the `#wmk=` hash and never touches the server.
-- **Smart workflow extras:** 1-click HEIC to JPG conversion for Windows, auto-categorized timeline tabs (All, Media, Links, Code, Files), and 1-click encrypted public Drop Links.
+- **Smart workflow extras:** 1-click HEIC to JPG conversion for Windows, Desktop Save to Folder, auto-categorized timeline tabs (All, Media, Links, Code, Files), and 1-click encrypted public Drop Links (with a Free 1-link 24h taste).
 
 ## Objections
 | Objection | Response |
@@ -72,7 +71,7 @@
 |---|---|---|---|
 | Direct | Plain words, short sentences | Hype or buzzwords | "Open Lyga on your PC, scan the QR code, and drop the file." |
 | Practical | Focuses on speed and file fidelity | Abstract security lectures | "Your 4K video arrives at full resolution, untouched." |
-| Calm | Honest about limits and tradeoffs | Sales pressure | "Free files expire after 7 days. Upgrade to Pro to keep up to 100 GB." |
+| Calm | Honest about limits and tradeoffs | Sales pressure | "Free files expire after 3 days. Upgrade to Pro to keep up to 100 GB." |
 
 ## Goals
 **Business goal:** Validate willingness to pay for Pro (£5/mo Early Bird) before building the full application, then ship the Web MVP.

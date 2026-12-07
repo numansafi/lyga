@@ -1,3 +1,5 @@
+> **Historical Pre-Build Spec:** Superseded by live implementation — see apps/web/src/lib/pricingplan.ts and development.md for current limits and architecture.
+
 # Step 4: Browser-Only Core Loop MVP Design (Local-First, Cloud-Ready)
 
 ## Goal

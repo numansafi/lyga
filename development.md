@@ -7,12 +7,12 @@
 - **Positioning:** Platform-agnostic **phone ↔ computer** on the homepage (iOS, Android, Windows, Mac, Linux); `iPhone + Windows` is used as a targeted outreach wedge, with real demand measured via `device_combo_selected`.
 - **Tiers:**
   - **Starter (Free — £0/mo):** Unlimited text, links & code; files up to 250 MB each; 1 GB active storage; 3-day rolling auto-expiry; 2 paired devices.
-  - **Pro (£5/mo Early Bird / £8/mo Standard / £45/yr):** Files up to 5 GB; 100 GB persistent vault; up to 5 paired devices; public Drop Links; 1-click HEIC → JPG conversion.
+  - **Pro (£5/mo Early Bird / £8/mo Standard / £45/yr):** Files up to 5 GB; 100 GB persistent vault; up to 5 paired devices; unlimited Drop Links (albums, burn caps, passcodes); 1-click HEIC → JPG conversion; Desktop Save to Folder.
 
 ## Tech Stack
 - **Web App (`apps/web`):** Next.js `16.4.6` (App Router, Turbopack) + TypeScript `7.0.2` + Mantine UI `9.8.2` + CSS Modules (zero Tailwind CSS)
 - **Database, Auth & Realtime:** Supabase (PostgreSQL + Realtime Broadcast + RLS + Google OAuth / Email OTP / Password Auth)
-- **Storage:** Cloudflare R2 (presigned URLs + 5 MB parallel multipart E2EE uploads/downloads, with `.lyga-dev-data/` local fallback)
+- **Storage:** Cloudflare R2 (presigned URLs + 16 MiB parallel multipart E2EE uploads/downloads, with `.lyga-dev-data/` local fallback)
 - **Billing:** Stripe (`stripe`, `/api/billing/checkout`, `/api/billing/portal`, `/api/billing/webhook`)
 - **Observability & Analytics:** Sentry (`@sentry/nextjs`, org `lyga`, project `lyga-web`, EU `de.sentry.io`, `#wmk=`/`#key=`/`#k=` scrubbed) + PostHog (`posthog-js`, lazy-loaded)
 - **Testing & CI:** Node test runner (`apps/web/src/**/*.test.ts`), Playwright E2E (`apps/web/e2e/*.spec.ts`), GitHub Actions (`.github/workflows/`), Dependabot (`.github/dependabot.yml`)
@@ -22,7 +22,7 @@
 ## Current Repository Map
 - `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `vercel.json`, `.env.example` — Monorepo root & Vercel config
 - `.github/workflows/`, `.github/dependabot.yml` — CI checks & weekly dependency updates
-- `supabase/migrations/0002`–`0015` — Workspaces, Auth workspaces, feedback, waitlist drop (`0005`), Stripe billing (`0006`), upload sessions (`0007`), workspace key wrap (`0008`), device approvals & PIN limits (`0009`–`0011`), device identity/color (`0012`), QR login challenges (`0013`), Drop Links (`0014`), Drop Links v2 (`0015`)
+- `supabase/migrations/0001`–`0017` — Initial schema (`0001`), Workspaces, Auth workspaces, feedback, waitlist drop (`0005`), Stripe billing (`0006`), upload sessions (`0007`), workspace key wrap (`0008`), device approvals & PIN limits (`0009`–`0011`), device identity/color (`0012`), QR login challenges (`0013`), Drop Links (`0014`), Drop Links v2 (`0015`), feedback attachments (`0016_feedback_attachments.sql`), Free storage default alignment (`0017_align_free_storage_default.sql`)
 - `brand/` — Official Lyga logo kit (`brand/svg/`, `brand/png/`, `brand/README.md`)
 - `apps/web/public/` — Favicons, PWA icons (`180`/`192`/`512`), `site.webmanifest`, `og-image.png`, and `sw-preview.js` (Service Worker Range streaming)
 - `apps/web/src/app/` — `/` (`page.tsx`), `/app` (`app/page.tsx`), `/login`, `/pair`, `/qr-approve`, `/reset-password`, `/auth/callback`, `/privacy`, `/terms`
@@ -53,6 +53,10 @@
 | 2026-12-06 | Host workspace at **`app.uselyga.com`** while keeping marketing (`/`, `/try`) and public share pages (**`uselyga.com/drop/[token]`**) on **`uselyga.com`**; standardize user-facing copy on **"Share link" / "Shared links"** | Separates the workspace origin from the public site, keeps recipient links short and aligned with the Daylight Studio light theme on `uselyga.com/drop/...`, and matches existing workspace UI labels (`Share link`, `Share album`, `Shared links`) while keeping `/drop/[token]` URLs and `drop_links` internals unchanged. |
 
 ## Changelog
+- **2026-12-06 (Full-Stack Parity, Cleanup & Simplification Pass):**
+  - **Copy & Pricing Parity (`Landing`, `ProUpgradeModal`, `/privacy`, `/terms`):** Aligned landing, upgrade modal, and legal pages with `PLANS` (`250 MB / 1 GB / 3-day` Free, `£5/mo` Early Bird / `£45/yr` Pro) and shipped Pro features (Desktop Save to Folder, Drop Links v2).
+  - **Runtime & Storage Parity (`blobs/[key]/*`, `drop-public-service.ts`, `0017_align_free_storage_default.sql`):** Unified local blob `Range` serving, added `Cache-Control: no-store` headers on sensitive endpoints, aligned album streaming, and aligned the SQL default for Free storage to `1 GB`.
+  - **Code Cleanup & Refactor (`WorkspaceClient.tsx`, `useWorkspaceDropLinks.ts`, `WorkspaceModalsHost.tsx`, `Workspace.module.css`):** Removed dead link-preview toggle plumbing, unused menu props, v1 leftovers, and dead CSS classes; unified password-strength validation and blob download helpers; extracted `useWorkspaceDropLinks` and `WorkspaceModalsHost` (preserving lazy modal loading) from `WorkspaceClient.tsx` and synced project docs.
 - **2026-12-06 (`app.uselyga.com` Subdomain Routing & Share Link Copy Parity):**
   - **Host Routing (`hosts.ts`, `proxy.ts`, `hosts.test.ts`, `e2e/host-routing.spec.ts`):** Added Next.js 16 `proxy.ts` + pure `hosts.ts` helpers so `app.uselyga.com/` internally rewrites to `/app` (and redirects `/app` → `/`, `/drop/*` & `/try` → `uselyga.com`), while `uselyga.com` redirects `/app`, `/login`, `/pair`, `/qr-approve`, `/reset-password`, and `/auth/callback` to `app.uselyga.com`, leaving `localhost` and `dev.uselyga.com` on path-based `/app`.
   - **Origin-Aware URLs & Dynamic Manifest (`site.webmanifest/route.ts`, `stripe.ts`, `checkout/route.ts`, `portal/route.ts`, `drop-client.ts`, `layout.tsx`, `LandingHeader.tsx`, `LandingAnalytics.tsx`, `DmFeedSection.tsx`, auth pages):** Replaced static `public/site.webmanifest` with host-aware `app/site.webmanifest/route.ts` (`start_url: '/'` on `app.uselyga.com`, `'/app'` elsewhere), routed `drop-client.ts` Share link URLs to `uselyga.com/drop/<token>#key=...`, updated Stripe `getAppWorkspaceUrl`, landing CTAs, and post-auth/pair redirects.

@@ -26,8 +26,10 @@
   margin-bottom: 12px;
 }
 
-.backLink:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .backLink:hover {
+    text-decoration: underline;
+  }
 }
 
 .draftBanner {
@@ -86,8 +88,10 @@
   text-decoration: none;
 }
 
-.footerLinks a:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .footerLinks a:hover {
+    text-decoration: underline;
+  }
 }
 
 @media (max-width: 640px) {

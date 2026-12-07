@@ -23,6 +23,23 @@ export function isAuthWorkspaceMatch(
 
 const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
+export const PRIVATE_NO_STORE_HEADERS = {
+  'Cache-Control': 'private, no-store',
+} as const;
+
+export function privateJson(
+  data: unknown,
+  status = 200,
+  extraHeaders?: Readonly<Record<string, string>>
+): NextResponse {
+  return NextResponse.json(data, {
+    status,
+    headers: extraHeaders
+      ? { ...PRIVATE_NO_STORE_HEADERS, ...extraHeaders }
+      : PRIVATE_NO_STORE_HEADERS,
+  });
+}
+
 export const SHARED_DEVICE_COOKIE_NAME = 'lyga_shared';
 export const CLIENT_ID_COOKIE_NAME = 'lyga_client_id';
 
@@ -89,40 +106,40 @@ export function mapStoreError(
 ): NextResponse {
   switch (reason) {
     case 'file_too_large':
-      return NextResponse.json(
+      return privateJson(
         { error: customMessages?.file_too_large ?? `Free plan supports files up to ${PLANS.free.maxFileLabel}.`, code: 'FILE_TOO_LARGE' },
-        { status: 413 }
+        413
       );
     case 'storage_full':
-      return NextResponse.json(
+      return privateJson(
         { error: customMessages?.storage_full ?? `Free plan ${PLANS.free.maxStorageLabel} storage limit reached.`, code: 'STORAGE_FULL' },
-        { status: 413 }
+        413
       );
     case 'device_limit':
-      return NextResponse.json(
+      return privateJson(
         { error: customMessages?.device_limit ?? `Free plan is limited to ${PLANS.free.maxDevices} paired devices.`, code: 'DEVICE_LIMIT' },
-        { status: 403 }
+        403
       );
     case 'last_device':
-      return NextResponse.json(
+      return privateJson(
         { error: customMessages?.last_device ?? 'Cannot remove the only remaining device in the workspace.' },
-        { status: 409 }
+        409
       );
     case 'not_found':
-      return NextResponse.json(
+      return privateJson(
         { error: customMessages?.not_found ?? 'Not found.' },
-        { status: 404 }
+        404
       );
     case 'invalid':
-      return NextResponse.json(
+      return privateJson(
         { error: customMessages?.invalid ?? 'Invalid request.' },
-        { status: 400 }
+        400
       );
     case 'unauthorized':
     default:
-      return NextResponse.json(
+      return privateJson(
         { error: customMessages?.unauthorized ?? 'Unauthorized.' },
-        { status: 401 }
+        401
       );
   }
 }
@@ -139,22 +156,22 @@ export async function withWorkspaceSession(
     const cookieStore = await cookies();
     const session = decodeSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+      return privateJson({ error: 'Unauthorized.' }, 401);
     }
     const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
     if (auth) {
       const ownerUserId = await getWorkspaceOwnerUserId(session.workspaceId);
       if (ownerUserId !== undefined && !isAuthWorkspaceMatch(ownerUserId, auth)) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'Session does not match signed-in account.', code: 'session_mismatch' },
-          { status: 401 }
+          401
         );
       }
     }
     return await handler({ session, auth });
   } catch (err) {
     console.error(`[${logLabel}]`, err);
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    return privateJson({ error: errorMessage }, 500);
   }
 }
 

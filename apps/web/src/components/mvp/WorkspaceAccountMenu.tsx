@@ -33,20 +33,12 @@ export interface WorkspaceAccountMenuProps {
   deferredInstallPrompt: BeforeInstallPromptLike | null;
   onInstallPwa: () => void;
   pairUrl: string;
-  recoveryCopied: boolean;
-  onCopyRecoveryLink: () => void;
   itemsCount: number;
-  exportingZip: boolean;
-  onExportZip: () => void;
   onOpenSettings: () => void;
   onOpenFeedback: () => void;
   onManageBilling: () => void;
   onOpenUpgradeModal: () => void;
   onSignOut: () => void;
-  onOpenClearFeed?: () => void;
-  onOpenDeleteAccount?: () => void;
-  externalLinkPreviews?: boolean;
-  onToggleExternalLinkPreviews?: () => void;
   workspaceTheme?: WorkspaceTheme;
   onSetTheme?: (theme: WorkspaceTheme) => void;
 }

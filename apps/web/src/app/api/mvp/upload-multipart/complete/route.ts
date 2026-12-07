@@ -1,5 +1,4 @@
-import { NextResponse } from 'next/server';
-import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
+import { mapStoreError, privateJson, withWorkspaceSession } from '@/lib/mvp/api-context';
 import {
   assertSafeBlobKey,
   completeMultipartUpload,
@@ -40,19 +39,19 @@ export async function POST(req: Request) {
           : 0;
 
       if (!blobKey || !uploadId || !kind || !encryptedMeta || chunkCount <= 0) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'Missing required multipart completion fields.' },
-          { status: 400 }
+          400
         );
       }
 
       try {
         assertSafeBlobKey(blobKey);
       } catch {
-        return NextResponse.json({ error: 'Invalid blobKey.' }, { status: 400 });
+        return privateJson({ error: 'Invalid blobKey.' }, 400);
       }
       if (!isWorkspaceOwnedBlobKey(blobKey, session.workspaceId)) {
-        return NextResponse.json({ error: 'Forbidden blob key.' }, { status: 403 });
+        return privateJson({ error: 'Forbidden blob key.' }, 403);
       }
 
       const [hasDevice, owned] = await Promise.all([
@@ -63,7 +62,7 @@ export async function POST(req: Request) {
         return mapStoreError('unauthorized');
       }
       if (!owned.ok) {
-        return NextResponse.json({ error: 'Upload session not found.' }, { status: 404 });
+        return privateJson({ error: 'Upload session not found.' }, 404);
       }
 
       try {
@@ -91,7 +90,7 @@ export async function POST(req: Request) {
           return mapStoreError(result.reason);
         }
 
-        return NextResponse.json({ item: result.item, sizeBytes: plainSizeBytes }, { status: 201 });
+        return privateJson({ item: result.item, sizeBytes: plainSizeBytes }, 201);
       } catch (err) {
         await releaseUploadQuota(session.workspaceId, blobKey).catch(() => undefined);
         throw err;

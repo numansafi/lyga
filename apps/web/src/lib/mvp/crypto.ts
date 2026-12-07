@@ -150,7 +150,8 @@ export async function decryptString(
 }
 
 /**
- * Encrypts a File in 5 MB chunks. Each chunk is framed as:
+ * Builds per-frame v2 AES-GCM AAD binding chunkIndex and totalChunks.
+ * File uploads encrypt 16 MiB frames (1 frame = 1 R2 part) framed as:
  * [4-byte uint32 BE encryptedLen][12-byte IV][AES-GCM ciphertext]
  */
 function buildFrameAad(chunkIndex: number, totalChunks: number): ArrayBuffer {

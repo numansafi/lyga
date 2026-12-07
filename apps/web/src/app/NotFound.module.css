@@ -86,8 +86,10 @@
   transition: transform 120ms ease-out, background-color 140ms ease;
 }
 
-.homeBtn:hover {
-  background-color: #7cf2df;
+@media (hover: hover) and (pointer: fine) {
+  .homeBtn:hover {
+    background-color: #7cf2df;
+  }
 }
 
 .homeBtn:active {

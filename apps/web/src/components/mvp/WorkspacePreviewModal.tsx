@@ -45,7 +45,6 @@ interface WorkspacePreviewModalProps {
   copiedImageId: string | null;
   downloadingId: string | null;
   convertingId?: string | null;
-  externalLinkPreviews: boolean;
   senderLabel?: string;
   senderDotColor?: string;
   onClose: () => void;
@@ -95,7 +94,6 @@ export function WorkspacePreviewModal({
   copiedImageId,
   downloadingId,
   convertingId = null,
-  externalLinkPreviews,
   senderLabel,
   senderDotColor,
   onClose,
@@ -468,7 +466,7 @@ export function WorkspacePreviewModal({
                       <span>Decrypting preview…</span>
                     </div>
                   ) : isLink ? (
-                    externalLinkPreviews && linkInfo?.youtubeEmbedUrl ? (
+                    linkInfo?.youtubeEmbedUrl ? (
                       <iframe
                         src={linkInfo.youtubeEmbedUrl}
                         title={previewItem.bodyText || 'YouTube preview'}

@@ -169,6 +169,7 @@ test.describe('Intent-triggered Pro upgrade moments', () => {
     const shareDialog = page.getByRole('dialog').filter({ hasText: 'Link expires after' });
     await expect(shareDialog).toBeVisible();
     await shareDialog.getByRole('button', { name: '7d' }).click();
+    await shareDialog.getByRole('button', { name: 'Upgrade to Pro' }).click();
     await expect(proDialog).toBeVisible();
     await proDialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(proDialog).toBeHidden();

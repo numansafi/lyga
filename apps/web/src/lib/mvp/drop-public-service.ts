@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server.js';
-import { createDownloadUrl, readLocalBlob, readLocalBlobRange } from './blob-store.ts';
+import { createDownloadUrl } from './blob-store.ts';
 import type { DropLinkPublicPayload, DropLinkRecord } from './constants.ts';
 import { consumeDropDownload, getPublicDropLink } from './drop-link-store.ts';
+import { serveLocalBlobResponse } from './local-blob-response.ts';
 import { decodeSignedToken, encodeSignedToken } from './session.ts';
 
 export const VALID_DROP_TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -283,66 +284,5 @@ export async function handleGetPublicDropLocalBlob(
     return targetBlob.response;
   }
 
-  const rangeHeader = req.headers.get('range');
-  if (rangeHeader) {
-    const match = /^bytes=(\d+)-(\d*)$/.exec(rangeHeader.trim());
-    if (!match) {
-      return publicDropJson({ error: 'Invalid Range header.' }, 416);
-    }
-
-    const start = Number(match[1]);
-    const end = match[2] ? Number(match[2]) : undefined;
-    if (
-      !Number.isSafeInteger(start) ||
-      (end !== undefined && (!Number.isSafeInteger(end) || end < start))
-    ) {
-      return publicDropJson({ error: 'Invalid Range header.' }, 416);
-    }
-
-    const range = await readLocalBlobRange(targetBlob.blobKey, start, end);
-    if (!range) {
-      return publicDropJson({ error: 'Not found.' }, 404);
-    }
-
-    if (start >= range.totalSize) {
-      return NextResponse.json(
-        { error: 'Requested range not satisfiable.' },
-        {
-          status: 416,
-          headers: {
-            ...PUBLIC_DROP_HEADERS,
-            'Content-Range': `bytes */${range.totalSize}`,
-          },
-        }
-      );
-    }
-
-    return new NextResponse(new Uint8Array(range.chunk), {
-      status: 206,
-      headers: {
-        ...PUBLIC_DROP_HEADERS,
-        'Content-Type': 'application/octet-stream',
-        'Content-Range': `bytes ${range.start}-${range.end}/${range.totalSize}`,
-        'Content-Length': String(range.chunk.byteLength),
-        'Accept-Ranges': 'bytes',
-        'X-Content-Type-Options': 'nosniff',
-      },
-    });
-  }
-
-  const data = await readLocalBlob(targetBlob.blobKey);
-  if (!data) {
-    return publicDropJson({ error: 'Not found.' }, 404);
-  }
-
-  return new NextResponse(new Uint8Array(data), {
-    status: 200,
-    headers: {
-      ...PUBLIC_DROP_HEADERS,
-      'Content-Type': 'application/octet-stream',
-      'Content-Disposition': 'attachment',
-      'Accept-Ranges': 'bytes',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  return serveLocalBlobResponse(req, targetBlob.blobKey, PUBLIC_DROP_HEADERS);
 }

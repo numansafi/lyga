@@ -111,7 +111,6 @@ export async function handleListDropLinks(session: SessionPayload): Promise<Next
 interface AlbumItemPayloadInput {
   itemId?: unknown;
   formatVersion?: unknown;
-  dropBlobKey?: unknown;
 }
 
 interface CreateDropSharedContext {
@@ -394,7 +393,6 @@ export async function handleCreateDropLink(
     formatVersion?: unknown;
     encryptedMeta?: unknown;
     encryptedBody?: unknown;
-    dropBlobKey?: unknown;
     maxDownloads?: unknown;
     passcodeWrappedKey?: unknown;
     albumManifest?: unknown;
