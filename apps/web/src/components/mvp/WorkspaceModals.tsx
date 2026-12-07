@@ -16,6 +16,7 @@ import {
 } from '@/lib/mvp/feed-selectors';
 import { getWorkspaceKey } from '@/lib/mvp/key-store';
 import { PLANS } from '@/lib/pricingplan';
+import { validatePasswordStrength } from '@/lib/auth-validation';
 import { trackEvent } from '@/lib/analytics';
 import { buildUpgradePromptCopy, type UpgradeContext } from '@/lib/mvp/upgrade-context';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
@@ -550,7 +551,7 @@ export function ProUpgradeModal({
         </div>
 
         <p className={styles.proAnchorNote}>
-          5 GB files, 100 GB permanent vault, 5 devices, encrypted share links, and 1-click HEIC → JPG photo conversion.
+          {PLANS.pro.maxFileLabel} files, {PLANS.pro.maxStorageLabel} permanent vault, {PLANS.pro.maxDevices} devices, full Drop Links, 1-click HEIC → JPG photo conversion, and desktop Save to Folder.
         </p>
 
         <button
@@ -650,17 +651,9 @@ export function SettingsModal({
       setPwError('Enter your current password.');
       return;
     }
-    if (password.length < 8) {
-      setPwError('Password must be at least 8 characters.');
-      return;
-    }
-    if (
-      !/[a-z]/.test(password) ||
-      !/[A-Z]/.test(password) ||
-      !/\d/.test(password) ||
-      !/[^A-Za-z0-9]/.test(password)
-    ) {
-      setPwError('Include uppercase, lowercase, a number, and a symbol.');
+    const pwStrengthError = validatePasswordStrength(password);
+    if (pwStrengthError) {
+      setPwError(pwStrengthError);
       return;
     }
     if (password === currentPassword) {

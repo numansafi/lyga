@@ -132,7 +132,7 @@ test.describe('Device Identity, Auth, QR Pairing & Shared-Device Lifecycle', () 
     const parsedQr = new URL(qrValue);
     await phonePage.goto(`${parsedQr.pathname}${parsedQr.search}${parsedQr.hash}`);
     await phonePage.getByRole('button', { name: /Already paired\? Unlock/i }).click();
-    await expect(phonePage.getByText('Browser unlocked')).toBeVisible();
+    await expect(phonePage.getByText('Device unlocked')).toBeVisible();
 
     await expect(desktopPage).toHaveURL(/\/app$/, { timeout: 15_000 });
     await expect(desktopPage.getByText(phoneNote)).toBeVisible({ timeout: 10_000 });
@@ -257,7 +257,7 @@ test.describe('Device Identity, Auth, QR Pairing & Shared-Device Lifecycle', () 
     const parsed = new URL(qrUrl);
     await page1.goto(`${parsed.pathname}${parsed.search}${parsed.hash}`);
     await page1.getByRole('button', { name: 'Approve & Unlock' }).click();
-    await expect(page1.getByText('Browser unlocked')).toBeVisible();
+    await expect(page1.getByText('Device unlocked')).toBeVisible();
     await page1.getByRole('link', { name: 'Go to My Lyga' }).click();
 
     await expect(page2).toHaveURL(/\/app$/, { timeout: 15_000 });

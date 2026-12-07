@@ -5,6 +5,7 @@ import {
   checkRateLimit,
   isAuthWorkspaceMatch,
   mapStoreError,
+  privateJson,
   resolveClientInstanceIds,
   setClientIdCookie,
   setSessionCookie,
@@ -85,5 +86,17 @@ describe('mvp api-context', () => {
     assert.equal(checkRateLimit(req, 'test-bucket', 2, 60_000), true);
     assert.equal(checkRateLimit(req, 'test-bucket', 2, 60_000), true);
     assert.equal(checkRateLimit(req, 'test-bucket', 2, 60_000), false);
+  });
+
+  it('emits Cache-Control: private, no-store on privateJson and mapStoreError', async () => {
+    const res = privateJson({ ok: true }, 201, { 'X-Custom': 'yes' });
+    assert.equal(res.status, 201);
+    assert.equal(res.headers.get('cache-control'), 'private, no-store');
+    assert.equal(res.headers.get('x-custom'), 'yes');
+    assert.deepEqual(await res.json(), { ok: true });
+
+    const errRes = mapStoreError('unauthorized');
+    assert.equal(errRes.status, 401);
+    assert.equal(errRes.headers.get('cache-control'), 'private, no-store');
   });
 });

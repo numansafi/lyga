@@ -1,3 +1,5 @@
+> **Historical Pre-Build Spec:** Superseded by live implementation — see apps/web/src/lib/pricingplan.ts and development.md for current limits and architecture.
+
 # Step 2: Core Loop and MVP Scope
 
 ## 1. The Single Core Loop

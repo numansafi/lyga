@@ -1,3 +1,5 @@
+> **Historical Pre-Build Spec:** Superseded by live implementation — see apps/web/src/lib/pricingplan.ts and development.md for current limits and architecture.
+
 # Step 1: Problem, Target User, and 48-Hour Validation
 
 ## 1. Who We Are Building For

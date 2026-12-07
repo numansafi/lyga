@@ -1,5 +1,10 @@
-import { after, NextResponse } from 'next/server';
-import { isAuthWorkspaceMatch, mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
+import { after } from 'next/server';
+import {
+  isAuthWorkspaceMatch,
+  mapStoreError,
+  privateJson,
+  withWorkspaceSession,
+} from '@/lib/mvp/api-context';
 import { getWorkspaceState } from '@/lib/mvp/workspace-store';
 import { getAppWorkspaceUrl, getStripeClient } from '@/lib/stripe';
 
@@ -10,9 +15,9 @@ export async function POST(req: Request) {
     async ({ session, auth }) => {
       const stripe = getStripeClient();
       if (!stripe) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'Stripe billing is not configured yet.' },
-          { status: 503 }
+          503
         );
       }
 
@@ -23,9 +28,9 @@ export async function POST(req: Request) {
 
       const customerId = state.workspace.stripe_customer_id;
       if (!customerId) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'No active Stripe customer found for this workspace.' },
-          { status: 400 }
+          400
         );
       }
 
@@ -34,7 +39,7 @@ export async function POST(req: Request) {
         return_url: getAppWorkspaceUrl(req),
       });
 
-      return NextResponse.json({ url: portal.url });
+      return privateJson({ url: portal.url });
     }
   );
 }

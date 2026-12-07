@@ -1,5 +1,4 @@
-import { NextResponse } from 'next/server';
-import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
+import { mapStoreError, privateJson, withWorkspaceSession } from '@/lib/mvp/api-context';
 import {
   assertSafeBlobKey,
   deleteBlob,
@@ -37,7 +36,7 @@ export async function POST(req: Request) {
       typeof body.encryptedMeta !== 'string' ||
       !body.encryptedMeta
     ) {
-      return NextResponse.json({ error: 'Invalid feed item payload.' }, { status: 400 });
+      return privateJson({ error: 'Invalid feed item payload.' }, 400);
     }
 
     const blobKey = typeof body.blobKey === 'string' && body.blobKey ? body.blobKey : null;
@@ -45,10 +44,10 @@ export async function POST(req: Request) {
       try {
         assertSafeBlobKey(blobKey);
       } catch {
-        return NextResponse.json({ error: 'Invalid blob key.' }, { status: 400 });
+        return privateJson({ error: 'Invalid blob key.' }, 400);
       }
       if (!isWorkspaceOwnedBlobKey(blobKey, session.workspaceId)) {
-        return NextResponse.json({ error: 'Forbidden blob key.' }, { status: 403 });
+        return privateJson({ error: 'Forbidden blob key.' }, 403);
       }
     }
 
@@ -83,7 +82,7 @@ export async function POST(req: Request) {
         if (quota.usedBytes + sizeBytes > quota.workspace.storage_limit_bytes) {
           return mapStoreError('storage_full');
         }
-        return NextResponse.json({ error: 'Uploaded blob not found.' }, { status: 400 });
+        return privateJson({ error: 'Uploaded blob not found.' }, 400);
       }
     }
 
@@ -105,7 +104,7 @@ export async function POST(req: Request) {
       return mapStoreError(result.reason);
     }
 
-    return NextResponse.json({ ok: true, item: result.item });
+    return privateJson({ ok: true, item: result.item });
   });
 }
 
@@ -117,7 +116,7 @@ export async function DELETE(req: Request) {
       if (!cleared) {
         return mapStoreError('unauthorized');
       }
-      return NextResponse.json({ ok: true });
+      return privateJson({ ok: true });
     }
 
     const id = url.searchParams.get('id') ?? '';
@@ -127,10 +126,10 @@ export async function DELETE(req: Request) {
         ? body.ids.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 200)
         : [];
       if (ids.length === 0) {
-        return NextResponse.json({ error: 'Item ID is required.' }, { status: 400 });
+        return privateJson({ error: 'Item ID is required.' }, 400);
       }
       const deletedCount = await removeFeedItemsBatch(session.workspaceId, session.deviceId, ids);
-      return NextResponse.json({ ok: true, deletedCount });
+      return privateJson({ ok: true, deletedCount });
     }
 
     const deleted = await removeFeedItem(session.workspaceId, session.deviceId, id);
@@ -138,7 +137,7 @@ export async function DELETE(req: Request) {
       return mapStoreError('not_found', { not_found: 'Item not found.' });
     }
 
-    return NextResponse.json({ ok: true });
+    return privateJson({ ok: true });
   });
 }
 
@@ -160,7 +159,7 @@ export async function PATCH(req: Request) {
       typeof body.encryptedMeta !== 'string' ||
       !body.encryptedMeta
     ) {
-      return NextResponse.json({ error: 'Invalid update payload.' }, { status: 400 });
+      return privateJson({ error: 'Invalid update payload.' }, 400);
     }
 
     const updated = await updateFeedItem({
@@ -176,6 +175,6 @@ export async function PATCH(req: Request) {
       return mapStoreError('not_found', { not_found: 'Item not found.' });
     }
 
-    return NextResponse.json({ ok: true, item: updated });
+    return privateJson({ ok: true, item: updated });
   });
 }

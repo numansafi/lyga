@@ -1,9 +1,9 @@
 import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
 import { PLANS } from '@/lib/pricingplan';
 import {
   checkRateLimit,
   CLIENT_ID_COOKIE_NAME,
+  privateJson,
   resolveClientInstanceIds,
   setClientIdCookie,
   setSessionCookie,
@@ -18,23 +18,23 @@ import { pairDeviceByCode } from '@/lib/mvp/workspace-store';
 
 export async function POST(req: Request) {
   if (!checkRateLimit(req, 'qr-login', 20, 60_000)) {
-    return NextResponse.json({ error: 'Too many QR requests. Try again shortly.' }, { status: 429 });
+    return privateJson({ error: 'Too many QR requests. Try again shortly.' }, 429);
   }
   try {
     const challenge = await createQrLoginChallenge();
-    return NextResponse.json(challenge);
+    return privateJson(challenge);
   } catch (err) {
     console.error('[mvp qr-login POST]', err);
-    return NextResponse.json(
+    return privateJson(
       { error: 'Unable to create QR session.' },
-      { status: 500 }
+      500
     );
   }
 }
 
 export async function GET(req: Request) {
   if (!checkRateLimit(req, 'qr-login-poll', 60, 60_000)) {
-    return NextResponse.json({ status: 'error', error: 'Too many requests.' }, { status: 429 });
+    return privateJson({ status: 'error', error: 'Too many requests.' }, 429);
   }
   const url = new URL(req.url);
   const id = url.searchParams.get('id')?.trim() ?? '';
@@ -43,13 +43,13 @@ export async function GET(req: Request) {
   const deviceId = url.searchParams.get('deviceId')?.trim() || undefined;
 
   if (!id || !secret) {
-    return NextResponse.json({ status: 'expired' }, { status: 400 });
+    return privateJson({ status: 'expired' }, 400);
   }
 
   try {
     const state = await pollQrLoginChallenge(id, secret);
     if (state.status !== 'approved') {
-      return NextResponse.json(state);
+      return privateJson(state);
     }
 
     const cookieStore = await cookies();
@@ -65,7 +65,7 @@ export async function GET(req: Request) {
       candidateIds.length > 0 ? candidateIds : [assignedClientId]
     );
     if (!paired.ok) {
-      return NextResponse.json(
+      return privateJson(
         {
           status: 'error',
           code: paired.reason,
@@ -74,11 +74,11 @@ export async function GET(req: Request) {
               ? `Free plan is limited to ${PLANS.free.maxDevices} paired devices. Disconnect one in Devices, or sign in with your email.`
               : 'Workspace not found.',
         },
-        { status: paired.reason === 'device_limit' ? 403 : 404 }
+        paired.reason === 'device_limit' ? 403 : 404
       );
     }
 
-    const res = NextResponse.json({
+    const res = privateJson({
       status: 'approved',
       workspaceId: paired.workspace.id,
       deviceId: paired.device.id,
@@ -126,12 +126,12 @@ export async function GET(req: Request) {
     return res;
   } catch (err) {
     console.error('[mvp qr-login GET]', err);
-    return NextResponse.json(
+    return privateJson(
       {
         status: 'error',
         error: 'Unable to complete QR pairing.',
       },
-      { status: 500 }
+      500
     );
   }
 }

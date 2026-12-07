@@ -1,5 +1,4 @@
-import { NextResponse } from 'next/server';
-import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
+import { mapStoreError, privateJson, withWorkspaceSession } from '@/lib/mvp/api-context';
 import { abortMultipartUpload, assertSafeBlobKey } from '@/lib/mvp/blob-store';
 import {
   releaseUploadQuota,
@@ -21,16 +20,16 @@ export async function POST(req: Request) {
       const uploadId = typeof body?.uploadId === 'string' ? body.uploadId : '';
 
       if (!blobKey || !uploadId) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'blobKey and uploadId are required.' },
-          { status: 400 }
+          400
         );
       }
 
       try {
         assertSafeBlobKey(blobKey);
       } catch {
-        return NextResponse.json({ error: 'Invalid blobKey.' }, { status: 400 });
+        return privateJson({ error: 'Invalid blobKey.' }, 400);
       }
 
       const [hasDevice, owned] = await Promise.all([
@@ -41,13 +40,13 @@ export async function POST(req: Request) {
         return mapStoreError('unauthorized');
       }
       if (!owned.ok) {
-        return NextResponse.json({ error: 'Upload session not found.' }, { status: 404 });
+        return privateJson({ error: 'Upload session not found.' }, 404);
       }
 
       await abortMultipartUpload(blobKey, uploadId).catch(() => undefined);
       await releaseUploadQuota(session.workspaceId, blobKey);
 
-      return NextResponse.json({ ok: true });
+      return privateJson({ ok: true });
     }
   );
 }

@@ -11,7 +11,6 @@ import {
 } from 'react';
 import type { FeedItemRecord } from '@/lib/mvp/constants';
 import type { DecryptedItemMeta } from '@/lib/mvp/crypto';
-import { downloadV2Streamed } from '@/lib/mvp/multipart-client';
 import {
   getLinkPreviewInfo,
   getPreviewKind,
@@ -52,7 +51,6 @@ interface UseWorkspacePreviewArgs {
   items: DecryptedFeedItem[];
   cryptoKey: CryptoKey | null;
   hkdfKey: CryptoKey | null;
-  externalLinkPreviews: boolean;
   setErrorMsg: Dispatch<SetStateAction<string | null>>;
 }
 
@@ -92,7 +90,6 @@ export function useWorkspacePreview({
   items,
   cryptoKey,
   hkdfKey,
-  externalLinkPreviews,
   setErrorMsg,
 }: UseWorkspacePreviewArgs) {
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
@@ -171,15 +168,7 @@ export function useWorkspacePreview({
       if (!cryptoKey) return null;
       const resolveDownloadUrl = (forceRefresh = false) =>
         downloadUrlBatchCacheRef.current!.resolve(item.raw.id, forceRefresh);
-      if (item.meta.formatVersion === 2 && hkdfKey && item.raw.blob_key) {
-        const res = await downloadV2Streamed(hkdfKey, item, {
-          saveToDisk: false,
-          resolveDownloadUrl,
-          signal,
-        });
-        return res.streamedToDisk ? null : res.blob;
-      }
-      return fetchPlainBlobWithKey(cryptoKey, item, undefined, { resolveDownloadUrl, signal });
+      return fetchPlainBlobWithKey(item, hkdfKey, { resolveDownloadUrl, signal });
     },
     [cryptoKey, hkdfKey]
   );
@@ -583,12 +572,12 @@ export function useWorkspacePreview({
         if (it.raw.kind === 'media' || it.raw.kind === 'file') {
           return getPreviewKind(it) !== null;
         }
-        if (externalLinkPreviews && it.raw.kind === 'link' && it.bodyText) {
+        if (it.raw.kind === 'link' && it.bodyText) {
           return Boolean(getLinkPreviewInfo(it.bodyText)?.youtubeEmbedUrl);
         }
         return false;
       }),
-    [externalLinkPreviews, items]
+    [items]
   );
 
   const previewableItemsRef = useRef(previewableItems);

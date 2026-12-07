@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
-import { after, NextResponse } from 'next/server';
-import { isAuthWorkspaceMatch, mapStoreError } from '@/lib/mvp/api-context';
+import { after } from 'next/server';
+import { isAuthWorkspaceMatch, mapStoreError, privateJson } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
 import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import {
@@ -22,24 +22,24 @@ export async function POST(req: Request) {
     const session = decodeSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
     const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
     if (!session && !auth) {
-      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+      return privateJson({ error: 'Unauthorized.' }, 401);
     }
 
     if (session && auth) {
       const ownerUserId = await getWorkspaceOwnerUserId(session.workspaceId);
       if (ownerUserId !== undefined && !isAuthWorkspaceMatch(ownerUserId, auth)) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'Session does not match signed-in account.', code: 'session_mismatch' },
-          { status: 401 }
+          401
         );
       }
     }
 
     const stripe = getStripeClient();
     if (!stripe) {
-      return NextResponse.json(
+      return privateJson(
         { error: 'Stripe billing is not configured yet.' },
-        { status: 503 }
+        503
       );
     }
 
@@ -51,9 +51,9 @@ export async function POST(req: Request) {
 
     const priceId = getStripePriceId(interval);
     if (!priceId) {
-      return NextResponse.json(
+      return privateJson(
         { error: `Missing Stripe price ID for ${interval} billing.` },
-        { status: 503 }
+        503
       );
     }
 
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
         customer: workspace.stripe_customer_id,
         return_url: getAppWorkspaceUrl(req),
       });
-      return NextResponse.json({ url: portal.url });
+      return privateJson({ url: portal.url });
     }
 
     let customerId = workspace.stripe_customer_id ?? undefined;
@@ -120,15 +120,15 @@ export async function POST(req: Request) {
     });
 
     if (!checkout.url) {
-      return NextResponse.json(
+      return privateJson(
         { error: 'Stripe did not return a checkout URL.' },
-        { status: 500 }
+        500
       );
     }
 
-    return NextResponse.json({ url: checkout.url });
+    return privateJson({ url: checkout.url });
   } catch (err) {
     console.error('[billing checkout POST]', err);
-    return NextResponse.json({ error: 'Unable to start checkout.' }, { status: 500 });
+    return privateJson({ error: 'Unable to start checkout.' }, 500);
   }
 }
