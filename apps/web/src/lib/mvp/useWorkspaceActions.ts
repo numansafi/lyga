@@ -837,28 +837,6 @@ export function useWorkspaceActions({
     }
   };
 
-  const handleRevokeDropLink = async (dropLinkId: string) => {
-    setErrorMsg(null);
-    const target = dropLinks.find((d) => d.id === dropLinkId);
-    try {
-      const res = await workspaceFetch(`/api/mvp/drop-links/${encodeURIComponent(dropLinkId)}`, {
-        method: 'DELETE',
-      });
-      if (!res.ok && res.status !== 404) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        setErrorMsg(err?.error ?? 'Unable to revoke drop link.');
-        return;
-      }
-      setDropLinks?.((curr) => curr.filter((d) => d.id !== dropLinkId));
-      if (target) {
-        await deleteLocalDropKey(target.token).catch(() => undefined);
-      }
-      notifyPeers?.();
-    } catch {
-      setErrorMsg('Unable to revoke drop link.');
-    }
-  };
-
   return {
     handleStartCheckout,
     handleManageBilling,
@@ -880,6 +858,5 @@ export function useWorkspaceActions({
     handleUndoDelete,
     handleUnlockWithLink,
     handleRemoveDevice,
-    handleRevokeDropLink,
   };
 }

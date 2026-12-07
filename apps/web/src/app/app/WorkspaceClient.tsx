@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import dynamic from 'next/dynamic';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, Info, Lock, Search, Trash2, UploadCloud, X } from 'lucide-react';
 
@@ -21,8 +12,6 @@ import {
   type DropLinkSummary,
   type WorkspaceRecord,
 } from '@/lib/mvp/constants';
-import { resolveShareUrlForActiveDropLink } from '@/lib/mvp/drop-client';
-import { MAX_DROP_ALBUM_ITEMS } from '@/lib/mvp/drop-policy';
 import {
   detectDeviceName,
   getOrCreateBrowserInstanceId,
@@ -40,6 +29,7 @@ import {
 } from '@/lib/mvp/feed-selectors';
 import { useWorkspaceActions } from '@/lib/mvp/useWorkspaceActions';
 import { useWorkspaceComposerActions } from '@/lib/mvp/useWorkspaceComposerActions';
+import { useWorkspaceDropLinks } from '@/lib/mvp/useWorkspaceDropLinks';
 import { useWorkspacePreview } from '@/lib/mvp/useWorkspacePreview';
 import { useFolderAutoSave } from '@/lib/mvp/useFolderAutoSave';
 import { clearFolderSyncStorage } from '@/lib/mvp/folder-sync-store';
@@ -65,6 +55,7 @@ import { WorkspaceComposer } from '@/components/mvp/WorkspaceComposer';
 import { WorkspaceHeader } from '@/components/mvp/WorkspaceHeader';
 import { WorkspaceAccountMenu, WorkspaceRailPanel } from '@/components/mvp/WorkspaceRailPanel';
 import { WorkspaceStream } from '@/components/mvp/WorkspaceStream';
+import { ProUpgradeModal, WorkspaceModalsHost } from '@/components/mvp/WorkspaceModalsHost';
 import type { UpgradeContext } from '@/lib/mvp/upgrade-context';
 import {
   WORKSPACE_THEME_STORAGE_KEY,
@@ -77,43 +68,6 @@ import {
   WorkspaceKeyUnlockBanner,
 } from './WorkspaceKeyBanners';
 import styles from './Workspace.module.css';
-
-const WorkspacePreviewModal = dynamic(
-  () => import('@/components/mvp/WorkspacePreviewModal').then((m) => m.WorkspacePreviewModal),
-  { ssr: false }
-);
-const FeedbackModal = dynamic(
-  () => import('@/components/mvp/WorkspaceModals').then((m) => m.FeedbackModal),
-  { ssr: false }
-);
-const ClearFeedModal = dynamic(
-  () => import('@/components/mvp/WorkspaceModals').then((m) => m.ClearFeedModal),
-  { ssr: false }
-);
-const ExportZipModal = dynamic(
-  () => import('@/components/mvp/WorkspaceModals').then((m) => m.ExportZipModal),
-  { ssr: false }
-);
-const DeleteAccountModal = dynamic(
-  () => import('@/components/mvp/WorkspaceModals').then((m) => m.DeleteAccountModal),
-  { ssr: false }
-);
-const ProUpgradeModal = dynamic(
-  () => import('@/components/mvp/WorkspaceModals').then((m) => m.ProUpgradeModal),
-  { ssr: false }
-);
-const EditItemModal = dynamic(
-  () => import('@/components/mvp/WorkspaceModals').then((m) => m.EditItemModal),
-  { ssr: false }
-);
-const SettingsModal = dynamic(
-  () => import('@/components/mvp/WorkspaceModals').then((m) => m.SettingsModal),
-  { ssr: false }
-);
-const CreateDropLinkModal = dynamic(
-  () => import('@/components/mvp/CreateDropLinkModal').then((m) => m.CreateDropLinkModal),
-  { ssr: false }
-);
 
 interface WorkspaceClientProps {
   initialPayload?: InitialWorkspacePayload | null;
@@ -256,9 +210,31 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     setUpgradeContext(ctx);
     setUpgradeModalOpen(true);
   }, []);
-  const [dropLinks, setDropLinks] = useState<DropLinkSummary[]>([]);
-  const [shareItemTarget, setShareItemTarget] = useState<DecryptedFeedItem | null>(null);
-  const [shareAlbumTarget, setShareAlbumTarget] = useState<DecryptedFeedItem[] | null>(null);
+  const notifyPeersRef = useRef<() => void>(() => {});
+  const notifyPeersStable = useCallback(() => notifyPeersRef.current(), []);
+  const {
+    dropLinks,
+    setDropLinks,
+    shareItemTarget,
+    setShareItemTarget,
+    shareAlbumTarget,
+    setShareAlbumTarget,
+    loadDropLinks,
+    activeDropLinkItemIds,
+    activeShareItemDropLinks,
+    handleShareItem,
+    handleShareAlbum,
+    handleRevokeDropLink,
+    onCopyDropLink,
+  } = useWorkspaceDropLinks({
+    workspacePlan: workspace?.plan,
+    hkdfKey,
+    items,
+    openProUpgrade,
+    setErrorMsg,
+    setInfoMsg,
+    notifyPeers: notifyPeersStable,
+  });
   const [allSearchOpen, setAllSearchOpen] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const allSearchInputRef = useRef<HTMLInputElement>(null);
@@ -319,19 +295,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const inFlightDeleteIdsRef = useRef<Set<string>>(new Set());
 
-  const loadDropLinks = useCallback(async () => {
-    try {
-      const res = await workspaceFetch('/api/mvp/drop-links', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = (await res.json()) as { dropLinks?: DropLinkSummary[] };
-      if (Array.isArray(data.dropLinks)) {
-        setDropLinks(data.dropLinks);
-      }
-    } catch {
-      // ignore transient network errors
-    }
-  }, []);
-
   const { loadWorkspace, notifyPeers, markLocalMutation, isSyncing } = useWorkspaceSync({
     router,
     workspaceId,
@@ -356,6 +319,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     inFlightDeleteIdsRef,
     onWorkspaceHydrated: loadDropLinks,
   });
+  notifyPeersRef.current = notifyPeers;
 
   useEffect(() => {
     if (!workspaceId) return;
@@ -803,7 +767,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleUndoDelete,
     handleUnlockWithLink,
     handleRemoveDevice,
-    handleRevokeDropLink,
   } = useWorkspaceActions({
     router,
     workspace,
@@ -912,7 +875,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleClearCategory,
     handleDelete,
     handleRemoveDevice,
-    handleRevokeDropLink,
   });
   latestActionsRef.current = {
     handleInstallPwa,
@@ -927,78 +889,9 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     handleClearCategory,
     handleDelete,
     handleRemoveDevice,
-    handleRevokeDropLink,
   };
 
-  const activeDropLinkItemIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const d of dropLinks) {
-      if (d.itemId) set.add(d.itemId);
-      for (const id of d.itemIds ?? []) set.add(id);
-    }
-    return set;
-  }, [dropLinks]);
-
-  const activeShareItemDropLinks = useMemo(
-    () => (shareItemTarget ? dropLinks.filter((dl) => dl.itemId === shareItemTarget.raw.id) : []),
-    [dropLinks, shareItemTarget]
-  );
-
-  const handleShareItem = useCallback(
-    (item: DecryptedFeedItem) => {
-      const sizeBytes =
-        item.raw.kind === 'media' || item.raw.kind === 'file'
-          ? (item.meta.sizeBytes ?? item.raw.size_bytes ?? 0)
-          : 0;
-      if (workspace?.plan !== 'pro' && sizeBytes > PLANS.free.maxFileBytes) {
-        openProUpgrade({
-          reason: 'drop_link',
-          proReason: 'free_size_cap',
-          fileName: item.meta.fileName || item.meta.title,
-        });
-        return;
-      }
-      setShareAlbumTarget(null);
-      setShareItemTarget(item);
-    },
-    [openProUpgrade, workspace?.plan]
-  );
-
-  const onRevokeDropLink = useCallback(
-    (dropLinkId: string) => latestActionsRef.current.handleRevokeDropLink(dropLinkId),
-    []
-  );
-
-  const onCopyDropLink = useCallback(
-    async (dropLink: DropLinkSummary): Promise<boolean> => {
-      const matchedItem = dropLink.itemId
-        ? items.find((it) => it.raw.id === dropLink.itemId)
-        : undefined;
-      const url = await resolveShareUrlForActiveDropLink({
-        dropLink,
-        item: matchedItem,
-        hkdfKey,
-      }).catch(() => null);
-      if (!url) {
-        setInfoMsg(
-          'This link key is on the device that created it — create a new link to share from here.'
-        );
-        return false;
-      }
-      if (!navigator.clipboard?.writeText) {
-        setErrorMsg('Clipboard access is unavailable in this browser.');
-        return false;
-      }
-      try {
-        await navigator.clipboard.writeText(url);
-        return true;
-      } catch {
-        setErrorMsg('Unable to copy to clipboard.');
-        return false;
-      }
-    },
-    [hkdfKey, items]
-  );
+  const onRevokeDropLink = handleRevokeDropLink;
 
   const onCopyItemText = useCallback(
     (id: string, value: string) => {
@@ -1294,27 +1187,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const onBulkShareAlbumItems = useCallback(() => {
     const selectedSet = new Set(selectedIds);
     const chosen = items.filter((it) => selectedSet.has(it.raw.id));
-    if (chosen.length === 0) return;
-    if (chosen.length === 1) {
-      setShareAlbumTarget(null);
-      setShareItemTarget(chosen[0]);
-      return;
-    }
-    if (workspace?.plan !== 'pro') {
-      openProUpgrade({
-        reason: 'drop_link',
-        proReason: 'free_album',
-        itemCount: chosen.length,
-      });
-      return;
-    }
-    if (chosen.length > MAX_DROP_ALBUM_ITEMS) {
-      setInfoMsg(`Albums support up to ${MAX_DROP_ALBUM_ITEMS} items per link.`);
-      return;
-    }
-    setShareItemTarget(null);
-    setShareAlbumTarget(chosen);
-  }, [items, openProUpgrade, selectedIds, workspace?.plan]);
+    handleShareAlbum(chosen);
+  }, [handleShareAlbum, items, selectedIds]);
 
   const categorySlice = useMemo(
     () => ({
@@ -1943,133 +1817,93 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
       <WorkspaceRailPanel />
 
-      {settingsModalOpen && (
-        <SettingsModal
-          opened={settingsModalOpen}
-          onClose={() => setSettingsModalOpen(false)}
-          userEmail={userEmail}
-          workspacePlan={workspace?.plan}
-          storageSummary={storageSummary}
-          workspaceId={workspace?.id}
-          pairUrl={pairUrl}
-          recoveryCopied={recoveryCopied}
-          recoveryBackedUp={recoveryBackedUp}
-          onCopyRecoveryLink={handleCopyRecoveryLink}
-          itemsCount={summaryItems.length}
-          exportingZip={exportingZip}
-          onExportZip={() => {
-            setSettingsModalOpen(false);
-            setExportZipOpen(true);
-          }}
-          onOpenClearFeed={() => setClearFeedOpen(true)}
-          onOpenDeleteAccount={() => setDeleteAccountOpen(true)}
-        />
-      )}
-
-      {feedbackOpen && (
-        <FeedbackModal
-          opened={feedbackOpen}
-          submitting={feedbackSubmitting}
-          onClose={() => setFeedbackOpen(false)}
-          onSubmit={(cat, msg, files) => handleSubmitFeedback(cat, msg, files)}
-        />
-      )}
-
-      {clearFeedOpen && (
-        <ClearFeedModal
-          opened={clearFeedOpen}
-          itemCount={items.length}
-          clearing={clearingFeed}
-          onClose={() => setClearFeedOpen(false)}
-          onConfirm={() => void handleClearFeed()}
-        />
-      )}
-
-      {exportZipOpen && (
-        <ExportZipModal
-          opened={exportZipOpen}
-          items={items}
-          exporting={exportingZip}
-          isPro={workspace?.plan === 'pro'}
-          onRequirePro={() => {
-            setExportZipOpen(false);
-            openProUpgrade({ reason: 'heic_convert' });
-          }}
-          onClose={() => setExportZipOpen(false)}
-          onExport={(selectedItems, options) =>
-            latestActionsRef.current.handleExportZip(selectedItems, options)
+      <WorkspaceModalsHost
+        settingsModalOpen={settingsModalOpen}
+        onCloseSettings={() => setSettingsModalOpen(false)}
+        userEmail={userEmail}
+        workspacePlan={workspace?.plan}
+        storageSummary={storageSummary}
+        workspaceId={workspace?.id}
+        pairUrl={pairUrl}
+        recoveryCopied={recoveryCopied}
+        recoveryBackedUp={recoveryBackedUp}
+        onCopyRecoveryLink={handleCopyRecoveryLink}
+        itemsCount={summaryItems.length}
+        exportingZip={exportingZip}
+        onExportZipFromSettings={() => {
+          setSettingsModalOpen(false);
+          setExportZipOpen(true);
+        }}
+        onOpenClearFeed={() => setClearFeedOpen(true)}
+        onOpenDeleteAccount={() => setDeleteAccountOpen(true)}
+        feedbackOpen={feedbackOpen}
+        feedbackSubmitting={feedbackSubmitting}
+        onCloseFeedback={() => setFeedbackOpen(false)}
+        onSubmitFeedback={(cat, msg, files) => handleSubmitFeedback(cat, msg, files)}
+        clearFeedOpen={clearFeedOpen}
+        clearingFeed={clearingFeed}
+        onCloseClearFeed={() => setClearFeedOpen(false)}
+        onConfirmClearFeed={() => void handleClearFeed()}
+        exportZipOpen={exportZipOpen}
+        items={items}
+        onRequireProHeic={() => {
+          setExportZipOpen(false);
+          openProUpgrade({ reason: 'heic_convert' });
+        }}
+        onCloseExportZip={() => setExportZipOpen(false)}
+        onExportZip={(selectedItems, options) =>
+          latestActionsRef.current.handleExportZip(selectedItems, options)
+        }
+        deleteAccountOpen={deleteAccountOpen}
+        deletingAccount={deletingAccount}
+        onCloseDeleteAccount={() => setDeleteAccountOpen(false)}
+        onConfirmDeleteAccount={() => void handleDeleteAccount()}
+        upgradeModalOpen={upgradeModalOpen}
+        upgradeContext={upgradeContext}
+        onCloseUpgrade={() => {
+          setUpgradeModalOpen(false);
+          setUpgradeContext(null);
+        }}
+        onStartCheckout={(interval) => void handleStartCheckout(interval)}
+        shareItemTarget={shareItemTarget}
+        shareAlbumTarget={shareAlbumTarget}
+        activeShareItemDropLinks={activeShareItemDropLinks}
+        dropLinks={dropLinks}
+        cryptoKey={cryptoKey}
+        hkdfKey={hkdfKey}
+        onCloseShareModal={() => {
+          setShareItemTarget(null);
+          setShareAlbumTarget(null);
+        }}
+        onDropLinkCreated={(dropLink) => {
+          setDropLinks((curr) => [dropLink, ...curr.filter((d) => d.id !== dropLink.id)]);
+          if (shareAlbumTarget) {
+            setSelectedIds([]);
           }
-        />
-      )}
-
-      {deleteAccountOpen && (
-        <DeleteAccountModal
-          opened={deleteAccountOpen}
-          deleting={deletingAccount}
-          onClose={() => setDeleteAccountOpen(false)}
-          onConfirm={() => void handleDeleteAccount()}
-        />
-      )}
-
-      {upgradeModalOpen && (
-        <ProUpgradeModal
-          opened={upgradeModalOpen}
-          context={upgradeContext}
-          onClose={() => {
-            setUpgradeModalOpen(false);
-            setUpgradeContext(null);
-          }}
-          onContinue={(interval) => void handleStartCheckout(interval)}
-        />
-      )}
-
-      {(shareItemTarget || shareAlbumTarget) && (
-        <CreateDropLinkModal
-          opened={Boolean(shareItemTarget || shareAlbumTarget)}
-          plan={workspace?.plan === 'pro' ? 'pro' : 'free'}
-          item={shareItemTarget}
-          albumItems={shareAlbumTarget}
-          activeDropLinks={activeShareItemDropLinks}
-          allActiveDropLinks={dropLinks}
-          cryptoKey={cryptoKey}
-          hkdfKey={hkdfKey}
-          onClose={() => {
-            setShareItemTarget(null);
-            setShareAlbumTarget(null);
-          }}
-          onCreated={(dropLink) => {
-            setDropLinks((curr) => [dropLink, ...curr.filter((d) => d.id !== dropLink.id)]);
-            if (shareAlbumTarget) {
-              setSelectedIds([]);
-            }
-            notifyPeers();
-          }}
-          onUpdated={(dropLink) => {
-            setDropLinks((curr) =>
-              curr.map((d) => (d.id === dropLink.id ? dropLink : d))
-            );
-            notifyPeers();
-          }}
-          onRevoke={onRevokeDropLink}
-          onRequirePro={(proReason) => {
-            const singleItem = shareItemTarget;
-            const album = shareAlbumTarget;
-            setShareItemTarget(null);
-            setShareAlbumTarget(null);
-            openProUpgrade({
-              reason: 'drop_link',
-              ...(proReason ? { proReason } : {}),
-              ...(album
-                ? { itemCount: album.length }
-                : singleItem
-                  ? { fileName: singleItem.meta.fileName || singleItem.meta.title }
-                  : {}),
-            });
-          }}
-        />
-      )}
-
-      <WorkspacePreviewModal
+          notifyPeers();
+        }}
+        onDropLinkUpdated={(dropLink) => {
+          setDropLinks((curr) =>
+            curr.map((d) => (d.id === dropLink.id ? dropLink : d))
+          );
+          notifyPeers();
+        }}
+        onRevokeDropLink={onRevokeDropLink}
+        onRequireProDropLink={(proReason) => {
+          const singleItem = shareItemTarget;
+          const album = shareAlbumTarget;
+          setShareItemTarget(null);
+          setShareAlbumTarget(null);
+          openProUpgrade({
+            reason: 'drop_link',
+            ...(proReason ? { proReason } : {}),
+            ...(album
+              ? { itemCount: album.length }
+              : singleItem
+                ? { fileName: singleItem.meta.fileName || singleItem.meta.title }
+                : {}),
+          });
+        }}
         previewItem={previewItem}
         previewText={previewText}
         previewLoading={previewLoading}
@@ -2091,11 +1925,11 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         copiedImageId={copiedImageId}
         downloadingId={downloadingId}
         convertingId={convertingId}
-        onClose={() => {
+        onClosePreview={() => {
           setPreviewItem(null);
           setPreviewText(null);
         }}
-        onStep={stepPreview}
+        onStepPreview={stepPreview}
         onCopyImage={(item) => void handleCopyImage(item)}
         onDownload={(item) => void handleDownload(item)}
         folderName={
@@ -2113,21 +1947,15 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           }
           void handleDownloadAsJpg(item);
         }}
-        onShare={(item) => {
+        onShareFromPreview={(item) => {
           handleShareItem(item);
         }}
         onRetryStream={(item) => void retryVideoStream(item)}
+        editingItem={editingItem}
+        savingEdit={savingEdit}
+        onCloseEditItem={() => setEditingItem(null)}
+        onSaveEdit={(draft) => void handleSaveEdit(draft)}
       />
-
-      {editingItem && (
-        <EditItemModal
-          opened={Boolean(editingItem)}
-          initialText={editingItem.bodyText ?? ''}
-          saving={savingEdit}
-          onClose={() => setEditingItem(null)}
-          onSave={(draft) => void handleSaveEdit(draft)}
-        />
-      )}
       </div>
     </WorkspaceStoreProvider>
   );

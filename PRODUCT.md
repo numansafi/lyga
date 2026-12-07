@@ -35,8 +35,8 @@ Lyga ("DM yourself the important stuff") turns cross-device file transfer and pe
 ## Capabilities and Constraints
 
 - **Plan limits (confirmed):**
-  - **Starter (Free):** £0/mo, 250 MB max file, 1 GB active rolling storage, 3-day file expiry, up to 2 paired devices, unlimited text/links/code snippets.
-  - **Pro Founder Spot:** £5/mo (early bird vs £8/mo), 5 GB max file, 100 GB persistent vault (no 7-day expiry), up to 5 paired devices, expiring public Drop Links, 1-click HEIC-to-JPG conversion. *(Pro billing via Stripe is live.)*
+  - **Starter (Free):** £0/mo, 250 MB max file, 1 GB active rolling storage, 3-day file expiry, up to 2 paired devices, 1 active `1h`/`24h` single-item Drop Link (`<= 250 MB`), unlimited text/links/code snippets.
+  - **Pro Founder Spot:** £5/mo (early bird vs £8/mo) or £45/year (£3.75/mo, Save 25%), 5 GB max file, 100 GB persistent vault (no 3-day expiry), up to 5 paired devices, unlimited Drop Links v2 (multi-file albums, burn caps, passcode lock), 1-click HEIC-to-JPG conversion, Desktop Save to Folder. *(Pro billing via Stripe is live.)*
 - **Technical constraints:**
   - CSS Modules + Mantine Core only (no Tailwind CSS in `apps/web`).
   - Client-side E2EE invariant: plaintext notes, filenames, and file bytes must never be sent to or logged by the server.

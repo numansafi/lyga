@@ -4,7 +4,7 @@
 
 ## Stack & Architecture
 - **Web (`apps/web`):** Next.js 16 (App Router, Turbopack) + TypeScript + Mantine UI + CSS Modules (**zero Tailwind CSS**).
-- **Backend & Storage:** Supabase (Postgres, Auth, Realtime Broadcast, RLS) + Cloudflare R2 (presigned URLs + 5 MB parallel multipart E2EE uploads; `.lyga-dev-data/` local fallback).
+- **Backend & Storage:** Supabase (Postgres, Auth, Realtime Broadcast, RLS) + Cloudflare R2 (presigned URLs + 16 MiB parallel multipart E2EE uploads; `.lyga-dev-data/` local fallback).
 - **Billing & Telemetry:** Stripe (`/api/billing/*`), Sentry (`#wmk=`/`#key=`/`#k=` scrubbed), PostHog (lazy-loaded).
 - **Themes:**
   - Landing (`/`, `page.tsx`): **Daylight Studio Utility** (`#FFFFFF`, `#F6F7F9`, `#115E59` Deep Spruce).
@@ -32,7 +32,7 @@
 ## Gotchas & Workflow
 - **Sync:** Supabase Realtime Broadcast + polling fallback (SSE `/api/mvp/events` was intentionally removed).
 - **CSP & Streaming:** `apps/web/next.config.ts` enforces strict CSP (`wss://*.supabase.co`, `blob:` for `public/sw-preview.js` Range streaming).
-- **Database:** Postgres schema & RLS policies live in `supabase/migrations/` (`0002`–`0013`).
+- **Database:** Postgres schema & RLS policies live in `supabase/migrations/` (`0001`–`0017`).
 - **Tests:** Unit tests use Node's built-in test runner (`apps/web/src/**/*.test.ts`, not Jest/Vitest); `test:e2e` runs desktop + `mobile-chromium` (`390×844`, including `responsive.spec.ts`).
 - **Release Flow:** Feature branch → `pre-prod` (`dev.uselyga.com`) → `main` (`uselyga.com`).
 
