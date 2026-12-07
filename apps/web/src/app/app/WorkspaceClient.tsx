@@ -1948,6 +1948,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           void handleDownloadAsJpg(item);
         }}
         onShareFromPreview={(item) => {
+          setPreviewItem(null);
+          setPreviewText(null);
           handleShareItem(item);
         }}
         onRetryStream={(item) => void retryVideoStream(item)}

@@ -49,7 +49,7 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     await phonePage
       .getByRole('button', { name: /Already paired\? Unlock/i })
       .click();
-    await expect(phonePage.getByText('Browser unlocked')).toBeVisible();
+    await expect(phonePage.getByText('Device unlocked')).toBeVisible();
     const sameBrowserPoll = await desktopPage.request.get(
       `/api/mvp/qr-login?id=${encodeURIComponent(desktopChallenge.id)}&secret=${encodeURIComponent(desktopChallenge.secret)}&label=Desktop&clientId=${encodeURIComponent(desktopClientId)}`
     );
@@ -102,7 +102,7 @@ test.describe('Multi-Device QR, Replacement & Disconnect Guards', () => {
     const replaceBtn = phonePage.getByRole('button', { name: 'Replace & Unlock' }).first();
     await expect(replaceBtn).toBeVisible();
     await replaceBtn.click();
-    await expect(phonePage.getByText('Browser unlocked')).toBeVisible();
+    await expect(phonePage.getByText('Device unlocked')).toBeVisible();
 
     // Incognito polls /api/mvp/qr-login and succeeds into the freed slot
     const pollRes = await incognitoPage.request.get(

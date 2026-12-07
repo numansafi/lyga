@@ -551,7 +551,7 @@ export function ProUpgradeModal({
         </div>
 
         <p className={styles.proAnchorNote}>
-          {PLANS.pro.maxFileLabel} files, {PLANS.pro.maxStorageLabel} permanent vault, {PLANS.pro.maxDevices} devices, full Drop Links, 1-click HEIC → JPG, and desktop Save to Folder.
+          {PLANS.pro.maxFileLabel} files, {PLANS.pro.maxStorageLabel} permanent vault, {PLANS.pro.maxDevices} devices, full Drop Links, 1-click HEIC → JPG photo conversion, and desktop Save to Folder.
         </p>
 
         <button
