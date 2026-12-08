@@ -97,6 +97,7 @@ export interface WorkspaceStreamSlice {
   onRequireProExpiry?: (item: DecryptedFeedItem) => void;
   onTriggerUpload?: () => void;
   onTriggerPair?: () => void;
+  emptyCta?: { label: string; href?: string; onClick?: () => void };
   showQr?: boolean;
   isDecrypting?: boolean;
   externalLinkPreviews: boolean;
@@ -125,6 +126,13 @@ export interface WorkspaceComposerSlice {
   onSendText: (text: string) => Promise<boolean>;
   onSendFiles: (files: FileList | null) => void;
   onCancelUpload: () => void;
+  demoAttachOptions?: readonly {
+    id: string;
+    label: string;
+    kind: 'image' | 'video' | 'file';
+    onSelect: () => void;
+  }[];
+  demoPlaceholder?: string;
 }
 
 export interface WorkspaceRailSlice {
@@ -171,6 +179,7 @@ export interface WorkspaceRailSlice {
   onRequirePro: (context?: UpgradeContext) => void;
   isCompactViewport: boolean;
   mobilePairBtnRef: RefObject<HTMLButtonElement | null>;
+  withinPortal?: boolean;
 }
 
 const CategoryContext = createContext<WorkspaceCategorySlice | null>(null);

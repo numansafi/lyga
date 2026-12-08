@@ -1,5 +1,6 @@
 .canvas {
   background-color: var(--bg-surface);
+  color: var(--text-primary);
   border-top: 1px solid var(--border-subtle);
   padding: 56px 24px 72px;
   contain: layout style;
@@ -96,6 +97,7 @@
 .bubbleIncoming {
   max-width: 540px;
   background-color: var(--bg-page);
+  color: var(--text-primary);
   border: 1.5px solid var(--border-subtle);
   border-radius: 18px 18px 18px 4px;
   padding: 16px 20px;
@@ -851,30 +853,28 @@
   width: 100%;
   max-width: 720px;
   background-color: var(--bg-page);
-  border: 1.5px solid var(--accent-primary);
+  border: 1px solid rgba(15, 23, 22, 0.1);
   border-radius: 18px 18px 4px 18px;
-  padding: 16px 18px;
-  box-shadow: 0 2px 10px rgba(17, 94, 89, 0.08);
+  padding: 20px 22px;
+  box-shadow: 0 6px 22px -10px rgba(15, 23, 22, 0.1);
 }
 
 .faqList {
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .faqItem {
-  border-bottom: 1px solid var(--border-subtle);
-  background-color: var(--bg-page);
-  transition: background-color 150ms ease;
-}
-
-.faqItem:last-child {
-  border-bottom: none;
+  border: 1px solid rgba(15, 23, 22, 0.1);
+  border-radius: 12px;
+  background-color: #f5f7f7;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .faqItemOpen {
-  background-color: var(--accent-surface-tint);
+  background-color: #f5f7f7;
+  border-color: rgba(17, 94, 89, 0.28);
 }
 
 .faqTrigger {
@@ -1021,6 +1021,13 @@
   text-wrap: pretty;
 }
 
+.closingCtaActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
 .closingCtaBtn {
   align-self: flex-start;
   min-height: 44px;
@@ -1032,18 +1039,43 @@
   border-radius: 999px;
 }
 
-.closingCtaBtn:focus-visible {
+.closingCtaSecondary {
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 8px 4px;
+  min-height: 44px;
+  color: #ccfbf1;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+
+.closingCtaSecondary:active {
+  transform: scale(0.97);
+}
+
+.closingCtaBtn:focus-visible,
+.closingCtaSecondary:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px;
+  border-radius: 8px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .closingCtaBtn:hover {
     background-color: #7cf2df;
   }
+
+  .closingCtaSecondary:hover {
+    color: #ffffff;
+    text-decoration: underline;
+  }
 }
 
 .siteFooter {
+  background-color: var(--bg-page);
   border-top: 1px solid var(--border-subtle);
   padding: 24px;
   text-align: center;
@@ -1072,4 +1104,341 @@
 .siteFooterLink:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
+}
+
+.proIntro {
+  margin: 0 0 14px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.proGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.proCard {
+  background-color: #f5f7f7;
+  border: 1px solid rgba(15, 23, 22, 0.1);
+  border-radius: 14px;
+  padding: 15px 16px;
+}
+
+.proCardTitle {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.proCardDesc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 680px) {
+  .proGrid,
+  .v8PricingGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cmpTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.cmpTab {
+  appearance: none;
+  padding: 8px 14px;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 22, 0.16);
+  background: #f5f7f7;
+  color: #435250;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
+}
+
+.cmpTab:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cmpTab:hover {
+    border-color: rgba(17, 94, 89, 0.4);
+  }
+}
+
+.cmpTabActive {
+  background: #115e59;
+  color: #ffffff;
+  border-color: #115e59;
+}
+
+.cmpTable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+}
+
+.cmpTable th,
+.cmpTable td {
+  padding: 11px 12px;
+  border-bottom: 1px solid rgba(15, 23, 22, 0.08);
+  text-align: left;
+  color: var(--text-secondary);
+}
+
+.cmpTable td:first-child {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.cmpTable th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5b6b68;
+}
+
+.cmpTable th.lygaColHeader {
+  background-color: #115e59;
+  color: #ffffff;
+  font-weight: 700;
+  padding: 11px 14px;
+  border-bottom-color: #115e59;
+  border-radius: 10px 10px 0 0;
+}
+
+.cmpTable tr:last-child td {
+  border-bottom: none;
+}
+
+.cmpTable td.lygaWin,
+.lygaWin {
+  font-weight: 700;
+  color: #0d4743;
+  background-color: #f0fdfa;
+  padding: 11px 14px;
+  border-left: 1px solid rgba(17, 94, 89, 0.16);
+  border-right: 1px solid rgba(17, 94, 89, 0.16);
+  border-bottom-color: rgba(17, 94, 89, 0.12);
+}
+
+.cmpTable td.lygaWin::before {
+  content: '✓ ';
+  color: #14b8a6;
+  font-weight: 800;
+}
+
+.cmpTable tbody tr:last-child td.lygaWin {
+  border-bottom: 1px solid rgba(17, 94, 89, 0.16);
+  border-radius: 0 0 10px 10px;
+}
+
+.v8BillingSwitch {
+  display: inline-flex;
+  background: #f5f7f7;
+  border: 1px solid rgba(15, 23, 22, 0.16);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.v8BillingBtn {
+  appearance: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #435250;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.v8BillingBtn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v8BillingBtn:hover {
+    color: #0f1716;
+  }
+}
+
+.v8BillingBtnActive {
+  background: #115e59;
+  color: #ffffff;
+}
+
+.v8PricingGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.v8PlanCard {
+  border-radius: 16px;
+  padding: 20px;
+  border: 1px solid rgba(15, 23, 22, 0.1);
+  background: #f5f7f7;
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.v8PlanCardPro {
+  background: #0a0f0e;
+  color: #f0f5f4;
+  border-color: rgba(45, 212, 191, 0.4);
+}
+
+.v8PlanNameRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.v8PlanName {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.v8PlanBadge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.16);
+  color: #2dd4bf;
+}
+
+.v8PlanPrice {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.v8PlanPrice span {
+  font-size: 14px;
+  font-weight: 400;
+  color: #5b6b68;
+}
+
+.v8PlanCardPro .v8PlanPrice span {
+  color: #98aba7;
+}
+
+.v8PlanList {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.v8PlanCardPro .v8PlanList {
+  color: #e2ecea;
+}
+
+.v8PlanList li::before {
+  content: '✓ ';
+  color: #115e59;
+  font-weight: 700;
+}
+
+.v8PlanCardPro .v8PlanList li::before {
+  color: #2dd4bf;
+}
+
+.v8PlanStrike {
+  color: #7d918d;
+  text-decoration: line-through;
+  margin-left: 4px;
+}
+
+.v8PlanCtaWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v8PlanTrust,
+.v8PlanTrustLight {
+  margin: 0;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #98aba7;
+}
+
+.v8PlanTrustLight {
+  color: #5b6b68;
+}
+
+.v8PlanBtnLight,
+.v8PlanBtnMint {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
+}
+
+.v8PlanBtnLight:active,
+.v8PlanBtnMint:active {
+  transform: scale(0.97);
+}
+
+.v8PlanBtnLight {
+  background: #ffffff;
+  color: #0f1716;
+  border: 1px solid rgba(15, 23, 22, 0.18);
+}
+
+.v8PlanBtnMint {
+  background: #2dd4bf;
+  color: #05201d;
+  border: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v8PlanBtnLight:hover {
+    border-color: rgba(15, 23, 22, 0.36);
+    background: #fafafa;
+  }
+
+  .v8PlanBtnMint:hover {
+    background: #5eead4;
+  }
 }

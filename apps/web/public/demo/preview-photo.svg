@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" width="800" height="560" role="img" aria-label="Minimalist mountain sunset preview">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="100%" y2="85%">
+      <stop offset="0%" stop-color="#194f4c" />
+      <stop offset="48%" stop-color="#2c6358" />
+      <stop offset="78%" stop-color="#7c7c3e" />
+      <stop offset="100%" stop-color="#c98b2c" />
+    </linearGradient>
+    <linearGradient id="peakBack" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1b3330" />
+      <stop offset="100%" stop-color="#0f1f1d" />
+    </linearGradient>
+    <linearGradient id="peakFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0e1b1a" />
+      <stop offset="100%" stop-color="#081110" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="560" fill="url(#sky)" />
+  <circle cx="585" cy="195" r="78" fill="#f3efd0" />
+  <polygon points="-20,560 220,255 415,435 550,295 820,560" fill="url(#peakBack)" />
+  <polygon points="-20,560 110,415 340,320 510,470 670,355 820,560" fill="url(#peakFront)" />
+</svg>

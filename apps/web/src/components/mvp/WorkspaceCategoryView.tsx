@@ -630,7 +630,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
               <div className={styles.mediaGrid}>
                 {group.items.map((item) => {
                   const pKind = getPreviewKind(item);
-                  const thumbUrl = previewUrls[item.raw.id];
+                  const thumbUrl = pKind === 'image' ? previewUrls[item.raw.id] : undefined;
                   const needsLazyThumb =
                     !thumbUrl && pKind === 'image' && Boolean(item.raw.blob_key);
                   const ext = getFileExtension(item.meta.fileName || item.meta.title);
@@ -845,7 +845,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                         const ext = getFileExtension(item.meta.fileName || item.meta.title);
                         const isDownloading = downloadingId === item.raw.id;
                         const pKind = isFile ? getPreviewKind(item) : null;
-                        const thumbUrl = isFile ? previewUrls[item.raw.id] : undefined;
+                        const thumbUrl = isFile && pKind === 'image' ? previewUrls[item.raw.id] : undefined;
                         const needsLazyThumb =
                           isFile &&
                           pKind === 'image' &&
@@ -933,6 +933,16 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                       decoding="async"
                                       className={styles.thumbImg}
                                     />
+                                  </button>
+                                ) : pKind ? (
+                                  <button
+                                    type="button"
+                                    className={styles.thumbBtn}
+                                    aria-label={`Preview ${item.meta.fileName || item.meta.title}`}
+                                    title="Click to preview"
+                                    onClick={() => onPreview(item)}
+                                  >
+                                    <DarkFileBadge ext={ext} />
                                   </button>
                                 ) : (
                                   <div className={styles.fileIconWrap} aria-hidden="true">

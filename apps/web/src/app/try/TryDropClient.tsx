@@ -57,6 +57,16 @@ export function TryDropClient() {
     let cancelled = false;
 
     const runDecrypt = async () => {
+      if (window.location.hash === '#demo') {
+        if (cancelled) return;
+        setPayload({
+          kind: 'file',
+          title: 'IMG_4092.MOV',
+          meta: '1.40 GB · Shared from Lyga live demo',
+        });
+        setStatus('ready');
+        return;
+      }
       const result = await decryptTryDropFragment(window.location.hash);
       if (cancelled) return;
       if (result) {

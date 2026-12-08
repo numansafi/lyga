@@ -93,6 +93,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
     onRequirePro,
     isCompactViewport,
     mobilePairBtnRef,
+    withinPortal = true,
   } = useWorkspaceRail();
   const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState('');
@@ -915,6 +916,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
         onUpdated={onUpdatedDropLink}
         onRevoke={onRevokeDropLink}
         onRequirePro={onRequirePro}
+        withinPortal={withinPortal}
       />
     </>
   );
