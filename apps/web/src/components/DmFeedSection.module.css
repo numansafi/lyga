@@ -4,6 +4,7 @@
   border-top: 1px solid var(--border-subtle);
   padding: 56px 24px 72px;
   contain: layout style;
+  overflow-x: clip;
 }
 
 .thread {
@@ -196,7 +197,7 @@
 .pricingMsgCard {
   width: 100%;
   max-width: 620px;
-  background-color: var(--bg-page);
+  background-color: var(--accent-primary-tint);
   border: 1.5px solid var(--accent-primary);
   border-radius: 18px 18px 4px 18px;
   padding: 16px 18px;
@@ -852,7 +853,7 @@
 .faqCard {
   width: 100%;
   max-width: 720px;
-  background-color: var(--bg-page);
+  background-color: var(--accent-primary-tint);
   border: 1px solid rgba(15, 23, 22, 0.1);
   border-radius: 18px 18px 4px 18px;
   padding: 20px 22px;
@@ -929,15 +930,65 @@
     padding: 36px 16px 56px;
   }
 
+  .msgRow {
+    transition-delay: 0ms !important;
+  }
+
+  .animPending.animLeft {
+    transform: translate(-8px, 12px) scale(0.96);
+  }
+
+  .animPending.animRight {
+    transform: translate(8px, 12px) scale(0.96);
+  }
+
   .pricingGrid {
     grid-template-columns: 1fr;
+  }
+
+  .bubbleIncoming {
+    max-width: 86%;
+    padding: 12px 14px;
+    border-radius: 16px 16px 16px 4px;
+  }
+
+  .msgText {
+    font-size: 14px;
+    line-height: 1.48;
   }
 
   .compareMsgCard,
   .securityMsgCard,
   .pricingMsgCard,
-  .faqCard {
-    padding: 16px;
+  .faqCard,
+  .closingCtaCard {
+    max-width: 92%;
+    padding: 13px 14px;
+  }
+
+  .proIntro {
+    font-size: 13.5px;
+    line-height: 1.45;
+    margin-bottom: 10px;
+  }
+
+  .proGrid {
+    gap: 8px;
+  }
+
+  .proCard {
+    padding: 11px 12px;
+    border-radius: 11px;
+  }
+
+  .proCardTitle {
+    font-size: 13.5px;
+    margin-bottom: 3px;
+  }
+
+  .proCardDesc {
+    font-size: 12.5px;
+    line-height: 1.4;
   }
 
   .comparePairHeader,
@@ -987,11 +1038,18 @@
     gap: 10px;
   }
 
+  .bubbleIncoming {
+    max-width: 88%;
+    padding: 11px 13px;
+  }
+
   .compareMsgCard,
   .securityMsgCard,
   .pricingMsgCard,
-  .faqCard {
-    padding: 14px;
+  .faqCard,
+  .closingCtaCard {
+    max-width: 93%;
+    padding: 12px;
   }
 
   .planCard {
@@ -1120,7 +1178,7 @@
 }
 
 .proCard {
-  background-color: #f5f7f7;
+  background-color: var(--bg-page);
   border: 1px solid rgba(15, 23, 22, 0.1);
   border-radius: 14px;
   padding: 15px 16px;

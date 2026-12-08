@@ -190,13 +190,15 @@
 
   .link {
     min-height: 44px;
-    padding: 6px 10px;
+    padding: 6px 9px;
     font-size: 13px;
+    white-space: nowrap;
   }
 
   .ctaButton {
     min-height: 44px;
     padding: 6px 13px;
     font-size: 13px;
+    white-space: nowrap;
   }
 }

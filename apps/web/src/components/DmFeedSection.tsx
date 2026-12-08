@@ -135,7 +135,7 @@ function observeReveal(el: Element, onReveal: () => void): () => void {
           }
         }
       },
-      { threshold: 0.01 }
+      { threshold: 0.01, rootMargin: '0px 0px -48px 0px' }
     );
   }
   revealCallbacks.set(el, onReveal);
