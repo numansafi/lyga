@@ -3194,9 +3194,9 @@
 
 .commandClearBtn {
   appearance: none;
-  border: 1px solid rgba(248, 113, 113, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   background: transparent;
-  color: #fca5a5;
+  color: #93a6a2;
   height: 30px;
   padding: 0 10px;
   border-radius: 999px;
@@ -9766,8 +9766,16 @@
 
 :global([data-workspace-theme='light']) .commandClearBtn {
   background: var(--light-ws-surface);
-  border-color: rgba(220, 38, 38, 0.28);
-  color: #dc2626;
+  border-color: rgba(15, 23, 22, 0.14);
+  color: #4b5563;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global([data-workspace-theme='light']) .commandClearBtn:hover {
+    background: rgba(239, 68, 68, 0.08);
+    border-color: rgba(220, 38, 38, 0.36);
+    color: #dc2626;
+  }
 }
 
 :global([data-workspace-theme='light']) .actionIconBtn {
