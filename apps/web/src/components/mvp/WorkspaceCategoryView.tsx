@@ -431,16 +431,19 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
               </button>
             )}
 
-            {clearableCategory && onClearCategory && categoryTotalCount > 0 && (
+            {clearableCategory &&
+              onClearCategory &&
+              categoryTotalCount > 0 &&
+              !(selectedIds.length > 0 || selectionBarOpen) && (
               <button
                 type="button"
                 className={styles.commandClearBtn}
-                aria-label={`Clear all ${categoryPlural}`}
-                title={`Clear all ${categoryPlural}`}
+                aria-label={`Empty ${categoryPlural}`}
+                title={`Empty ${categoryPlural}`}
                 onClick={() => setClearCategoryOpen(true)}
               >
                 <Trash2 size={14} aria-hidden="true" />
-                <span className={styles.bulkDesktopLabel}>Clear</span>
+                <span className={styles.bulkDesktopLabel}>Empty</span>
               </button>
             )}
             </div>
@@ -1255,7 +1258,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
           onClose={() => {
             if (!clearingCategory) setClearCategoryOpen(false);
           }}
-          title={`Clear all ${categoryPlural}?`}
+          title={`Empty ${categoryPlural}?`}
           centered
           classNames={{
             inner: styles.darkModalInner,
@@ -1300,8 +1303,8 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                 }}
               >
                 {clearingCategory
-                  ? 'Clearing…'
-                  : `Clear ${categoryTotalCount.toLocaleString()} ${itemNoun(categoryTotalCount)}`}
+                  ? 'Emptying…'
+                  : `Empty ${categoryTotalCount.toLocaleString()} ${itemNoun(categoryTotalCount)}`}
               </button>
             </div>
           </div>
