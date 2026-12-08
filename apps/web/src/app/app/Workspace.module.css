@@ -524,6 +524,10 @@
 
 .emptyActionBtn {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   border: 1px solid var(--dark-border-strong);
   background: var(--dark-elevated);
   color: #ccfbf1;
@@ -6060,6 +6064,11 @@
   .bubbleIconBtn {
     width: 44px;
     height: 44px;
+  }
+
+  .bubbleIconBtn svg {
+    width: 18px;
+    height: 18px;
   }
 
   .attachBtn {

@@ -144,7 +144,7 @@ export function subscribeWorkspaceRealtime({
         if (disposed) return;
         if (status === 'SUBSCRIBED') {
           subscribed = true;
-          onPollIntervalChange(60000);
+          onPollIntervalChange(120000);
           if (hadDisconnect) {
             hadDisconnect = false;
             onRefresh({ ts: Date.now(), op: 'refresh' });
@@ -152,7 +152,7 @@ export function subscribeWorkspaceRealtime({
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           subscribed = false;
           hadDisconnect = true;
-          onPollIntervalChange(4000);
+          onPollIntervalChange(10000);
         }
       });
 
@@ -164,7 +164,7 @@ export function subscribeWorkspaceRealtime({
       if (candidate) {
         void Promise.resolve(supabase.removeChannel(candidate)).catch(() => undefined);
       }
-      onPollIntervalChange(4000);
+      onPollIntervalChange(10000);
     }
   }
 

@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { ChevronDown, Lock } from 'lucide-react';
 import { trackEvent, type PlanTier } from '@/lib/analytics';
 import { getAppEntryHref } from '@/lib/hosts';
-import { FREE_MAX_ACTIVE_DROP_LINKS } from '@/lib/mvp/drop-policy';
 import { PLANS } from '@/lib/pricingplan';
 import styles from './DmFeedSection.module.css';
 
@@ -56,46 +55,58 @@ const COMPARE_ROWS: {
 
 const FAQS = [
   {
+    value: 'devices',
+    question: 'Which devices work with Lyga?',
+    answer:
+      'Any device with a browser: phones, tablets, laptops, and desktops (iPhone, iPad, Android, Windows, Mac, or Linux). Send phone-to-PC, computer-to-computer, or tablet-to-phone with no desktop install.',
+  },
+  {
     value: 'privacy',
     question: 'Can Lyga see my photos or files?',
     answer:
-      "No. Everything is encrypted on your device before it leaves. Only your own phone and computer can unlock it, so we can't read your notes, file names, or files.",
+      'No. Everything is encrypted on your device before upload, and your key never leaves your devices. On a shared or work computer, turn on Shared Device mode so keys wipe automatically when you sign out.',
   },
   {
-    value: 'install',
-    question: 'Do I have to install an app on my computer?',
+    value: 'share-links',
+    question: 'Do people I share links with need a Lyga account?',
     answer:
-      "No. Lyga runs straight in your browser, so it works on your main PC, a Mac, or even a work computer where you can't install apps.",
+      'No. Anyone with your Share Link can view and download your photos, videos, or files in their browser without signing up. On Pro, you can add a passcode or set links to delete after one download.',
+  },
+  {
+    value: 'auto-save',
+    question: 'How does Desktop Folder Auto-Save work without an app?',
+    answer:
+      'In Chrome or Edge on Windows or Mac, pick any folder on your computer. Whenever you drop a file from your phone, Lyga saves a copy straight into that folder automatically, with optional HEIC to JPG conversion.',
   },
   {
     value: 'wifi',
-    question: 'Do my phone and computer need to be on the same Wi-Fi?',
+    question: 'Do my devices need to be on the same Wi-Fi?',
     answer:
-      'No. You can send files from anywhere, even on mobile data while your computer is asleep at home. Everything shows up as soon as you open Lyga.',
+      'No. Send files over cellular data or different networks, even while your computer is asleep at home. Everything syncs as soon as you open Lyga.',
   },
   {
     value: 'quality',
     question: 'Will it shrink my photos or ruin 4K video quality?',
     answer:
-      'Never. Everything arrives in the exact original size and quality you sent it in.',
+      'Never. Every photo, 4K video, and file arrives in its exact original size and resolution. Need a JPG instead of an iPhone HEIC photo on Windows? Pro converts it in one click.',
   },
   {
     value: 'expiry',
     question: `What happens to my files after ${PLANS.free.expiryLabel} on the Free plan?`,
     answer:
-      `Uploaded files are removed after ${PLANS.free.expiryLabel}, while your text notes and links stay. If you want to keep files long-term, ${PLANS.pro.shortName} gives you ${PLANS.pro.maxStorageLabel} of storage that doesn't expire.`,
+      `Uploaded files are removed after ${PLANS.free.expiryLabel}, while your text notes and links stay. ${PLANS.pro.shortName} gives you ${PLANS.pro.maxStorageLabel} of storage that never expires.`,
   },
   {
     value: 'billing',
-    question: 'Do I need a credit card to get started?',
+    question: 'Do I need a card to start, and can I cancel Pro anytime?',
     answer:
-      `No. The ${PLANS.free.shortName} plan is completely free with ${PLANS.free.maxFileLabel} per file, ${PLANS.free.maxStorageLabel} active storage, and ${PLANS.free.maxDevices} paired devices. Just sign in and start sending.`,
+      `No card is needed for ${PLANS.free.shortName}. If you upgrade to ${PLANS.pro.shortName}, your ${PLANS.pro.priceLabel}/month Founder Rate is locked in and you can cancel in one click from account settings with no lock-in.`,
   },
   {
     value: 'browsers',
     question: 'Why does another browser on the same computer count as a new device?',
     answer:
-      "Browsers like Chrome, Safari, and Edge don't share private data with each other. Connecting each one on its own keeps your files safe and lets you remove one browser anytime without logging out of the others.",
+      'Each browser keeps its own private lock on your files for safety. That way, you can remove one browser anytime without signing out of your others.',
   },
 ];
 
@@ -179,11 +190,9 @@ function AnimatedMsg({ side, delayMs = 0, id, children }: AnimatedMsgProps) {
 
 export function DmFeedSection() {
   const router = useRouter();
-  const compareRef = useRef<HTMLDivElement>(null);
-  const [barsVisible, setBarsVisible] = useState(false);
   const [activeCompetitor, setActiveCompetitor] = useState<CompetitorKey>('whatsapp');
   const [openFaq, setOpenFaq] = useState<string | null>(FAQS[0]?.value ?? null);
-  const [billing, setBilling] = useState<'monthly' | 'yearly'>('yearly');
+  const [billing, setBilling] = useState<'monthly' | 'yearly'>('monthly');
   const isYearly = billing === 'yearly';
 
   const onSelectPlan = (plan: PlanTier) => {
@@ -198,24 +207,6 @@ export function DmFeedSection() {
 
   const selectedCompetitor =
     COMPETITOR_TABS.find((tab) => tab.key === activeCompetitor) ?? COMPETITOR_TABS[0];
-
-  useEffect(() => {
-    const el = compareRef.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          setBarsVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.2 }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
 
   return (
     <section className={styles.canvas} aria-label="Personal feed walkthrough">
@@ -244,36 +235,49 @@ export function DmFeedSection() {
           </div>
         </AnimatedMsg>
 
-        {/* Message 2: Right (The Lyga Solution) */}
+        {/* Message 2: Right (The Lyga Solution + Why Pro) */}
         <AnimatedMsg side="right" delayMs={120}>
-          <div className={styles.bubbleOutgoing}>
-            <div className={styles.senderMetaOutgoing}>
-              <span>Lyga</span>
-              <span className={styles.ticks} aria-hidden="true">
-                4:18 PM
+          <div className={styles.compareMsgCard}>
+            <div className={styles.senderMeta}>
+              <span className={styles.senderName} style={{ color: 'var(--accent-primary)' }}>
+                Lyga ✓✓
               </span>
+              <span className={styles.timestamp}>4:18 PM</span>
             </div>
-            <p className={styles.outgoingLead}>Drop it in Lyga instead.</p>
-            <ul className={styles.outgoingList}>
-              <li>
-                <span className={styles.outgoingTick} aria-hidden="true">
-                  ✓✓
-                </span>
-                <span>Works in your browser — nothing to install</span>
-              </li>
-              <li>
-                <span className={styles.outgoingTick} aria-hidden="true">
-                  ✓✓
-                </span>
-                <span>Scan a QR code to connect your phone and PC</span>
-              </li>
-              <li>
-                <span className={styles.outgoingTick} aria-hidden="true">
-                  ✓✓
-                </span>
-                <span>Full-quality 4K videos and iPhone .HEIC photo previews</span>
-              </li>
-            </ul>
+            <h2 className={styles.compareMsgTitle}>Drop it in Lyga instead.</h2>
+            <p className={styles.proIntro}>
+              A private feed for full-quality 4K videos, photos, links, and code. Free up to{' '}
+              {PLANS.free.maxFileLabel} per file, or unlock Pro:
+            </p>
+            <div className={styles.proGrid}>
+              <article className={styles.proCard}>
+                <h3 className={styles.proCardTitle}>Pro Share Links</h3>
+                <p className={styles.proCardDesc}>
+                  Send photos, videos, or files in one link. Anyone can view and download, even
+                  without a Lyga account.
+                </p>
+              </article>
+              <article className={styles.proCard}>
+                <h3 className={styles.proCardTitle}>Desktop Folder Auto-Save</h3>
+                <p className={styles.proCardDesc}>
+                  Pick a folder on Windows or Mac and drops from any device save straight to it.
+                </p>
+              </article>
+              <article className={styles.proCard}>
+                <h3 className={styles.proCardTitle}>1-Click HEIC → JPG</h3>
+                <p className={styles.proCardDesc}>
+                  Turn iPhone photos into JPG in one click locally in your browser.
+                </p>
+              </article>
+              <article className={styles.proCard}>
+                <h3 className={styles.proCardTitle}>
+                  {PLANS.pro.maxFileLabel} per file · {PLANS.pro.maxStorageLabel} Storage
+                </h3>
+                <p className={styles.proCardDesc}>
+                  Uploads never expire. Sync across up to {PLANS.pro.maxDevices} paired devices.
+                </p>
+              </article>
+            </div>
           </div>
         </AnimatedMsg>
         </div>
@@ -296,17 +300,19 @@ export function DmFeedSection() {
 
         {/* Message 4: Lyga Reply Rich Card (1-vs-1 Tabbed Comparison) */}
         <AnimatedMsg side="right" id="compare" delayMs={100}>
-          <div ref={compareRef} className={styles.compareMsgCard}>
+          <div className={styles.compareMsgCard}>
             <div className={styles.senderMeta}>
-              <span className={styles.senderName}>Lyga</span>
+              <span className={styles.senderName} style={{ color: 'var(--accent-primary)' }}>
+                Lyga ✓✓
+              </span>
               <span className={styles.timestamp}>4:19 PM</span>
             </div>
             <h2 className={styles.compareMsgTitle}>
-              Built for the gap between your phone and computer
+              Built for moving files between all your devices
             </h2>
 
             <div
-              className={styles.compareTabs}
+              className={styles.cmpTabs}
               role="tablist"
               aria-label="Compare Lyga against"
               onKeyDown={(e) => {
@@ -336,9 +342,7 @@ export function DmFeedSection() {
                     aria-selected={isSelected}
                     aria-controls="compare-tabpanel"
                     tabIndex={isSelected ? 0 : -1}
-                    className={`${styles.compareTab} ${
-                      isSelected ? styles.compareTabActive : ''
-                    }`}
+                    className={`${styles.cmpTab} ${isSelected ? styles.cmpTabActive : ''}`}
                     onClick={() => setActiveCompetitor(tab.key)}
                   >
                     {tab.tabLabel}
@@ -349,60 +353,27 @@ export function DmFeedSection() {
 
             <div
               id="compare-tabpanel"
-              className={styles.comparePairCard}
               role="tabpanel"
               aria-labelledby={`tab-${activeCompetitor}`}
             >
-              <div className={styles.comparePairHeader}>
-                <div className={styles.comparePairLabelHeader}>What matters</div>
-                <div className={styles.comparePairThemHeader}>{selectedCompetitor.name}</div>
-                <div className={styles.comparePairLygaHeader}>
-                  <span className={styles.lygaHeaderTick} aria-hidden="true">
-                    ✓✓
-                  </span>
-                  <span>LYGA</span>
-                </div>
-              </div>
-
-              {COMPARE_ROWS.map((row) => {
-                const compCell = row[activeCompetitor];
-                return (
-                  <div key={row.feature} className={styles.comparePairGroup}>
-                    <div className={styles.comparePairQuestion}>{row.feature}</div>
-                    <div className={styles.comparePairThemCell}>
-                      <div>{compCell.text}</div>
-                      {typeof compCell.pct === 'number' && (
-                        <div className={styles.barTrack} aria-hidden="true">
-                          <div
-                            className={`${styles.barFill} ${
-                              barsVisible ? styles.barVisible : ''
-                            }`}
-                            style={{ width: `${compCell.pct}%` }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                    <div className={styles.comparePairLygaCell}>
-                      <div className={styles.lygaCellRow}>
-                        <span className={styles.lygaTick} aria-hidden="true">
-                          ✓✓
-                        </span>
-                        <span>{row.lyga.text}</span>
-                      </div>
-                      {typeof row.lyga.pct === 'number' && (
-                        <div className={styles.barTrack} aria-hidden="true">
-                          <div
-                            className={`${styles.barFillLyga} ${
-                              barsVisible ? styles.barVisible : ''
-                            }`}
-                            style={{ width: `${row.lyga.pct}%` }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+              <table className={styles.cmpTable}>
+                <thead>
+                  <tr>
+                    <th>What matters</th>
+                    <th>{selectedCompetitor.name}</th>
+                    <th className={styles.lygaColHeader}>Lyga</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARE_ROWS.map((row) => (
+                    <tr key={row.feature}>
+                      <td>{row.feature}</td>
+                      <td>{row[activeCompetitor].text}</td>
+                      <td className={styles.lygaWin}>{row.lyga.text}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </AnimatedMsg>
@@ -427,7 +398,9 @@ export function DmFeedSection() {
         <AnimatedMsg side="right" id="security" delayMs={100}>
           <div className={styles.securityMsgCard}>
             <div className={styles.senderMeta}>
-              <span className={styles.senderName}>Lyga</span>
+              <span className={styles.senderName} style={{ color: 'var(--accent-primary)' }}>
+                Lyga ✓✓
+              </span>
               <span className={styles.timestamp}>4:20 PM</span>
             </div>
             <div className={styles.pricingMsgHeader}>
@@ -478,10 +451,10 @@ export function DmFeedSection() {
                   ✓✓
                 </span>
                 <div>
-                  <div className={styles.securityItemTitle}>End-to-end encrypted</div>
+                  <div className={styles.securityItemTitle}>Locked on your device</div>
                   <p className={styles.securityItemDesc}>
-                    Your phone and computer lock everything before it&apos;s sent. We deliver it,
-                    but we can&apos;t see your files, notes, or even file names.
+                    Files, names, and notes are encrypted before upload. Your key never leaves your
+                    device.
                   </p>
                 </div>
               </div>
@@ -491,10 +464,9 @@ export function DmFeedSection() {
                   ✓✓
                 </span>
                 <div>
-                  <div className={styles.securityItemTitle}>Private to your devices only</div>
+                  <div className={styles.securityItemTitle}>Only your paired devices</div>
                   <p className={styles.securityItemDesc}>
-                    Your files and notes only appear on the phone and computer you&apos;re signed
-                    into — unless you create an encrypted shared Drop Link.
+                    Only devices you pair can unlock your feed.
                   </p>
                 </div>
               </div>
@@ -504,12 +476,9 @@ export function DmFeedSection() {
                   ✓✓
                 </span>
                 <div>
-                  <div className={styles.securityItemTitle}>
-                    Delete a file and it&apos;s gone immediately
-                  </div>
+                  <div className={styles.securityItemTitle}>Delete means gone</div>
                   <p className={styles.securityItemDesc}>
-                    Delete a file with one tap and it&apos;s wiped from our servers right away. We
-                    never keep hidden copies or backups.
+                    One tap deletes the file and wipes it from our servers right away.
                   </p>
                 </div>
               </div>
@@ -537,172 +506,111 @@ export function DmFeedSection() {
         <AnimatedMsg side="right" id="pricing" delayMs={100}>
           <div className={styles.pricingMsgCard}>
             <div className={styles.senderMeta}>
-              <span className={styles.senderName}>Lyga</span>
+              <span className={styles.senderName} style={{ color: 'var(--accent-primary)' }}>
+                Lyga ✓✓
+              </span>
               <span className={styles.timestamp}>4:21 PM</span>
             </div>
             <div className={styles.pricingMsgHeader}>
               <h2 className={styles.compareMsgTitle} style={{ margin: 0 }}>
-                Start free. Or go Pro ({isYearly ? `${PLANS.pro.yearlyMonthlyLabel}/mo` : `${PLANS.pro.priceLabel}/mo`}) anytime.
+                Start free. Upgrade anytime.
               </h2>
-              <div className={styles.billingToggle} role="group" aria-label="Billing interval">
-                <button
-                  type="button"
-                  aria-pressed={isYearly}
-                  className={`${styles.billingBtn} ${isYearly ? styles.billingBtnActive : ''}`}
-                  onClick={() => setBilling('yearly')}
-                >
-                  Yearly
-                  <span className={styles.savePill}>{PLANS.pro.yearlySaveLabel}</span>
-                </button>
+              <div className={styles.v8BillingSwitch} role="group" aria-label="Billing interval">
                 <button
                   type="button"
                   aria-pressed={!isYearly}
-                  className={`${styles.billingBtn} ${!isYearly ? styles.billingBtnActive : ''}`}
+                  className={`${styles.v8BillingBtn} ${!isYearly ? styles.v8BillingBtnActive : ''}`}
                   onClick={() => setBilling('monthly')}
                 >
                   Monthly
                 </button>
+                <button
+                  type="button"
+                  aria-pressed={isYearly}
+                  className={`${styles.v8BillingBtn} ${isYearly ? styles.v8BillingBtnActive : ''}`}
+                  onClick={() => setBilling('yearly')}
+                >
+                  Yearly ({PLANS.pro.yearlySaveLabel})
+                </button>
               </div>
             </div>
 
-            <div className={styles.pricingGrid}>
-              <div className={styles.planCard}>
+            <div className={styles.v8PricingGrid}>
+              <div className={styles.v8PlanCard}>
                 <div>
-                  <h3 className={styles.planName}>Free</h3>
-                  <div className={styles.priceRow}>
-                    <span className={styles.price}>£0</span>
-                    <span className={styles.priceUnit}>/ month</span>
+                  <div className={styles.v8PlanNameRow}>
+                    <h3 className={styles.v8PlanName}>Starter Free</h3>
                   </div>
-                  <div className={styles.statStrip}>
-                    <div>
-                      <div className={styles.statVal}>{PLANS.free.maxFileLabel}</div>
-                      <div className={styles.statLabel}>Per file</div>
-                    </div>
-                    <div>
-                      <div className={styles.statVal}>{PLANS.free.expiryLabel}</div>
-                      <div className={styles.statLabel}>Files kept</div>
-                    </div>
-                    <div>
-                      <div className={styles.statVal}>{PLANS.free.maxDevices}</div>
-                      <div className={styles.statLabel}>Devices</div>
-                    </div>
+                  <div className={styles.v8PlanPrice}>
+                    £0 <span>/month</span>
                   </div>
-                  <ul className={styles.checkList}>
+                  <ul className={styles.v8PlanList}>
+                    <li>Unlimited notes, links &amp; code</li>
                     <li>
-                      <span className={styles.checkTick} aria-hidden="true">
-                        ✓✓
-                      </span>
-                      <span>Unlimited notes and links</span>
+                      {PLANS.free.maxFileLabel} per file · {PLANS.free.maxStorageLabel} storage
                     </li>
-                    <li>
-                      <span className={styles.checkTick} aria-hidden="true">
-                        ✓✓
-                      </span>
-                      <span>{PLANS.free.maxStorageLabel} of space for recent files</span>
-                    </li>
-                    <li>
-                      <span className={styles.checkTick} aria-hidden="true">
-                        ✓✓
-                      </span>
-                      <span>Encrypted in your browser before upload</span>
-                    </li>
-                    <li>
-                      <span className={styles.checkTick} aria-hidden="true">
-                        ✓✓
-                      </span>
-                      <span>{FREE_MAX_ACTIVE_DROP_LINKS} active 24h encrypted share link</span>
-                    </li>
+                    <li>Files expire after {PLANS.free.expiryLabel}</li>
+                    <li>Up to {PLANS.free.maxDevices} paired devices</li>
+                    <li>1 active Share Link (up to 24h)</li>
                   </ul>
                 </div>
-                <button
-                  type="button"
-                  className={`${styles.pressBtn} ${styles.planBtnDefault} ${styles.planBtnFull}`}
-                  onClick={() => onSelectPlan('free')}
-                >
-                  Start Free →
-                </button>
-              </div>
-
-              <div className={`${styles.planCard} ${styles.planCardPro}`}>
-                <div>
-                  <div className={styles.planHeader}>
-                    <h3 className={styles.planName}>Pro</h3>
-                    <span className={styles.earlyBadge}>Founder Rate</span>
-                  </div>
-                  <div className={styles.priceRow}>
-                    <span className={styles.price}>
-                      {isYearly ? PLANS.pro.yearlyMonthlyLabel : PLANS.pro.priceLabel}
-                    </span>
-                    <span className={styles.priceUnit}>{PLANS.pro.billingPeriodLabel}</span>
-                    <span className={styles.strikePrice}>
-                      {isYearly ? `${PLANS.pro.priceLabel}/mo` : PLANS.pro.regularPriceLabel}
-                    </span>
-                    {isYearly && (
-                      <span className={styles.yearlyTotal}>Billed {PLANS.pro.yearlyTotalLabel}</span>
-                    )}
-                  </div>
-                  <div className={styles.statStrip}>
-                    <div>
-                      <div className={styles.statVal}>{PLANS.pro.maxFileLabel}</div>
-                      <div className={styles.statLabel}>Per file</div>
-                    </div>
-                    <div>
-                      <div className={styles.statVal}>{PLANS.pro.maxStorageLabel}</div>
-                      <div className={styles.statLabel}>Storage</div>
-                    </div>
-                    <div>
-                      <div className={styles.statVal}>{PLANS.pro.maxDevices}</div>
-                      <div className={styles.statLabel}>Devices</div>
-                    </div>
-                  </div>
-                  <ul className={styles.checkList}>
-                    <li>
-                      <span className={styles.checkTick} aria-hidden="true">
-                        ✓✓
-                      </span>
-                      <span>Send {PLANS.pro.maxFileLabel} files with zero quality loss</span>
-                    </li>
-                    <li>
-                      <span className={styles.checkTick} aria-hidden="true">
-                        ✓✓
-                      </span>
-                      <span>{PLANS.pro.maxStorageLabel} storage that never expires</span>
-                    </li>
-                    <li>
-                      <span className={styles.checkTick} aria-hidden="true">
-                        ✓✓
-                      </span>
-                      <span>Send anytime, even when your PC is asleep</span>
-                    </li>
-                    <li>
-                      <span className={styles.checkTick} aria-hidden="true">
-                        ✓✓
-                      </span>
-                      <span>Encrypted share links &amp; albums with passcodes and burn caps</span>
-                    </li>
-                    <li>
-                      <span className={styles.checkTick} aria-hidden="true">
-                        ✓✓
-                      </span>
-                      <span>1-click HEIC → JPG conversion for Windows</span>
-                    </li>
-                    <li>
-                      <span className={styles.checkTick} aria-hidden="true">
-                        ✓✓
-                      </span>
-                      <span>Auto-save incoming drops straight to a PC folder</span>
-                    </li>
-                  </ul>
-                </div>
-                <div>
+                <div className={styles.v8PlanCtaWrap}>
                   <button
                     type="button"
-                    className={`${styles.pressBtn} ${styles.planBtnPrimary} ${styles.planBtnFull}`}
+                    className={styles.v8PlanBtnLight}
+                    onClick={() => onSelectPlan('free')}
+                  >
+                    Start free →
+                  </button>
+                  <p className={styles.v8PlanTrustLight}>
+                    No credit card required · Ready in seconds
+                  </p>
+                </div>
+              </div>
+
+              <div className={`${styles.v8PlanCard} ${styles.v8PlanCardPro}`}>
+                <div>
+                  <div className={styles.v8PlanNameRow}>
+                    <h3 className={styles.v8PlanName}>Pro</h3>
+                    <span className={styles.v8PlanBadge}>Founder Rate</span>
+                  </div>
+                  <div className={styles.v8PlanPrice}>
+                    {isYearly ? `£${PLANS.pro.yearlyPriceGbp}` : PLANS.pro.priceLabel}{' '}
+                    <span>
+                      {isYearly ? (
+                        `/year (${PLANS.pro.yearlyMonthlyLabel}/mo · 3 months free)`
+                      ) : (
+                        <>
+                          /month{' '}
+                          <s className={styles.v8PlanStrike}>{PLANS.pro.regularPriceLabel}</s>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <ul className={styles.v8PlanList}>
+                    <li>
+                      {PLANS.pro.maxFileLabel} per file · {PLANS.pro.maxStorageLabel} permanent
+                      storage
+                    </li>
+                    <li>Files &amp; media never expire</li>
+                    <li>Up to {PLANS.pro.maxDevices} paired devices</li>
+                    <li>Auto-save drops to a PC or Mac folder</li>
+                    <li>1-click iPhone HEIC → JPG conversion</li>
+                    <li>Multi-file album Share Links</li>
+                    <li>Passcode lock &amp; delete-after-download</li>
+                  </ul>
+                </div>
+                <div className={styles.v8PlanCtaWrap}>
+                  <button
+                    type="button"
+                    className={styles.v8PlanBtnMint}
                     onClick={() => onSelectPlan('pro')}
                   >
-                    Get Pro →
+                    Upgrade to Pro →
                   </button>
-                  <p className={styles.ctaNote}>Cancel anytime. Secure checkout via Stripe.</p>
+                  <p className={styles.v8PlanTrust}>
+                    Founder rate locked for life · Cancel anytime in 1 click
+                  </p>
                 </div>
               </div>
             </div>
@@ -729,7 +637,9 @@ export function DmFeedSection() {
         <AnimatedMsg side="right" id="faq" delayMs={100}>
           <div className={styles.faqCard}>
             <div className={styles.senderMeta}>
-              <span className={styles.senderName}>Lyga</span>
+              <span className={styles.senderName} style={{ color: 'var(--accent-primary)' }}>
+                Lyga ✓✓
+              </span>
               <span className={styles.timestamp}>4:22 PM</span>
             </div>
             <h2 className={styles.compareMsgTitle}>Of course. Here&apos;s what to know.</h2>
@@ -780,13 +690,22 @@ export function DmFeedSection() {
             <p className={styles.closingCtaCopy}>
               Ready when you are. Start free in seconds.
             </p>
-            <button
-              type="button"
-              className={`${styles.pressBtn} ${styles.closingCtaBtn}`}
-              onClick={() => onSelectPlan('free')}
-            >
-              Start Free →
-            </button>
+            <div className={styles.closingCtaActions}>
+              <button
+                type="button"
+                className={`${styles.pressBtn} ${styles.closingCtaBtn}`}
+                onClick={() => onSelectPlan('free')}
+              >
+                Start Free →
+              </button>
+              <button
+                type="button"
+                className={styles.closingCtaSecondary}
+                onClick={() => onSelectPlan('pro')}
+              >
+                Or lock in Pro ({PLANS.pro.priceLabel}/mo) →
+              </button>
+            </div>
           </div>
         </AnimatedMsg>
         </div>

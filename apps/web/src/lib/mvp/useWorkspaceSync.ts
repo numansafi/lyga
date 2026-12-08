@@ -453,7 +453,7 @@ export function useWorkspaceSync({
   useEffect(() => {
     if (!workspaceId) return;
     let disposed = false;
-    let pollMs = 12000;
+    let pollMs = 20000;
     let pollTimer: number | null = null;
     let lastRefreshAt = 0;
 
@@ -522,9 +522,9 @@ export function useWorkspaceSync({
       void loadWorkspace({ background: true });
     };
 
-    // 12s poll fallback; relaxes to 60s once Supabase Realtime is SUBSCRIBED,
-    // or tightens to 4s if Realtime fails / WebSocket is unavailable
-    setPollInterval(12000);
+    // 20s poll fallback; relaxes to 120s once Supabase Realtime is SUBSCRIBED,
+    // or tightens to 10s if Realtime fails / WebSocket is unavailable
+    setPollInterval(20000);
 
     const realtimeHandle = subscribeWorkspaceRealtime({
       supabase: getSupabaseBrowser(),

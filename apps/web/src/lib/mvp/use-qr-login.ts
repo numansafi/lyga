@@ -25,6 +25,7 @@ export function useQrLoginSession(opts: {
     qrKey: string;
   } | null>(null);
   const sessionSeqRef = useRef(0);
+  const autoRenewCountRef = useRef(0);
   const sharedDeviceRef = useRef(sharedDevice);
   const onApprovedRef = useRef(onApproved);
   const onErrorRef = useRef(onError);
@@ -32,7 +33,10 @@ export function useQrLoginSession(opts: {
   onApprovedRef.current = onApproved;
   onErrorRef.current = onError;
 
-  const startQrSession = useCallback(async () => {
+  const createQrSession = useCallback(async (isAutoRenew: boolean) => {
+    if (!isAutoRenew) {
+      autoRenewCountRef.current = 0;
+    }
     const seq = ++sessionSeqRef.current;
     try {
       setQrExpired(false);
@@ -56,6 +60,8 @@ export function useQrLoginSession(opts: {
       onErrorRef.current('Unable to start QR pairing. Refresh to try again.');
     }
   }, []);
+
+  const startQrSession = useCallback(() => createQrSession(false), [createQrSession]);
 
   useEffect(() => {
     if (enabled) {
@@ -92,7 +98,12 @@ export function useQrLoginSession(opts: {
 
         if (data.status === 'expired') {
           window.clearInterval(timer);
-          void startQrSession();
+          if (autoRenewCountRef.current < 2) {
+            autoRenewCountRef.current += 1;
+            void createQrSession(true);
+          } else {
+            setQrExpired(true);
+          }
         } else if (data.status === 'error') {
           window.clearInterval(timer);
           onErrorRef.current(data.error ?? 'Could not pair device.');
@@ -124,7 +135,7 @@ export function useQrLoginSession(opts: {
 
     const timer = window.setInterval(() => {
       void pollOnce();
-    }, 2000);
+    }, 4000);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -138,7 +149,7 @@ export function useQrLoginSession(opts: {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [enabled, qrChallenge, qrExpired, startQrSession]);
+  }, [enabled, qrChallenge, qrExpired, createQrSession]);
 
   return { qrUrl, qrExpired, startQrSession };
 }

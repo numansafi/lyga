@@ -37,6 +37,7 @@ export interface SharedLinksSheetProps {
   onUpdated: (dropLink: DropLinkSummary) => void;
   onRevoke: (dropLinkId: string) => Promise<void>;
   onRequirePro: (context?: UpgradeContext) => void;
+  withinPortal?: boolean;
 }
 
 export function SharedLinksSheet({
@@ -48,6 +49,7 @@ export function SharedLinksSheet({
   onUpdated,
   onRevoke,
   onRequirePro,
+  withinPortal = true,
 }: SharedLinksSheetProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SheetFilter>('all');
@@ -125,7 +127,9 @@ export function SharedLinksSheet({
       opened={opened}
       onClose={onClose}
       position="right"
-      size={420}
+      size={withinPortal ? 420 : 340}
+      withinPortal={withinPortal}
+      lockScroll={withinPortal}
       withCloseButton={false}
       closeOnEscape={false}
       aria-label="All shared links"

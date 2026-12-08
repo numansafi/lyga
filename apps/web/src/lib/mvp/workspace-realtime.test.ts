@@ -55,7 +55,7 @@ describe('mvp workspace-realtime', () => {
       });
 
       assert.equal(handle.isSubscribed(), false);
-      assert.deepEqual(pollIntervals, [4000]);
+      assert.deepEqual(pollIntervals, [10000]);
 
       // Calling notify/cleanup when Realtime failed to connect must also be safe
       assert.doesNotThrow(() => handle.notify());
@@ -112,7 +112,7 @@ describe('mvp workspace-realtime', () => {
 
     statusCb?.('SUBSCRIBED');
     assert.equal(handle.isSubscribed(), true);
-    assert.deepEqual(pollIntervals, [60000]);
+    assert.deepEqual(pollIntervals, [120000]);
 
     broadcastCb?.();
     assert.equal(refreshCount, 1);
@@ -123,8 +123,8 @@ describe('mvp workspace-realtime', () => {
     handle.cleanup();
     assert.equal(removedChannel, fakeChannel);
     assert.equal(handle.isSubscribed(), false);
-    // Late CLOSED during removeChannel must NOT push 4000ms
-    assert.deepEqual(pollIntervals, [60000]);
+    // Late CLOSED during removeChannel must NOT push 10000ms
+    assert.deepEqual(pollIntervals, [120000]);
 
     // Late broadcast after cleanup must NOT trigger refresh
     broadcastCb?.();
@@ -233,17 +233,17 @@ describe('mvp workspace-realtime', () => {
     // Initial subscribe should not force an extra catch-up refresh
     statusCb?.('SUBSCRIBED');
     assert.equal(events.length, 0);
-    assert.deepEqual(pollIntervals, [60000]);
+    assert.deepEqual(pollIntervals, [120000]);
 
     // Disconnect tightens poll interval
     statusCb?.('CHANNEL_ERROR');
     assert.equal(handle.isSubscribed(), false);
-    assert.deepEqual(pollIntervals, [60000, 4000]);
+    assert.deepEqual(pollIntervals, [120000, 10000]);
 
-    // Reconnect restores 60s polling AND triggers immediate catch-up refresh
+    // Reconnect restores 120s polling AND triggers immediate catch-up refresh
     statusCb?.('SUBSCRIBED');
     assert.equal(handle.isSubscribed(), true);
-    assert.deepEqual(pollIntervals, [60000, 4000, 60000]);
+    assert.deepEqual(pollIntervals, [120000, 10000, 120000]);
     assert.equal(events.length, 1);
     assert.equal(events[0]?.op, 'refresh');
 
