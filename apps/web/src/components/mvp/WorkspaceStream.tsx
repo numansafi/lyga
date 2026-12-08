@@ -11,6 +11,7 @@ import {
   type SetStateAction,
   type TouchEvent as ReactTouchEvent,
 } from 'react';
+import Link from 'next/link';
 import { Loader, Menu } from '@mantine/core';
 import {
   ArrowDownToLine,
@@ -79,6 +80,7 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
     onRequireProExpiry,
     onTriggerUpload,
     onTriggerPair,
+    emptyCta,
     showQr = false,
     isDecrypting = false,
     bottomRef,
@@ -204,7 +206,7 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
                     </span>
                   </li>
                 </ol>
-                {(onTriggerUpload || onTriggerPair) && (
+                {(onTriggerUpload || onTriggerPair || emptyCta) && (
                   <div className={styles.emptyActions}>
                     {onTriggerPair && !hasPairedSecondDevice && (
                       <button
@@ -217,16 +219,35 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
                         Pair another device
                       </button>
                     )}
-                    {onTriggerUpload && (
-                      <button
-                        type="button"
-                        className={`${styles.emptyActionBtn} ${
-                          hasPairedSecondDevice ? styles.emptyActionPrimary : ''
-                        }`}
-                        onClick={onTriggerUpload}
-                      >
-                        Upload a file
-                      </button>
+                    {emptyCta ? (
+                      emptyCta.onClick ? (
+                        <button
+                          type="button"
+                          className={`${styles.emptyActionBtn} ${styles.emptyActionPrimary}`}
+                          onClick={emptyCta.onClick}
+                        >
+                          {emptyCta.label}
+                        </button>
+                      ) : (
+                        <Link
+                          href={emptyCta.href ?? '/login'}
+                          className={`${styles.emptyActionBtn} ${styles.emptyActionPrimary}`}
+                        >
+                          {emptyCta.label}
+                        </Link>
+                      )
+                    ) : (
+                      onTriggerUpload && (
+                        <button
+                          type="button"
+                          className={`${styles.emptyActionBtn} ${
+                            hasPairedSecondDevice ? styles.emptyActionPrimary : ''
+                          }`}
+                          onClick={onTriggerUpload}
+                        >
+                          Upload a file
+                        </button>
+                      )
                     )}
                   </div>
                 )}

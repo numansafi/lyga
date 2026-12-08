@@ -96,7 +96,7 @@ export function WorkspaceKeyUnlockBanner({
     let active = true;
     let inFlight = false;
     const poll = async () => {
-      if (!active || inFlight) return;
+      if (!active || inFlight || document.visibilityState !== 'visible') return;
       inFlight = true;
       try {
         const res = await workspaceFetch(
@@ -135,7 +135,7 @@ export function WorkspaceKeyUnlockBanner({
       }
     };
     void poll();
-    const timer = window.setInterval(() => void poll(), 2000);
+    const timer = window.setInterval(() => void poll(), 3500);
     return () => {
       active = false;
       window.clearInterval(timer);

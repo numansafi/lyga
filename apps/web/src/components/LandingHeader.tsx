@@ -51,8 +51,8 @@ export function LandingHeader() {
       <header className={`${styles.header} ${scrolled ? styles.headerScrolled : ''}`}>
         <a href="#" className={styles.brand} onClick={() => setActiveSection(null)}>
           <svg
-            width="26"
-            height="26"
+            width="30"
+            height="30"
             viewBox="48 48 160 178"
             fill="none"
             aria-hidden="true"

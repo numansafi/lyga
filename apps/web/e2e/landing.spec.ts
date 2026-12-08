@@ -54,19 +54,55 @@ test.describe('Landing Page (/)', () => {
     await expect(page.getByText('Gone after one transfer')).toBeVisible();
 
     // FAQ accordion
-    const installFaq = page.getByRole('button', {
-      name: /Do I have to install an app on my computer/i,
+    const autoSaveFaq = page.getByRole('button', {
+      name: /How does Desktop Folder Auto-Save work/i,
     });
-    await installFaq.click();
-    await expect(installFaq).toHaveAttribute('aria-expanded', 'true');
+    await autoSaveFaq.click();
+    await expect(autoSaveFaq).toHaveAttribute('aria-expanded', 'true');
 
-    // Hero CTA navigates to /login?mode=signup
+    // Yearly pricing toggle shows £45 /year without duplicate /year
+    await page.getByRole('button', { name: /Yearly \(Save 25%\)/i }).click();
+    await expect(page.getByText(/£45 \/year \(£3\.75\/mo/i)).toBeVisible();
+
+    // Hero CTA navigates to /login
     await page.getByRole('button', { name: /Get started free/i }).click();
-    await expect(page).toHaveURL(/\/login\?mode=signup$/);
+    await expect(page).toHaveURL(/\/login$/);
 
     // Header Log in button navigates to /login
     await page.goto('/');
     await page.getByRole('button', { name: /^Log in$/i }).click();
     await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('interactive phone and browser preview syncs items and shares #key= links', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+
+    const phoneView = page.getByRole('region', { name: 'Phone view' });
+    const browserView = page.getByRole('region', { name: 'Browser view' });
+
+    await expect(phoneView).toBeVisible();
+    await expect(browserView).toBeVisible();
+
+    // Category tabs in Browser show seeded items
+    await browserView.getByRole('tab', { name: /Notes/i }).click();
+    await expect(browserView.getByText('Studio-5G · guest-4821').first()).toBeVisible();
+    await browserView.getByRole('tab', { name: /Media/i }).click();
+    await expect(browserView.getByText('IMG_4091.HEIC').first()).toBeVisible();
+    await browserView.getByRole('tab', { name: /Feed/i }).click();
+
+    // Send note from browser composer -> appears in phone
+    const browserInput = browserView.getByLabel('Send a note, link, or file');
+    await browserInput.fill('Check cut v3');
+    await browserInput.press('Enter');
+    await expect(phoneView.getByText('Check cut v3').first()).toBeVisible();
+
+    // Share link opens scoped modal inside browser frame
+    await page.getByRole('button', { name: 'Share link', exact: true }).click();
+    await expect(browserView.getByRole('button', { name: /Create & copy link/i })).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 });

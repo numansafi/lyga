@@ -95,6 +95,14 @@ export interface CreateDropLinkModalProps {
   onUpdated?: (dropLink: DropLinkSummary) => void;
   onRevoke: (dropLinkId: string) => Promise<void>;
   onRequirePro: (proReason?: DropPolicyFailureReason) => void;
+  demoShareUrls?: Record<string, string>;
+  withinPortal?: boolean;
+  onDemoCreate?: (args: {
+    item: DecryptedFeedItem;
+    expiry: ExpirySelection;
+    maxDownloads: number | null;
+    passcode: string | null;
+  }) => Promise<{ dropLink: DropLinkSummary; shareUrl: string }>;
 }
 
 export function CreateDropLinkModal({
@@ -111,6 +119,9 @@ export function CreateDropLinkModal({
   onUpdated,
   onRevoke,
   onRequirePro,
+  demoShareUrls,
+  withinPortal = true,
+  onDemoCreate,
 }: CreateDropLinkModalProps) {
   const isPro = plan === 'pro';
   const isAlbumMode = Array.isArray(albumItems) && albumItems.length >= 2;
@@ -185,6 +196,14 @@ export function CreateDropLinkModal({
       setResolvedUrls({});
       return;
     }
+    if (demoShareUrls) {
+      const next: Record<string, string | null> = {};
+      for (const dl of activeDropLinks) {
+        next[dl.id] = demoShareUrls[dl.id] ?? null;
+      }
+      setResolvedUrls(next);
+      return;
+    }
     let cancelled = false;
     void Promise.all(
       activeDropLinks.map(async (dl) => {
@@ -209,7 +228,7 @@ export function CreateDropLinkModal({
     return () => {
       cancelled = true;
     };
-  }, [opened, isAlbumMode, item, activeDropLinks, hkdfKey]);
+  }, [opened, isAlbumMode, item, activeDropLinks, hkdfKey, demoShareUrls]);
 
   const copyTextSafe = async (value: string): Promise<boolean> => {
     if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
@@ -251,6 +270,28 @@ export function CreateDropLinkModal({
     setUpdatingExpiry(true);
     setErrorMsg(null);
     try {
+      if (onDemoCreate) {
+        const presetMs =
+          nextExpiry === '1h'
+            ? 3600_000
+            : nextExpiry === '24h'
+              ? 86400_000
+              : nextExpiry === '7d'
+                ? 7 * 86400_000
+                : null;
+        const updatedLink: DropLinkSummary = {
+          ...link,
+          expiresAt: presetMs === null ? null : new Date(Date.now() + presetMs).toISOString(),
+        };
+        if (generatedLink?.id === updatedLink.id) {
+          setGeneratedLink(updatedLink);
+        }
+        onUpdated?.(updatedLink);
+        setStatusMsg('Expiration updated');
+        if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => setStatusMsg(null), 1800);
+        return;
+      }
       const res = await updateDropLinkExpiryForItem({
         dropLinkId: link.id,
         expiry: nextExpiry,
@@ -328,7 +369,7 @@ export function CreateDropLinkModal({
     if (creating) return;
     if (!isAlbumMode && !item) return;
     if (isAlbumMode && (!albumItems || albumItems.length < 2)) return;
-    if (!cryptoKey) {
+    if (!onDemoCreate && !cryptoKey) {
       setErrorMsg('Workspace encryption key is unavailable on this browser.');
       return;
     }
@@ -355,6 +396,28 @@ export function CreateDropLinkModal({
 
     try {
       const cleanPasscode = passcodeEnabled ? passcodeValue.trim() : null;
+      if (onDemoCreate && item) {
+        const demoRes = await onDemoCreate({
+          item,
+          expiry: expiry ?? defaultExpiry,
+          maxDownloads: burnAfterOne ? 1 : null,
+          passcode: cleanPasscode,
+        });
+        setGeneratedLink(demoRes.dropLink);
+        setGeneratedUrl(demoRes.shareUrl);
+        setGeneratedHasPasscode(Boolean(cleanPasscode));
+        setResolvedUrls((prev) => ({ ...prev, [demoRes.dropLink.id]: demoRes.shareUrl }));
+        onCreated(demoRes.dropLink, demoRes.shareUrl);
+
+        const copied = await copyTextSafe(demoRes.shareUrl);
+        if (copied) {
+          flashMainCopied();
+        } else {
+          setStatusMsg('Link created — copy it below');
+        }
+        return;
+      }
+      if (!cryptoKey) return;
       const res = isAlbumMode && albumItems
         ? await createAlbumDropLink({
             items: albumItems,
@@ -494,11 +557,23 @@ export function CreateDropLinkModal({
       onClose={() => {
         if (!creating) onClose();
       }}
+      withinPortal={withinPortal}
+      lockScroll={withinPortal}
       closeOnEscape={!creating}
       closeOnClickOutside={!creating}
       withCloseButton={false}
       aria-labelledby="share-link-modal-title"
       centered
+      styles={
+        withinPortal
+          ? undefined
+          : {
+              root: { position: 'absolute', inset: 0, zIndex: 60 },
+              overlay: { position: 'absolute', inset: 0 },
+              inner: { position: 'absolute', inset: 0, padding: 10 },
+              content: { maxWidth: '100%', maxHeight: '100%', overflowY: 'auto' },
+            }
+      }
       classNames={{
         content: styles.shareModalContent,
         body: styles.shareModalBody,
@@ -815,7 +890,7 @@ export function CreateDropLinkModal({
                 <button
                   type="button"
                   className={styles.sharePrimaryBtn}
-                  disabled={creating || (!isAlbumMode && !item) || !cryptoKey}
+                  disabled={creating || (!isAlbumMode && !item) || (!onDemoCreate && !cryptoKey)}
                   onClick={() => void handleCreate()}
                 >
                   {ctaLabel}
