@@ -1,3 +1,5 @@
+> **Historical Pre-Build Spec:** Superseded by live implementation — see apps/web/src/lib/pricingplan.ts and development.md for current limits and architecture.
+
 # Validation Landing Page and App Theme
 
 This document records the visual design system (shared between the landing page and the MVP web app) and the structure of the 48-hour validation landing page.

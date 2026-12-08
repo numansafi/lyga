@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { PLANS } from '../pricingplan.ts';
 import {
   buildUpgradePromptCopy,
   isExpiringWithinWindow,
@@ -27,6 +28,7 @@ describe('upgrade-context', () => {
     assert.match(copy.headline, /412\.0 MB/);
     assert.match(copy.detail, /250(\.0)? MB/);
     assert.match(copy.detail, /5 GB/);
+    assert.equal(copy.ctaLabel, `Upgrade & send up to ${PLANS.pro.maxFileLabel} →`);
   });
 
   it('formats storage context for both near-limit and upload-blocked scenarios', () => {
@@ -38,6 +40,7 @@ describe('upgrade-context', () => {
     assert.equal(nearLimit.analyticsReason, 'storage');
     assert.match(nearLimit.headline, /850\.0 MB/);
     assert.match(nearLimit.detail, /100 GB/);
+    assert.equal(nearLimit.ctaLabel, `Unlock ${PLANS.pro.maxStorageLabel} storage →`);
 
     const blockedFile = buildUpgradePromptCopy({
       reason: 'storage',
@@ -48,6 +51,7 @@ describe('upgrade-context', () => {
     });
     assert.match(blockedFile.headline, /shoot\.zip/);
     assert.match(blockedFile.headline, /120\.0 MB/);
+    assert.equal(blockedFile.ctaLabel, `Unlock ${PLANS.pro.maxStorageLabel} storage →`);
   });
 
   it('formats devices context with connected count and Pro 5-device cap', () => {
@@ -59,6 +63,7 @@ describe('upgrade-context', () => {
     assert.equal(copy.analyticsReason, 'devices');
     assert.match(copy.headline, /2 of 2/);
     assert.match(copy.detail, /5 devices/);
+    assert.equal(copy.ctaLabel, `Upgrade for ${PLANS.pro.maxDevices} devices →`);
   });
 
   it('formats expiry context with remaining hours/minutes and filename', () => {
@@ -152,5 +157,6 @@ describe('upgrade-context', () => {
     });
     assert.match(size.headline, /big\.mov/);
     assert.match(size.headline, /250 MB/);
+    assert.equal(size.ctaLabel, `Unlock ${PLANS.pro.maxFileLabel} Drop Links →`);
   });
 });

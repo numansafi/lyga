@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   Check,
@@ -31,6 +31,10 @@ import {
   type DecryptedFeedItem,
 } from '@/lib/mvp/feed-selectors';
 import { downloadV2Streamed } from '@/lib/mvp/multipart-client';
+import {
+  registerDropDownloadStream,
+  unregisterVideoStream,
+} from '@/lib/mvp/sw-preview-client';
 import { mapWithConcurrency } from '@/lib/mvp/workspace-blobs';
 import { buildZipBlobAsync, sanitizeZipSegment, type ZipEntryInput } from '@/lib/mvp/zip';
 import {
@@ -100,6 +104,17 @@ export function DropAlbumGallery({
   const [zipDownloading, setZipDownloading] = useState(false);
   const [zipProgress, setZipProgress] = useState<number | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const registeredSwDownloadsRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    const registered = registeredSwDownloadsRef.current;
+    return () => {
+      for (const idx of registered) {
+        void unregisterVideoStream(`drop-dl:${token}:${idx}`);
+      }
+      registered.clear();
+    };
+  }, [token]);
 
   const survivingAlbumItems = useMemo(() => {
     const availableSet = new Set((payload.items ?? []).map((it) => it.index));
@@ -167,10 +182,74 @@ export function DropAlbumGallery({
       setDownloadingIndex(entry.index);
       setDownloadError(null);
       try {
-        const res = await fetchDecryptedAlbumFileBlob(entry, {});
-        triggerBlobDownload(res.blob, fileName);
-        onDownloadCountChanged(res.downloadCount);
+        const totalChunks = entry.totalChunks ?? 1;
+        if (entry.formatVersion === 2 && totalChunks > 1) {
+          if (!entry.fileKeyB64) {
+            throw new Error('Missing file encryption key.');
+          }
+          const itemKey = await importRawAesKey(entry.fileKeyB64);
+          const syn = buildSyntheticAlbumItem(token, entry, payload.expiresAt);
+          const firstResolved = await resolveDropDownloadUrl(token, {
+            purpose: 'download',
+            itemIndex: entry.index,
+          });
+          let activeGrant = firstResolved.grant;
+          let usedFirst = false;
+
+          const result = await downloadV2Streamed(null, syn, {
+            saveToDisk: true,
+            overrideFileKey: itemKey,
+            resolveDownloadUrl: async (refresh) => {
+              if (!refresh && !usedFirst) {
+                usedFirst = true;
+                return firstResolved.downloadUrl;
+              }
+              const next = await resolveDropDownloadUrl(token, {
+                purpose: 'download',
+                itemIndex: entry.index,
+                refresh: true,
+                grant: activeGrant,
+              });
+              if (next.grant) activeGrant = next.grant;
+              return next.downloadUrl;
+            },
+            streamRegistration: {
+              registerSwStream: async () => {
+                const swUrl = await registerDropDownloadStream(
+                  token,
+                  itemKey,
+                  {
+                    title: entry.title,
+                    fileName: entry.fileName,
+                    mimeType: entry.mimeType,
+                    sizeBytes: entry.sizeBytes,
+                    formatVersion: entry.formatVersion,
+                    totalChunks,
+                  },
+                  totalChunks,
+                  {
+                    itemIndex: entry.index,
+                    ...(activeGrant ? { grant: activeGrant } : {}),
+                  }
+                );
+                if (swUrl) registeredSwDownloadsRef.current.add(entry.index);
+                return swUrl;
+              },
+            },
+          });
+          if (!result.streamedToDisk) {
+            triggerBlobDownload(result.blob, fileName);
+          }
+          onDownloadCountChanged(firstResolved.downloadCount);
+        } else {
+          const res = await fetchDecryptedAlbumFileBlob(entry, {});
+          triggerBlobDownload(res.blob, fileName);
+          onDownloadCountChanged(res.downloadCount);
+        }
       } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
         if (err instanceof DropGoneError) {
           onExpiredOrRevoked(err.reason);
           return;
@@ -186,6 +265,8 @@ export function DropAlbumGallery({
       fetchDecryptedAlbumFileBlob,
       onDownloadCountChanged,
       onExpiredOrRevoked,
+      payload.expiresAt,
+      token,
       zipDownloading,
     ]
   );
@@ -377,7 +458,7 @@ export function DropAlbumGallery({
       <div className={styles.albumGrid}>
         {survivingAlbumItems.map((entry) => {
           const safeThumb = isSafeImageThumbDataUrl(entry.thumbDataUrl) ? entry.thumbDataUrl : null;
-          const isFileEntry = entry.formatVersion === 1 || entry.formatVersion === 2;
+          const isFileEntry = entry.formatVersion === 2;
           const entryName = entry.fileName || entry.title || `Item ${entry.index + 1}`;
           const { stem, ext } = isFileEntry
             ? splitFileNameParts(entryName)

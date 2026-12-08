@@ -19,6 +19,7 @@ import {
   type DecryptedItemMeta,
 } from '@/lib/mvp/crypto';
 import { pruneDropLinksForItems } from '@/lib/mvp/drop-client';
+import { triggerBlobDownload } from '@/lib/mvp/download-blob';
 import { downloadV2Streamed } from '@/lib/mvp/multipart-client';
 import { toJpegFileName, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import type { ExportZipOptions } from '@/lib/mvp/workspace-blobs';
@@ -236,7 +237,7 @@ export function useWorkspaceActions({
     setErrorMsg(null);
     try {
       const { exportItemsToZip } = await import('@/lib/mvp/workspace-blobs');
-      const result = await exportItemsToZip(cryptoKey, targetItems, hkdfKey, { convertHeicToJpg });
+      const result = await exportItemsToZip(targetItems, hkdfKey, { convertHeicToJpg });
       if (!result.ok) {
         setErrorMsg(result.error);
         return false;
@@ -377,14 +378,7 @@ export function useWorkspaceActions({
         return;
       }
       const plainBlob = streamed.blob;
-      const objectUrl = URL.createObjectURL(plainBlob);
-      const a = document.createElement('a');
-      a.href = objectUrl;
-      a.download = item.meta.fileName || 'lyga-download';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+      triggerBlobDownload(plainBlob, item.meta.fileName || 'lyga-download');
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
@@ -429,14 +423,7 @@ export function useWorkspaceActions({
         jpgBlob = await convertHeicBlobToJpeg(plainBlob);
       }
 
-      const objectUrl = URL.createObjectURL(jpgBlob);
-      const a = document.createElement('a');
-      a.href = objectUrl;
-      a.download = toJpegFileName(item.meta.fileName || item.meta.title);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+      triggerBlobDownload(jpgBlob, toJpegFileName(item.meta.fileName || item.meta.title));
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
@@ -850,28 +837,6 @@ export function useWorkspaceActions({
     }
   };
 
-  const handleRevokeDropLink = async (dropLinkId: string) => {
-    setErrorMsg(null);
-    const target = dropLinks.find((d) => d.id === dropLinkId);
-    try {
-      const res = await workspaceFetch(`/api/mvp/drop-links/${encodeURIComponent(dropLinkId)}`, {
-        method: 'DELETE',
-      });
-      if (!res.ok && res.status !== 404) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        setErrorMsg(err?.error ?? 'Unable to revoke drop link.');
-        return;
-      }
-      setDropLinks?.((curr) => curr.filter((d) => d.id !== dropLinkId));
-      if (target) {
-        await deleteLocalDropKey(target.token).catch(() => undefined);
-      }
-      notifyPeers?.();
-    } catch {
-      setErrorMsg('Unable to revoke drop link.');
-    }
-  };
-
   return {
     handleStartCheckout,
     handleManageBilling,
@@ -893,6 +858,5 @@ export function useWorkspaceActions({
     handleUndoDelete,
     handleUnlockWithLink,
     handleRemoveDevice,
-    handleRevokeDropLink,
   };
 }

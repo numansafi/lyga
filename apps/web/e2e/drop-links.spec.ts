@@ -243,7 +243,7 @@ test.describe('Encrypted Public Drop Links (#key=)', () => {
     await expect(dialog.getByText('Free includes 1 active 24h share link')).toBeVisible();
     await dialog.getByRole('button', { name: 'Upgrade to Pro' }).click();
     await expect(
-      page.getByRole('dialog').getByText('Free includes 1 active 24h share link')
+      page.getByRole('dialog').getByText('Free includes 1 active 24h Drop Link')
     ).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Mail, QrCode } from 'lucide-react';
+import { validatePasswordStrength } from '@/lib/auth-validation';
 import { validateAuthEmail } from '@/lib/email-validation';
 import { getWorkspacePath } from '@/lib/hosts';
 import {
@@ -43,15 +44,6 @@ const PASSWORD_RULES = [
   { id: 'digit', label: 'Number', test: (p: string) => /\d/.test(p) },
   { id: 'symbol', label: 'Symbol', test: (p: string) => /[^A-Za-z0-9]/.test(p) },
 ];
-
-function validateSignUpPassword(pw: string): string | null {
-  if (pw.length < 8) return 'Password must be at least 8 characters.';
-  if (!/[a-z]/.test(pw)) return 'Include at least one lowercase letter.';
-  if (!/[A-Z]/.test(pw)) return 'Include at least one uppercase letter.';
-  if (!/\d/.test(pw)) return 'Include at least one number.';
-  if (!/[^A-Za-z0-9]/.test(pw)) return 'Include at least one symbol (e.g. !@#$%).';
-  return null;
-}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -277,7 +269,7 @@ export default function LoginPage() {
     setFieldErrors((prev) => ({
       ...prev,
       password: isSignUp
-        ? (validateSignUpPassword(password) ?? undefined)
+        ? (validatePasswordStrength(password) ?? undefined)
         : password.length < 6
           ? 'Password must be at least 6 characters.'
           : undefined,
@@ -331,7 +323,7 @@ export default function LoginPage() {
       nextErrors.email = check.error ?? 'Please enter a valid email address.';
     }
     if (isSignUp) {
-      const pwError = validateSignUpPassword(password);
+      const pwError = validatePasswordStrength(password);
       if (pwError) nextErrors.password = pwError;
     } else if (password.length < 6) {
       nextErrors.password = 'Password must be at least 6 characters.';

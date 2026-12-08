@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { PLANS } from '@/lib/pricingplan';
 import styles from '../LegalPage.module.css';
 
 export const metadata: Metadata = {
@@ -42,9 +43,10 @@ export default function TermsPage() {
         <section className={styles.section}>
           <h2 className={styles.heading}>3. Plans and storage limits</h2>
           <p className={styles.copy}>
-            Free accounts include 250 MB per file, 1 GB active storage, 3-day file retention, and up
-            to 2 paired devices. Paid Pro plans, when enabled, expand file size, storage, retention,
-            and device limits and can be canceled anytime.
+            Free accounts include {PLANS.free.maxFileLabel} per file, {PLANS.free.maxStorageLabel}{' '}
+            active storage, {PLANS.free.expiryDays}-day file retention, and up to{' '}
+            {PLANS.free.maxDevices} paired devices. Paid Pro plans, when enabled, expand file size,
+            storage, retention, and device limits and can be canceled anytime.
           </p>
         </section>
 

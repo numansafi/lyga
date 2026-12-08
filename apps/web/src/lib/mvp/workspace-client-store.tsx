@@ -61,7 +61,6 @@ export interface WorkspaceCategorySlice {
   onShareItem: (item: DecryptedFeedItem) => void;
   onTriggerUpload: () => void;
   uploadDisabled?: boolean;
-  externalLinkPreviews: boolean;
 }
 
 export interface WorkspaceStreamSlice {
@@ -100,7 +99,6 @@ export interface WorkspaceStreamSlice {
   emptyCta?: { label: string; href?: string; onClick?: () => void };
   showQr?: boolean;
   isDecrypting?: boolean;
-  externalLinkPreviews: boolean;
   bottomRef: RefObject<HTMLDivElement | null>;
 }
 

@@ -103,7 +103,6 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
 
     const result = await createDropLinkForItem({
       item,
-      cryptoKey,
       hkdfKey,
       expiry: '7d',
     });
@@ -137,8 +136,6 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
 
   it('creates a formatVersion 0 text/link/code Drop Link and resolves via local drop key', async () => {
     setOrigin('https://uselyga.com');
-    const wmk = generateWorkspaceKey();
-    const cryptoKey = await importWorkspaceKey(wmk);
 
     const item: DecryptedFeedItem = {
       raw: {
@@ -185,7 +182,6 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
 
     const result = await createDropLinkForItem({
       item,
-      cryptoKey,
       hkdfKey: null,
       expiry: 'never',
     });
@@ -220,8 +216,6 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
 
   it('surfaces pro_required error code when server returns 403', async () => {
     setOrigin('https://uselyga.com');
-    const wmk = generateWorkspaceKey();
-    const cryptoKey = await importWorkspaceKey(wmk);
 
     const item: DecryptedFeedItem = {
       raw: {
@@ -251,7 +245,6 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
 
     const result = await createDropLinkForItem({
       item,
-      cryptoKey,
       hkdfKey: null,
       expiry: '24h',
     });
@@ -328,7 +321,6 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
   it('creates passcode-protected Drop Link without leaking passcode or plaintext key on client storage', async () => {
     setOrigin('https://uselyga.com');
     const wmk = generateWorkspaceKey();
-    const cryptoKey = await importWorkspaceKey(wmk);
     const hkdfKey = await importWorkspaceHkdfKey(wmk);
 
     const item: DecryptedFeedItem = {
@@ -376,7 +368,6 @@ describe('drop-client createDropLinkForItem & resolveShareUrlForActiveDropLink',
 
     const result = await createDropLinkForItem({
       item,
-      cryptoKey,
       hkdfKey,
       expiry: '7d',
       maxDownloads: 1,

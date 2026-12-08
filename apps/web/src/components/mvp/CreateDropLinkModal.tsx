@@ -430,7 +430,6 @@ export function CreateDropLinkModal({
           })
         : await createDropLinkForItem({
             item: item!,
-            cryptoKey,
             hkdfKey,
             expiry: expiry ?? defaultExpiry,
             maxDownloads: burnAfterOne ? 1 : null,

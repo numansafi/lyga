@@ -5,7 +5,6 @@ import {
   encryptFileFrameV2,
   generateWorkspaceKey,
   importWorkspaceHkdfKey,
-  importWorkspaceKey,
 } from './crypto.ts';
 import type { DecryptedFeedItem } from './feed-selectors.ts';
 import { fetchDecryptedPlainBlob } from './workspace-blobs.ts';
@@ -43,10 +42,7 @@ function makeV2FeedItem(
 describe('fetchDecryptedPlainBlob', () => {
   it('uses options.resolveDownloadUrl when provided instead of calling /api/mvp/download-url', async () => {
     const wmk = generateWorkspaceKey();
-    const [key, hkdfKey] = await Promise.all([
-      importWorkspaceKey(wmk),
-      importWorkspaceHkdfKey(wmk),
-    ]);
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
     const plain = new TextEncoder().encode('hello-lyga-png');
     const fileKey = await deriveFileKey(hkdfKey, 'ws_1_blob');
     const frame = await encryptFileFrameV2(fileKey, plain, 0, 1);
@@ -64,7 +60,7 @@ describe('fetchDecryptedPlainBlob', () => {
     }) as typeof fetch;
 
     try {
-      const blob = await fetchDecryptedPlainBlob(key, item, hkdfKey, {
+      const blob = await fetchDecryptedPlainBlob(item, hkdfKey, {
         resolveDownloadUrl: async (forceRefresh) => {
           assert.equal(forceRefresh, false);
           return 'https://r2.test/prefetched-blob';
@@ -81,16 +77,13 @@ describe('fetchDecryptedPlainBlob', () => {
 
   it('returns null when hkdfKey is missing or options.resolveDownloadUrl rejects', async () => {
     const wmk = generateWorkspaceKey();
-    const [key, hkdfKey] = await Promise.all([
-      importWorkspaceKey(wmk),
-      importWorkspaceHkdfKey(wmk),
-    ]);
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
     const item = makeV2FeedItem('item-err', 12);
 
-    assert.equal(await fetchDecryptedPlainBlob(key, item, null), null);
+    assert.equal(await fetchDecryptedPlainBlob(item, null), null);
 
     await assert.rejects(() =>
-      fetchDecryptedPlainBlob(key, item, hkdfKey, {
+      fetchDecryptedPlainBlob(item, hkdfKey, {
         resolveDownloadUrl: async () => {
           throw new Error('Unable to get download URL.');
         },
@@ -100,10 +93,7 @@ describe('fetchDecryptedPlainBlob', () => {
 
   it('falls back to /api/mvp/download-url when options.resolveDownloadUrl is omitted', async () => {
     const wmk = generateWorkspaceKey();
-    const [key, hkdfKey] = await Promise.all([
-      importWorkspaceKey(wmk),
-      importWorkspaceHkdfKey(wmk),
-    ]);
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
     const plain = new TextEncoder().encode('fallback-bytes');
     const fileKey = await deriveFileKey(hkdfKey, 'ws_1_blob');
     const frame = await encryptFileFrameV2(fileKey, plain, 0, 1);
@@ -126,7 +116,7 @@ describe('fetchDecryptedPlainBlob', () => {
     }) as typeof fetch;
 
     try {
-      const blob = await fetchDecryptedPlainBlob(key, item, hkdfKey);
+      const blob = await fetchDecryptedPlainBlob(item, hkdfKey);
       assert.ok(blob);
       assert.equal(await blob.text(), 'fallback-bytes');
       assert.deepEqual(requestedUrls, [

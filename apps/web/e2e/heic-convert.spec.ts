@@ -249,7 +249,7 @@ test.describe('1-click HEIC to JPG Pro feature', () => {
     // Feed ⋯ menu on shot.png (most recent) should NOT show Save as JPG
     const actionBtns = page.getByRole('button', { name: 'Message actions' });
     await actionBtns.last().click({ force: true });
-    await expect(page.getByRole('menuitem', { name: 'Share link' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Share', exact: true })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Save as JPG' })).toHaveCount(0);
     await page.keyboard.press('Escape');
 

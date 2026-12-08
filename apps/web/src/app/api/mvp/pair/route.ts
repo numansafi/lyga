@@ -1,9 +1,9 @@
 import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
 import {
   checkRateLimit,
   CLIENT_ID_COOKIE_NAME,
   mapStoreError,
+  privateJson,
   resolveClientInstanceIds,
   setClientIdCookie,
   setSessionCookie,
@@ -14,7 +14,7 @@ import { pairDeviceByCode } from '@/lib/mvp/workspace-store';
 
 export async function POST(req: Request) {
   if (!checkRateLimit(req, 'pair', 15, 60_000)) {
-    return NextResponse.json({ error: 'Too many pairing attempts. Try again shortly.' }, { status: 429 });
+    return privateJson({ error: 'Too many pairing attempts. Try again shortly.' }, 429);
   }
   try {
     const body = (await req.json().catch(() => null)) as {
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       typeof body?.deviceId === 'string' && body.deviceId.trim() ? body.deviceId.trim() : undefined;
 
     if (!code) {
-      return NextResponse.json({ error: 'Pairing code is required.' }, { status: 400 });
+      return privateJson({ error: 'Pairing code is required.' }, 400);
     }
 
     const cookieStore = await cookies();
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
 
     const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
 
-    const res = NextResponse.json({
+    const res = privateJson({
       ok: true,
       workspaceId: result.workspace.id,
       deviceId: result.device.id,
@@ -77,6 +77,6 @@ export async function POST(req: Request) {
     return res;
   } catch (err) {
     console.error('[mvp pair POST]', err);
-    return NextResponse.json({ error: 'Unable to pair device.' }, { status: 500 });
+    return privateJson({ error: 'Unable to pair device.' }, 500);
   }
 }

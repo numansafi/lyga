@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@mantine/core';
 import { Check, Eye, EyeOff, Lock, X } from 'lucide-react';
+import { validatePasswordStrength } from '@/lib/auth-validation';
 import { getWorkspacePath } from '@/lib/hosts';
 import { wrapWorkspaceKey } from '@/lib/mvp/crypto';
 import { buildDeviceAttachParams, setStoredDeviceId } from '@/lib/mvp/device-label';
@@ -41,15 +42,9 @@ export default function ResetPasswordPage() {
     if (!supabase) return;
     setErrorMsg(null);
     const nextErrors: { password?: string; confirm?: string } = {};
-    if (password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters.';
-    } else if (
-      !/[a-z]/.test(password) ||
-      !/[A-Z]/.test(password) ||
-      !/\d/.test(password) ||
-      !/[^A-Za-z0-9]/.test(password)
-    ) {
-      nextErrors.password = 'Include uppercase, lowercase, a number, and a symbol.';
+    const pwError = validatePasswordStrength(password);
+    if (pwError) {
+      nextErrors.password = pwError;
     }
     if (confirmPassword !== password) {
       nextErrors.confirm = 'Passwords do not match.';

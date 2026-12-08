@@ -81,7 +81,7 @@ export function buildUpgradePromptCopy(
       return {
         headline: `${ctx.fileName} is ${formatBytes(ctx.fileBytes)}`,
         detail: `Free supports up to ${formatBytes(ctx.maxBytes)} per file. Upgrade to send files up to ${PLANS.pro.maxFileLabel} at original quality.`,
-        ctaLabel: 'Upgrade & send up to 5 GB →',
+        ctaLabel: `Upgrade & send up to ${PLANS.pro.maxFileLabel} →`,
         analyticsReason: 'file_size',
       };
 
@@ -90,14 +90,14 @@ export function buildUpgradePromptCopy(
         return {
           headline: `Not enough space for ${ctx.fileName} (${formatBytes(ctx.fileBytes)})`,
           detail: `You're using ${formatBytes(ctx.usedBytes)} of ${formatBytes(ctx.maxBytes)}. Unlock ${PLANS.pro.maxStorageLabel} of persistent encrypted storage with Lyga Pro.`,
-          ctaLabel: 'Unlock 100 GB storage →',
+          ctaLabel: `Unlock ${PLANS.pro.maxStorageLabel} storage →`,
           analyticsReason: 'storage',
         };
       }
       return {
         headline: `You've used ${formatBytes(ctx.usedBytes)} of ${formatBytes(ctx.maxBytes)}`,
         detail: `Unlock ${PLANS.pro.maxStorageLabel} of persistent encrypted storage that never expires with Lyga Pro.`,
-        ctaLabel: 'Unlock 100 GB storage →',
+        ctaLabel: `Unlock ${PLANS.pro.maxStorageLabel} storage →`,
         analyticsReason: 'storage',
       };
 
@@ -105,7 +105,7 @@ export function buildUpgradePromptCopy(
       return {
         headline: `${ctx.connectedCount} of ${ctx.maxDevices} Free devices paired`,
         detail: `Pair up to ${PLANS.pro.maxDevices} devices without replacing an existing device on Lyga Pro.`,
-        ctaLabel: 'Upgrade for 5 devices →',
+        ctaLabel: `Upgrade for ${PLANS.pro.maxDevices} devices →`,
         analyticsReason: 'devices',
       };
 
@@ -168,7 +168,7 @@ export function buildUpgradePromptCopy(
               ? `${ctx.fileName} is over the ${PLANS.free.maxFileLabel} Free limit`
               : `Files over ${PLANS.free.maxFileLabel} require Pro`,
             detail: `Free Drop Links support up to ${PLANS.free.maxFileLabel}. Upgrade to Lyga Pro to share files up to ${PLANS.pro.maxFileLabel}.`,
-            ctaLabel: 'Unlock 5 GB Drop Links →',
+            ctaLabel: `Unlock ${PLANS.pro.maxFileLabel} Drop Links →`,
             analyticsReason: 'drop_link',
           };
         default:

@@ -87,7 +87,6 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
     onShareItem,
     onTriggerUpload,
     uploadDisabled = false,
-    externalLinkPreviews,
   } = useWorkspaceCategory();
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
@@ -857,7 +856,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                         const isPinned = pinnedSet.has(item.raw.id);
                         const isShared = activeDropLinkItemIds.has(item.raw.id);
                         const canPreview = Boolean(
-                          (isFile && pKind) || (externalLinkPreviews && linkInfo?.youtubeEmbedUrl)
+                          (isFile && pKind) || linkInfo?.youtubeEmbedUrl
                         );
 
                         return (
@@ -949,7 +948,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                     <DarkFileBadge ext={ext} />
                                   </div>
                                 )
-                              ) : externalLinkPreviews && linkInfo?.youtubeThumbUrl ? (
+                              ) : linkInfo?.youtubeThumbUrl ? (
                                 <a
                                   href={linkInfo.safeHref}
                                   target="_blank"
@@ -964,7 +963,7 @@ export const WorkspaceCategoryView = memo(function WorkspaceCategoryView() {
                                     className={styles.thumbImg}
                                   />
                                 </a>
-                              ) : externalLinkPreviews && linkInfo ? (
+                              ) : linkInfo ? (
                                 <div className={styles.groupRowIcon} aria-hidden="true">
                                   <img
                                     src={linkInfo.faviconUrl}

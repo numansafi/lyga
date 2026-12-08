@@ -136,7 +136,7 @@ export function useFolderAutoSave({
         fetchPlainBlob: async (item, signal) => {
           const activeCrypto = cryptoKeyRef.current;
           if (!activeCrypto) return null;
-          return fetchDecryptedPlainBlob(activeCrypto, item, hkdfKeyRef.current, { signal });
+          return fetchDecryptedPlainBlob(item, hkdfKeyRef.current, { signal });
         },
         convertHeicToJpeg: (blob) => convertHeicBlobToJpeg(blob),
         onStateChange: (next) => {

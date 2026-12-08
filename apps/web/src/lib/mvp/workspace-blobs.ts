@@ -10,6 +10,7 @@ import {
   ZIP32_MAX_BYTES,
   type DecryptedFeedItem,
 } from './feed-selectors.ts';
+import { triggerBlobDownload } from './download-blob.ts';
 import { downloadV2Streamed } from './multipart-client.ts';
 import { buildZipBlobAsync, sanitizeZipSegment, type ZipEntryInput } from './zip.ts';
 
@@ -35,9 +36,8 @@ export async function mapWithConcurrency<T, R>(
 }
 
 export async function fetchDecryptedPlainBlob(
-  _cryptoKey: CryptoKey,
   item: DecryptedFeedItem,
-  hkdfKey?: CryptoKey | null,
+  hkdfKey: CryptoKey | null | undefined,
   options?: { resolveDownloadUrl?: (forceRefresh?: boolean) => Promise<string>; signal?: AbortSignal }
 ): Promise<Blob | null> {
   if (!item.raw.blob_key || item.meta.formatVersion !== 2 || !hkdfKey) return null;
@@ -263,7 +263,6 @@ export interface ExportZipOptions {
 }
 
 export async function exportItemsToZip(
-  cryptoKey: CryptoKey,
   items: DecryptedFeedItem[],
   hkdfKey?: CryptoKey | null,
   options: ExportZipOptions = {}
@@ -285,7 +284,7 @@ export async function exportItemsToZip(
   const convertHeic = Boolean(options.convertHeicToJpg);
   const fetchBlob =
     options.fetchPlainBlob ??
-    ((item: DecryptedFeedItem) => fetchDecryptedPlainBlob(cryptoKey, item, hkdfKey));
+    ((item: DecryptedFeedItem) => fetchDecryptedPlainBlob(item, hkdfKey));
   const convertHeicBlob =
     options.convertHeicBlob ?? ((blob: Blob) => convertHeicBlobToJpeg(blob));
 
@@ -374,13 +373,6 @@ export async function exportItemsToZip(
     options.onZipReady(blob, fileName);
     return { ok: true };
   }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  triggerBlobDownload(blob, fileName);
   return { ok: true };
 }

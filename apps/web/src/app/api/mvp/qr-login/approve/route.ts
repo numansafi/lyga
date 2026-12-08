@@ -1,5 +1,4 @@
-import { NextResponse } from 'next/server';
-import { mapStoreError, withWorkspaceSession } from '@/lib/mvp/api-context';
+import { mapStoreError, privateJson, withWorkspaceSession } from '@/lib/mvp/api-context';
 import {
   approveQrLoginChallenge,
   isQrLoginChallengePending,
@@ -24,21 +23,21 @@ export async function POST(req: Request) {
         typeof body?.replaceDeviceId === 'string' ? body.replaceDeviceId.trim() : '';
 
       if (!id || !encryptedWmk) {
-        return NextResponse.json({ error: 'Missing QR approval fields.' }, { status: 400 });
+        return privateJson({ error: 'Missing QR approval fields.' }, 400);
       }
 
       if (replaceDeviceId && replaceDeviceId === session.deviceId) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'Cannot replace the device currently approving.' },
-          { status: 400 }
+          400
         );
       }
 
       const ws = await getWorkspaceState(session.workspaceId, session.deviceId);
       if (!ws || (auth && ws.workspace.user_id && ws.workspace.user_id !== auth.userId)) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'Device session is no longer active. Sign in again.' },
-          { status: 401 }
+          401
         );
       }
 
@@ -47,9 +46,9 @@ export async function POST(req: Request) {
       if (replaceDeviceId) {
         const pending = await isQrLoginChallengePending(id);
         if (!pending) {
-          return NextResponse.json(
+          return privateJson(
             { error: 'QR code expired. Refresh the QR code on your computer and try again.' },
-            { status: 410 }
+            410
           );
         }
         const removed = await removeWorkspaceDevice(
@@ -69,13 +68,13 @@ export async function POST(req: Request) {
 
       const ok = await approveQrLoginChallenge(id, activePairCode, encryptedWmk);
       if (!ok) {
-        return NextResponse.json(
+        return privateJson(
           { error: 'QR code expired. Refresh the QR code on your computer and try again.' },
-          { status: 410 }
+          410
         );
       }
 
-      return NextResponse.json({ ok: true });
+      return privateJson({ ok: true });
     }
   );
 }

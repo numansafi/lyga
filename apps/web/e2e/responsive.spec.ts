@@ -75,7 +75,12 @@ test.describe('Cross-device responsive layout invariants', () => {
   }) => {
     for (const route of ['/', '/login']) {
       await page.goto(route);
-      await page.waitForLoadState('networkidle');
+      if (route === '/login') {
+        await page.waitForLoadState('domcontentloaded');
+        await expect(page.getByRole('heading', { name: 'Sign in to Lyga' })).toBeVisible();
+      } else {
+        await page.waitForLoadState('networkidle');
+      }
       await assertResponsiveLayout(page, { checkMobileInputFontSize: isMobile });
     }
 

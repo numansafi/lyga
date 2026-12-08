@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
 import {
   CLIENT_ID_COOKIE_NAME,
+  privateJson,
   resolveClientInstanceIds,
   setClientIdCookie,
   setSessionCookie,
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     const cookieStore = await cookies();
     const auth = decodeAuthToken(cookieStore.get(AUTH_COOKIE_NAME)?.value);
     if (!auth) {
-      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+      return privateJson({ error: 'Authentication required.' }, 401);
     }
 
     const body = (await req.json().catch(() => null)) as {
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     const replaceDeviceId =
       typeof body?.replaceDeviceId === 'string' ? body.replaceDeviceId.trim() : '';
     if (!replaceDeviceId) {
-      return NextResponse.json({ error: 'Device to replace is required.' }, { status: 400 });
+      return privateJson({ error: 'Device to replace is required.' }, 400);
     }
 
     const { candidateIds, assignedClientId } = resolveClientInstanceIds(
@@ -46,10 +46,10 @@ export async function POST(req: Request) {
       candidateIds.length > 0 ? candidateIds : [assignedClientId]
     );
     if (!result.ok) {
-      return NextResponse.json({ error: 'Device to replace was not found.' }, { status: 404 });
+      return privateJson({ error: 'Device to replace was not found.' }, 404);
     }
 
-    const res = NextResponse.json({
+    const res = privateJson({
       ok: true,
       workspaceId: result.workspace.id,
       deviceId: result.deviceId,
@@ -67,6 +67,6 @@ export async function POST(req: Request) {
     return res;
   } catch (err) {
     console.error('[mvp workspace replace-device POST]', err);
-    return NextResponse.json({ error: 'Unable to replace device.' }, { status: 500 });
+    return privateJson({ error: 'Unable to replace device.' }, 500);
   }
 }

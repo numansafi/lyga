@@ -83,7 +83,6 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
     emptyCta,
     showQr = false,
     isDecrypting = false,
-    externalLinkPreviews,
     bottomRef,
   } = useWorkspaceStream();
   const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
@@ -325,7 +324,6 @@ export const WorkspaceStream = memo(function WorkspaceStream() {
                 isPro={isPro}
                 onRequireProExpiry={onRequireProExpiry}
                 togglePin={togglePin}
-                externalLinkPreviews={externalLinkPreviews}
               />
             );
           })}
@@ -364,7 +362,6 @@ interface StreamBubbleRowProps {
   isPro: boolean;
   onRequireProExpiry?: (item: DecryptedFeedItem) => void;
   togglePin: (id: string) => void;
-  externalLinkPreviews: boolean;
 }
 
 const StreamBubbleRow = memo(function StreamBubbleRow({
@@ -395,7 +392,6 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   isPro,
   onRequireProExpiry,
   togglePin,
-  externalLinkPreviews,
 }: StreamBubbleRowProps) {
   const kind = item.raw.kind;
   const isFile = kind === 'media' || kind === 'file';
@@ -876,7 +872,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                     <div className={styles.linkPreviewCard}>
                       <div className={styles.linkPreviewMeta}>
                         <div className={styles.linkPreviewHostRow}>
-                          {externalLinkPreviews && linkInfo ? (
+                          {linkInfo ? (
                             <img
                               src={linkInfo.faviconUrl}
                               alt=""

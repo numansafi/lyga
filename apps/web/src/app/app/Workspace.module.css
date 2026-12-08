@@ -852,10 +852,6 @@
   opacity: 0.65;
 }
 
-.bubbleMenuItem[data-active="true"] .deviceMenuMeta {
-  color: #5eead4;
-}
-
 .bubbleMenuItem[data-danger="true"] {
   color: #f87171;
 }
@@ -1031,38 +1027,6 @@
   height: 12px;
   font-size: 7.5px;
   letter-spacing: 0.04em;
-}
-
-.saveBtnIn {
-  appearance: none;
-  border: 0;
-  border-radius: 999px;
-  padding: 7px 14px;
-  font-size: 12.5px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  cursor: pointer;
-  background: #2dd4bf;
-  color: #042220;
-  transition: transform 120ms ease-out, background-color 140ms ease, opacity 140ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .saveBtnIn:hover:not(:disabled) {
-    background: #5eead4;
-  }
-}
-
-.saveBtnIn:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-.saveBtnIn:disabled {
-  opacity: 0.65;
-  cursor: wait;
 }
 
 .attachmentMeta {
@@ -1855,44 +1819,6 @@
   flex-shrink: 0;
 }
 
-.syncStatusPill {
-  appearance: none;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: 999px;
-  background: rgba(52, 211, 153, 0.1);
-  border: 1px solid rgba(52, 211, 153, 0.25);
-  color: #6ee7b7;
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  cursor: default;
-}
-
-.syncStatusDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: #2dd4bf;
-  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.16);
-  flex-shrink: 0;
-}
-
-.syncStatusSingle {
-  background: rgba(251, 191, 36, 0.1);
-  border-color: rgba(251, 191, 36, 0.28);
-  color: #fde68a;
-  cursor: pointer;
-}
-
-.syncStatusSingle .syncStatusDot {
-  background: #fbbf24;
-  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.16);
-}
-
 .railSection {
   padding: 13px 14px;
   display: flex;
@@ -1974,66 +1900,11 @@
   cursor: not-allowed;
 }
 
-.railUpgradeCard {
-  appearance: none;
-  width: 100%;
-  padding: 9px 10px;
-  border-radius: 9px;
-  background: rgba(20, 184, 166, 0.09);
-  border: 1px solid rgba(20, 184, 166, 0.3);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  cursor: pointer;
-  text-align: left;
-  transition: background-color 140ms ease, transform 120ms ease;
-}
-
-.railUpgradeCard:active {
-  transform: scale(0.98);
-}
-
-@media (hover: hover) {
-  .railUpgradeCard:hover {
-    background: rgba(20, 184, 166, 0.15);
-  }
-}
-
 .railUpgradeMeta {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
-}
-
-.railUpgradeTitle {
-  font-size: 12px;
-  font-weight: 600;
-  color: #f0fdfa;
-}
-
-.railUpgradeSub {
-  font-size: 10.5px;
-  color: var(--app-text-soft);
-}
-
-.railUpgradePrice {
-  padding: 4px 8px;
-  border-radius: 7px;
-  background: rgba(20, 184, 166, 0.16);
-  border: 1px solid rgba(20, 184, 166, 0.32);
-  color: #5eead4;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.deviceActions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .accountMenuWrap {
@@ -2178,7 +2049,9 @@
   .accountTriggerChevron {
     transition: none;
   }
+}
 
+@media (prefers-reduced-motion: reduce) and (hover: hover) and (pointer: fine) {
   .accountTriggerBtn:hover .cipherSealRing,
   .avatarSquircle:hover .cipherSealRing {
     transform: none;
@@ -2331,7 +2204,6 @@
   color: #5eead4;
 }
 
-.modalTextarea,
 .modalInput {
   width: 100%;
   background: #0d1312;
@@ -2345,7 +2217,6 @@
   outline: none;
 }
 
-.modalTextarea:focus,
 .modalInput:focus {
   border-color: #5eead4;
   box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.16);
@@ -2723,30 +2594,6 @@
   flex-shrink: 0;
 }
 
-.accountPopBtnMultiline {
-  align-items: flex-start;
-  padding-top: 8px;
-  padding-bottom: 8px;
-}
-
-.accountPopBtnMultiline .accountPopIcon {
-  margin-top: 2px;
-}
-
-.accountPopSignOutCol {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.25;
-}
-
-.accountPopSub {
-  font-size: 12px;
-  font-weight: 400;
-  color: #94a3b8;
-  margin-top: 2px;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .accountPopBtn:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.05);
@@ -2898,60 +2745,11 @@
   min-height: 0;
 }
 
-.qrCard {
-  flex-shrink: 0;
-  background:
-    radial-gradient(ellipse 80% 70% at 50% 34%, rgba(45, 212, 191, 0.18), transparent 72%),
-    #141c1b;
-  border: 1.5px solid rgba(94, 234, 212, 0.32);
-  border-radius: 14px;
-  padding: 12px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
-  transform-origin: top right;
-  opacity: 0;
-  transform: translateY(-6px) scale(0.96);
-  transition:
-    opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 170ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.qrCollapse[data-open='true'] .qrCard {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  transition:
-    opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .qrCollapse {
     transition-property: grid-template-rows, margin-top;
     transition-duration: 150ms;
   }
-
-  .qrCard {
-    transform: none;
-    transition-property: opacity;
-    transition-duration: 150ms;
-  }
-
-  .qrCollapse[data-open='true'] .qrCard {
-    transform: none;
-    transition-duration: 150ms;
-  }
-}
-
-.qrHero {
-  width: 100%;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .qrStage {
@@ -3005,453 +2803,12 @@
   border-bottom-right-radius: 6px;
 }
 
-.qrBox {
-  position: relative;
-  width: 100%;
-  padding: 0;
-  border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-}
-
-.qrBox svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-.qrBody {
-  width: 100%;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 10px;
-  padding-top: 2px;
-}
-
-.qrTextGroup {
-  width: 100%;
-  min-width: 0;
-}
-
 .qrTitle {
   font-size: 13px;
   font-weight: 500;
   letter-spacing: -0.01em;
   color: #f0fdfa;
   line-height: 1.3;
-}
-
-.qrSubtitle {
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: #7f9490;
-  line-height: 1.35;
-}
-
-.qrCopyLinkBtn {
-  appearance: none;
-  width: 100%;
-  height: 34px;
-  padding: 0 12px;
-  gap: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cbd5e1;
-  border-radius: 9px;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
-}
-
-.qrCopyLinkBtn[data-copied='true'] {
-  border-color: rgba(94, 234, 212, 0.45);
-  background: rgba(20, 184, 166, 0.18);
-  color: #5eead4;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .qrCopyLinkBtn:hover:not(:disabled) {
-    background: rgba(94, 234, 212, 0.1);
-    border-color: rgba(94, 234, 212, 0.28);
-    color: #f0fdfa;
-  }
-}
-
-.qrCopyLinkBtn:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-.qrCopyLinkBtn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.deviceRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 28px;
-}
-
-.deviceHeaderBar {
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(240, 253, 250, 0.08);
-}
-
-.devicesHeader {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  min-width: 0;
-}
-
-.devicesHeaderTitle {
-  font-size: 11px;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--app-text-muted);
-}
-
-.devicesHeaderCount {
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  color: rgba(148, 163, 184, 0.72);
-}
-
-.deviceEditRow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.deviceInput {
-  flex: 1;
-  min-width: 0;
-  background: #0d1312;
-  border: 1px solid #2dd4bf;
-  border-radius: 10px;
-  padding: 4px 8px;
-  font-size: 13px;
-  color: #ffffff;
-  outline: none;
-}
-
-.deviceInput:focus {
-  border-color: #5eead4;
-  box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.16);
-}
-
-.deviceIconBtn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  color: rgba(204, 251, 241, 0.78);
-  cursor: pointer;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .deviceIconBtn:hover {
-    background: rgba(45, 212, 191, 0.14);
-    color: #5eead4;
-  }
-}
-
-.devicesList {
-  margin: 2px -6px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-
-
-.connectedDevRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  min-height: 32px;
-  transition: background-color 140ms ease;
-}
-
-@media (hover: hover) {
-  .connectedDevRow:hover {
-    background: #111918;
-  }
-}
-
-.connectedDevInfo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.connectedDevName {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: rgba(240, 253, 250, 0.92);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.connectedDevTag {
-  font-size: 10.5px;
-  font-weight: 500;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid rgba(240, 253, 250, 0.14);
-  background: transparent;
-  color: var(--app-text-muted);
-  flex-shrink: 0;
-}
-
-.connectedDevActions {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.connectedDevRow:focus-within .connectedDevActions,
-.connectedDevRowConfirming .connectedDevActions {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .connectedDevRow:hover .connectedDevActions {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-
-@media (hover: none) {
-  .connectedDevActions {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-
-.removeDevBtn {
-  appearance: none;
-  border: 1px solid transparent;
-  background: transparent;
-  height: 24px;
-  padding: 0 7px;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--app-text-muted);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.2;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
-}
-
-.removeDevBtn:active {
-  transform: scale(0.96);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .removeDevBtn:hover {
-    background: rgba(248, 113, 113, 0.14);
-    border-color: rgba(248, 113, 113, 0.32);
-    color: #fca5a5;
-  }
-}
-
-.qrToggleBtn {
-  appearance: none;
-  border: 1px solid rgba(20, 184, 166, 0.3);
-  background: rgba(20, 184, 166, 0.12);
-  color: #5eead4;
-  font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 500;
-  padding: 4px 10px;
-  border-radius: 7px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.qrToggleBtn:active {
-  transform: scale(0.97);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .qrToggleBtn:hover {
-    background: rgba(20, 184, 166, 0.22);
-  }
-}
-
-.storageHeader {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.storageRow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: #f0fdfa;
-}
-
-.storageQuota {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-.storageUsedInline {
-  color: #f0fdfa;
-  font-weight: 550;
-}
-
-.storagePctBadge {
-  font-size: 10.5px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: rgba(240, 253, 250, 0.07);
-  color: var(--app-text-muted);
-}
-
-.storagePctBadge[data-warning='true'] {
-  background: rgba(245, 158, 11, 0.16);
-  color: #fbbf24;
-}
-
-.storageOfTotal {
-  font-size: 12px;
-  color: var(--app-text-muted);
-}
-
-.vaultBarTrack {
-  height: 6px;
-  border-radius: 99px;
-  background: rgba(240, 253, 250, 0.08);
-  overflow: hidden;
-  display: flex;
-  gap: 1px;
-}
-
-.storageSummaryRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.storageBreakdownBtn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  padding: 2px 0;
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--app-text-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  transition: color 140ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.storageBreakdownBtn:focus-visible {
-  color: var(--app-text-soft);
-  outline: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .storageBreakdownBtn:hover {
-    color: var(--app-text-soft);
-  }
-}
-
-.storageBreakdownBtn svg {
-  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.storageBreakdownBtn[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
-
-.storageRetention {
-  font-size: 11.5px;
-  color: var(--app-text-muted);
-}
-
-.storageBreakdownPanel {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 6px;
-  border-radius: 8px;
-  background: #121a18;
-  border: 1px solid rgba(240, 253, 250, 0.06);
-}
-
-.storageWarningStrip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 7px;
-  font-size: 11px;
-  background: rgba(245, 158, 11, 0.09);
-  border: 1px solid rgba(245, 158, 11, 0.2);
-  color: #fbbf24;
-}
-
-.storageWarningStrip[data-full='true'] {
-  background: rgba(239, 68, 68, 0.1);
-  border-color: rgba(239, 68, 68, 0.24);
-  color: #f87171;
 }
 
 .storageWarningLabel {
@@ -3552,13 +2909,6 @@
   }
 }
 
-.storageBreakdownFoot {
-  padding: 6px 6px 2px;
-  border-top: 1px solid rgba(240, 253, 250, 0.06);
-  font-size: 11px;
-  color: var(--app-text-muted);
-}
-
 @keyframes vaultBarGrow {
   from {
     transform: scaleX(0);
@@ -3574,184 +2924,6 @@
   min-width: 4px;
   transform-origin: left;
   animation: vaultBarGrow 240ms var(--ease-out) forwards;
-}
-
-.vaultList {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.vaultRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(24px, auto);
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.vaultItemBtn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  padding: 6px;
-  border-radius: 7px;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-family: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  text-align: left;
-  transition: background-color 140ms ease, transform 120ms ease;
-}
-
-.vaultClearBtn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--app-text-muted);
-  padding: 6px;
-  border-radius: 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
-}
-
-.vaultClearBtn[data-confirm='true'] {
-  padding: 4px 7px;
-  background: rgba(239, 68, 68, 0.22);
-  color: #fecaca;
-}
-
-@media (hover: hover) {
-  .vaultClearBtn {
-    opacity: 0;
-    pointer-events: none;
-  }
-  .vaultRow:hover .vaultClearBtn,
-  .vaultRow:focus-within .vaultClearBtn,
-  .vaultClearBtn:focus-visible,
-  .vaultClearBtn[data-confirm='true'] {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .vaultClearBtn:hover {
-    background: rgba(239, 68, 68, 0.14);
-    color: #fca5a5;
-  }
-  .vaultClearBtn[data-confirm='true']:hover {
-    background: rgba(239, 68, 68, 0.3);
-    color: #fecaca;
-  }
-}
-
-.vaultItemBtn[data-empty='true'] .vaultItemLeft {
-  color: var(--app-text-muted);
-}
-
-.vaultItemBtn[data-empty='true'] .vaultItemIcon {
-  opacity: 0.6;
-}
-
-.vaultItemBtn[data-empty='true'] .vaultItemValue {
-  opacity: 0.5;
-}
-
-.vaultItemBtn:active {
-  transform: scale(0.985);
-}
-
-@media (hover: hover) {
-  .vaultItemBtn:hover {
-    background: rgba(240, 253, 250, 0.05);
-  }
-  .vaultItemBtn:hover .vaultItemLeft {
-    color: #f0fdfa;
-  }
-  .vaultItemBtn:hover .vaultItemIcon,
-  .vaultItemBtn:hover .vaultItemValue {
-    opacity: 1;
-  }
-}
-
-.vaultItemLeft {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: var(--app-text-soft);
-  font-weight: 500;
-  transition: color 120ms ease;
-}
-
-.vaultItemLeft > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.vaultItemIcon {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  transition: opacity 140ms ease;
-}
-
-.vaultIconMedia {
-  background: rgba(45, 212, 191, 0.12);
-  color: #2dd4bf;
-}
-
-.vaultIconFiles {
-  background: rgba(96, 165, 250, 0.12);
-  color: #60a5fa;
-}
-
-.vaultIconLinks {
-  background: rgba(251, 191, 36, 0.12);
-  color: #fbbf24;
-}
-
-.vaultIconNotes {
-  background: rgba(167, 139, 250, 0.12);
-  color: #a78bfa;
-}
-
-.vaultItemValue {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #ecfdf5;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-  transition: opacity 140ms ease;
-}
-
-.vaultItemCount {
-  color: var(--app-text-muted);
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.vaultItemSize {
-  min-width: 48px;
-  text-align: right;
-  color: #f0fdfa;
-  font-weight: 550;
 }
 
 .categoryView {
@@ -4079,15 +3251,6 @@
   cursor: not-allowed;
 }
 
-.deviceMenuMeta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  color: rgba(204, 251, 241, 0.58);
-}
-
 .deviceDot {
   width: 7px;
   height: 7px;
@@ -4349,28 +3512,26 @@
   }
 
   .attachBtnOpen,
-.attachBtn:active:not(:disabled),
-.attachPopoverItem:active,
-.sendBtn:active:not(:disabled),
-.saveBtnIn:active:not(:disabled),
-.bubbleIconBtn:active:not(:disabled),
-.attachmentPreviewBtn:active:not(:disabled),
-.swipeTrayBtn:active,
-.mobileUploadFab:active:not(:disabled),
-.commandUploadBtn:active:not(:disabled),
-.railFooterBtn:active,
-.railUpgradeCard:active,
-.headerSearchBackBtn:active:not(:disabled),
-.headerSearchClearBtn:active:not(:disabled),
-.headerSearchBtn:active:not(:disabled),
-.emptyActionBtn:active:not(:disabled),
-.filterSegmentBtn:active:not(:disabled),
-.filterChip:active:not(:disabled),
-.activeFilterChip:active:not(:disabled),
-.groupRowTitleBtn:active:not(:disabled),
-.secondaryBtn:active:not(:disabled),
-.primaryBtn:active:not(:disabled),
-.dangerBtn:active:not(:disabled) {
+  .attachBtn:active:not(:disabled),
+  .attachPopoverItem:active,
+  .sendBtn:active:not(:disabled),
+  .bubbleIconBtn:active:not(:disabled),
+  .attachmentPreviewBtn:active:not(:disabled),
+  .swipeTrayBtn:active,
+  .mobileUploadFab:active:not(:disabled),
+  .commandUploadBtn:active:not(:disabled),
+  .railFooterBtn:active,
+  .headerSearchBackBtn:active:not(:disabled),
+  .headerSearchClearBtn:active:not(:disabled),
+  .headerSearchBtn:active:not(:disabled),
+  .emptyActionBtn:active:not(:disabled),
+  .filterSegmentBtn:active:not(:disabled),
+  .filterChip:active:not(:disabled),
+  .activeFilterChip:active:not(:disabled),
+  .groupRowTitleBtn:active:not(:disabled),
+  .secondaryBtn:active:not(:disabled),
+  .primaryBtn:active:not(:disabled),
+  .dangerBtn:active:not(:disabled) {
     transform: none;
   }
 }
@@ -4543,11 +3704,9 @@
   }
 
   .composerInput,
-.deviceInput,
-.editTextarea,
-.recoveryInput,
-.modalInput,
-.modalTextarea {
+  .editTextarea,
+  .recoveryInput,
+  .modalInput {
     font-size: 16px;
   }
 }
@@ -4799,15 +3958,6 @@
   font-size: 11px;
 }
 
-.railBody .mobilePairPrimaryBtn,
-.railBody .mobilePairLinkQuickBtn,
-.railBody .mobileSafetyBtn {
-  min-height: 36px;
-  padding: 0 10px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
 .railBody .mobileDevIconBtn,
 .railBody .mobileRemoveDevBtn,
 .railBody .mobileStorageWarnBar .storageReviewBtn {
@@ -4887,19 +4037,6 @@
 .railBody .mobileVaultRowStats,
 .railBody .mobileStorageFoot {
   font-size: 11px;
-}
-
-.railBody .mobileVaultClearIconBtn {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  font-size: 11.5px;
-}
-
-.railBody .mobileVaultClearIconBtn[data-confirm='true'] {
-  width: auto;
-  height: 28px;
-  padding: 0 8px;
 }
 
 .railBody .mobileQrStagePanel {
@@ -5015,42 +4152,6 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-}
-
-.mobileManageToggleBtn {
-  appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 999px;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--dark-text-soft);
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
-}
-
-.mobileManageToggleBtn[aria-pressed='true'] {
-  color: #2dd4bf;
-  background: rgba(20, 184, 166, 0.12);
-  border-color: rgba(45, 212, 191, 0.34);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .mobileManageToggleBtn {
-    display: none;
-  }
-}
-
-@media (hover: none) {
-  .mobileVaultList:not([data-managing='true']) .mobileVaultClearIconBtn {
-    display: none;
-  }
 }
 
 .mobileWsSectionTitleStack {
@@ -5411,81 +4512,6 @@
   }
 }
 
-.mobilePairActionBar {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-}
-
-.mobilePairPrimaryBtn {
-  appearance: none;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 11px;
-  background: rgba(45, 212, 191, 0.11);
-  border: 1px solid rgba(45, 212, 191, 0.28);
-  color: #f0fdfa;
-  font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
-}
-
-.mobilePairPrimaryBtn:active {
-  transform: scale(0.97);
-}
-
-.mobilePairPrimaryBtn[aria-expanded='true'] {
-  background: #101716;
-  border-color: rgba(255, 255, 255, 0.14);
-  color: var(--dark-text-soft);
-}
-
-.mobilePairLinkQuickBtn {
-  appearance: none;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 11px;
-  background: #101716;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #e6f0ee;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 550;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out);
-}
-
-.mobilePairLinkQuickBtn:active {
-  transform: scale(0.97);
-}
-
-.mobilePairLinkQuickBtn[data-copied='true'] {
-  border-color: rgba(45, 212, 191, 0.45);
-  color: #2dd4bf;
-}
-
-.mobilePairLinkQuickBtn:disabled,
-.mobileSafetyBtn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .mobileQrStagePanel {
   margin-top: 2px;
   padding: 22px 20px 18px;
@@ -5652,8 +4678,10 @@
   transition: color 140ms ease;
 }
 
-.mobileStorageHeroRow:hover .mobileStoragePctBtn {
-  color: #f0fdfa;
+@media (hover: hover) and (pointer: fine) {
+  .mobileStorageHeroRow:hover .mobileStoragePctBtn {
+    color: #f0fdfa;
+  }
 }
 
 .storageCategoriesChevron {
@@ -5749,11 +4777,6 @@
   white-space: nowrap;
 }
 
-.mobileVaultChevron {
-  color: var(--dark-text-muted);
-  flex-shrink: 0;
-}
-
 .mobileVaultRowStats {
   font-family: inherit;
   font-variant-numeric: tabular-nums;
@@ -5764,68 +4787,6 @@
   text-overflow: ellipsis;
 }
 
-.mobileVaultRowActions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.mobileVaultClearIconBtn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 9px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--dark-text-muted);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  flex-shrink: 0;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: opacity 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
-}
-
-.mobileVaultClearIconBtn:active {
-  transform: scale(0.94);
-}
-
-.mobileVaultClearIconBtn[data-confirm='true'] {
-  width: auto;
-  padding: 0 10px;
-  background: rgba(239, 68, 68, 0.2);
-  border-color: rgba(248, 113, 113, 0.5);
-  color: #fecaca;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .mobileVaultClearIconBtn {
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .mobileVaultRow:hover .mobileVaultClearIconBtn,
-  .mobileVaultRow:focus-within .mobileVaultClearIconBtn,
-  .mobileVaultClearIconBtn[data-confirm='true'] {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .mobileVaultClearIconBtn:hover {
-    color: #fca5a5;
-    background: rgba(248, 113, 113, 0.12);
-    border-color: rgba(248, 113, 113, 0.28);
-  }
-}
-
 .mobileStorageFoot {
   display: flex;
   align-items: center;
@@ -5833,83 +4794,6 @@
   gap: 10px;
   font-size: 12px;
   color: var(--dark-text-muted);
-}
-
-.mobileCleanupToggle {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 550;
-  color: var(--dark-text-soft);
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.mobileCleanupToggle[aria-pressed='true'] {
-  background: rgba(255, 255, 255, 0.06);
-  color: #f0fdfa;
-}
-
-.mobileSafetyActions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.mobileSafetyBtn {
-  appearance: none;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 11px;
-  background: #101716;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #f0fdfa;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out);
-}
-
-.mobileSafetyBtn:active {
-  transform: scale(0.97);
-}
-
-.mobileSafetyShieldIcon {
-  color: #2dd4bf;
-  flex-shrink: 0;
-}
-
-.mobileSafetyWarnDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #fbbf24;
-  flex-shrink: 0;
-}
-
-.mobileWsE2eeLine {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--dark-text-muted);
-  padding-top: 2px;
 }
 
 .thumbBtn,
@@ -6274,7 +5158,6 @@
 .darkroomPillBtn:focus-visible,
 .darkroomSaveBtn:focus-visible,
 .darkroomEdgeNav:focus-visible,
-.darkroomThumbBtn:focus-visible,
 .darkroomRestorePill:focus-visible {
   outline: 2px solid #5eead4;
   outline-offset: 2px;
@@ -6499,7 +5382,6 @@
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
 }
 
-.darkroomPdfFrame,
 .darkroomEmbedFrame {
   width: 100%;
   max-width: 980px;
@@ -6579,10 +5461,12 @@
   background-clip: content-box;
 }
 
-.pdfScrollArea::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
-  border: 2px solid transparent;
-  background-clip: content-box;
+@media (hover: hover) and (pointer: fine) {
+  .pdfScrollArea::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.22);
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
 }
 
 .pdfPageCanvas {
@@ -6812,9 +5696,11 @@
   transition: border-color 140ms ease, color 140ms ease;
 }
 
-.darkroomCopyNameBtn:hover {
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #f0fdfa;
+@media (hover: hover) and (pointer: fine) {
+  .darkroomCopyNameBtn:hover {
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #f0fdfa;
+  }
 }
 
 @media (max-width: 768px) {
@@ -6995,8 +5881,7 @@
   .darkroomEdgeNav,
   .darkroomIconBtn,
   .darkroomPillBtn,
-  .darkroomSaveBtn,
-  .darkroomThumbBtn {
+  .darkroomSaveBtn {
     transition: none;
   }
 
@@ -7032,11 +5917,13 @@
   background-clip: content-box;
 }
 
-.rail::-webkit-scrollbar-thumb:hover,
-.bubbleCode::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
-  border: 2px solid transparent;
-  background-clip: content-box;
+@media (hover: hover) and (pointer: fine) {
+  .rail::-webkit-scrollbar-thumb:hover,
+  .bubbleCode::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.22);
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
 }
 
 .actionIconBtn.pinActiveBtn {
@@ -7213,8 +6100,7 @@
   }
 
   .headerSearchBtn,
-  .headerSearchBackBtn,
-  .deviceIconBtn {
+  .headerSearchBackBtn {
     min-width: 44px;
     width: 44px;
     height: 44px;
@@ -7251,20 +6137,15 @@
   }
 
   .filterBtn,
-.commandControlBtn,
-.previewBtn,
-.bulkSelectAllBtn,
-.bulkDeleteBtn,
-.qrToggleBtn,
-.qrCopyLinkBtn,
-.removeDevBtn,
-.vaultItemBtn,
-.vaultClearBtn,
-.storageReviewBtn,
-.recoveryUnlockBtn,
-.recoverySecondaryBtn,
-.headerSearchClearBtn,
-.toastUndoBtn {
+  .commandControlBtn,
+  .previewBtn,
+  .bulkSelectAllBtn,
+  .bulkDeleteBtn,
+  .storageReviewBtn,
+  .recoveryUnlockBtn,
+  .recoverySecondaryBtn,
+  .headerSearchClearBtn,
+  .toastUndoBtn {
     min-height: 44px;
   }
 }
@@ -7729,16 +6610,6 @@
   }
 }
 
-.accountDangerLabel {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: #fca5a5;
-  padding: 4px 10px 2px;
-}
-
-.removeDevBtn.removeDevConfirm,
 .bulkDeleteBtn.removeDevConfirm {
   border-color: rgba(248, 113, 113, 0.55);
   background: rgba(239, 68, 68, 0.16);
@@ -7945,110 +6816,6 @@
   line-height: 1.45;
   color: #94a3b8;
   overflow-wrap: anywhere;
-}
-
-.settingsLedger {
-  border-radius: 10px;
-  background: #0d1312;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.settingsLedgerRow {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  min-width: 0;
-  transition: background-color 150ms ease;
-}
-
-.settingsLedgerRow + .settingsLedgerRow {
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.settingsLedgerRow::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 2px;
-  border-radius: 0 2px 2px 0;
-  background: rgba(255, 255, 255, 0.08);
-  transition: background-color 180ms ease, box-shadow 180ms ease;
-}
-
-.settingsLedgerRow[data-on='true']::before {
-  background: #2dd4bf;
-  box-shadow: 0 0 8px rgba(45, 212, 191, 0.45);
-}
-
-.settingsSwitch {
-  appearance: none;
-  position: relative;
-  width: 42px;
-  height: 22px;
-  padding: 0;
-  border-radius: 7px;
-  background: #090d0c;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: border-color 160ms ease, background-color 160ms ease;
-}
-
-.settingsSwitch[data-on='true'] {
-  background: rgba(20, 184, 166, 0.16);
-  border-color: rgba(45, 212, 191, 0.45);
-}
-
-.settingsSwitchThumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 16px;
-  border-radius: 5px;
-  background: #475569;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
-}
-
-.settingsSwitchThumb::after {
-  content: '';
-  width: 2px;
-  height: 8px;
-  border-radius: 1px;
-  background: rgba(10, 15, 14, 0.55);
-}
-
-.settingsSwitch[data-on='true'] .settingsSwitchThumb {
-  transform: translateX(18px);
-  background: #2dd4bf;
-}
-
-@media (hover: none) {
-  .settingsSwitch::before {
-    content: '';
-    position: absolute;
-    inset: -11px -4px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .settingsLedgerRow,
-  .settingsLedgerRow::before,
-  .settingsSwitch,
-  .settingsSwitchThumb {
-    transition: none;
-  }
 }
 
 .settingsActionCard {
@@ -8472,16 +7239,10 @@
 .mobileUpgradeStrip:focus-visible,
 .mobileDevIconBtn:focus-visible,
 .mobileRemoveDevBtn:focus-visible,
-.mobilePairPrimaryBtn:focus-visible,
-.mobilePairLinkQuickBtn:focus-visible,
-.mobileManageToggleBtn:focus-visible,
-.mobileVaultClearIconBtn:focus-visible,
-.mobileSafetyBtn:focus-visible,
 .attachBtn:focus-visible,
 .sendBtn:focus-visible,
 .actionIconBtn:focus-visible,
 .bubbleIconBtn:focus-visible,
-.saveBtnIn:focus-visible,
 .mobileUploadFab:focus-visible,
 .commandUploadBtn:focus-visible,
 .commandControlBtn:focus-visible,
@@ -8490,11 +7251,6 @@
 .bulkDeleteBtn:focus-visible,
 .accountTriggerBtn:focus-visible,
 .avatarSquircle:focus-visible,
-.qrToggleBtn:focus-visible,
-.qrCopyLinkBtn:focus-visible,
-.syncStatusPill:focus-visible,
-.deviceIconBtn:focus-visible,
-.removeDevBtn:focus-visible,
 .floatingToastClose:focus-visible,
 .toastUndoBtn:focus-visible,
 .uploadCancelBtn:focus-visible,
@@ -8537,11 +7293,8 @@
 }
 
 .accountPopBtn:focus-visible,
-.vaultItemBtn:focus-visible,
 .railFooterBtn:focus-visible,
-.railUpgradeCard:focus-visible,
 .attachPopoverItem:focus-visible,
-.settingsSwitch:focus-visible,
 .settingsActionCard:focus-visible,
 .settingsBtnQuiet:focus-visible,
 .settingsBtnDanger:focus-visible,
@@ -8557,11 +7310,9 @@
 }
 
 .composerInput,
-.deviceInput,
 .editTextarea,
 .recoveryInput,
-.modalInput,
-.modalTextarea {
+.modalInput {
   caret-color: #5eead4;
 }
 
@@ -8598,22 +7349,6 @@
     min-height: 44px;
     padding: 0 10px;
   }
-}
-
-.vaultToneMedia {
-  background-color: #2dd4bf;
-}
-
-.vaultToneFiles {
-  background-color: #60a5fa;
-}
-
-.vaultToneLinks {
-  background-color: #fbbf24;
-}
-
-.vaultToneNotes {
-  background-color: #a78bfa;
 }
 
 .errorFallbackCard {
@@ -8825,28 +7560,6 @@
   text-align: right;
   font-size: 11.5px;
   color: rgba(204, 251, 241, 0.6);
-}
-
-.proFeatureList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 14.5px;
-  color: #f0fdfa;
-}
-
-.proFeatureList li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.proFeatureList svg {
-  color: #5eead4;
-  flex-shrink: 0;
 }
 
 .keyHelpDetails {
@@ -9190,116 +7903,12 @@
   font-weight: 600;
 }
 
-.shareCustomRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-}
-
 .shareCustomLabel {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
   color: #869693;
-}
-
-.shareCustomControls {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.shareCustomNumber {
-  width: 64px;
-  padding: 6px 8px;
-  border-radius: 9px;
-  background: #080c0b;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #f2f5f4;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  text-align: center;
-  outline: none;
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
-
-.shareCustomNumber:focus {
-  border-color: rgba(45, 212, 191, 0.45);
-}
-
-.shareCustomNumber::-webkit-inner-spin-button,
-.shareCustomNumber::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.shareUnitTrigger {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 96px;
-  padding: 6px 10px;
-  border-radius: 9px;
-  background: #080c0b;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #f2f5f4;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.shareUnitMenu {
-  background: #101716;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 11px;
-  padding: 4px;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6);
-}
-
-.shareUnitItem {
-  border-radius: 8px;
-  font-size: 12.5px;
-  color: #b8c4c1;
-  padding: 6px 10px;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .shareUnitItem:hover {
-    background: rgba(255, 255, 255, 0.05);
-    color: #f2f5f4;
-  }
-}
-
-.shareUnitItemActive {
-  background: #162321;
-  color: #2dd4bf;
-  font-weight: 600;
-}
-
-.shareApplyBtn {
-  appearance: none;
-  border: 1px solid rgba(45, 212, 191, 0.32);
-  background: rgba(20, 184, 166, 0.14);
-  color: #2dd4bf;
-  border-radius: 9px;
-  padding: 6px 11px;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.shareApplyBtn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .shareExpiryHint {
@@ -9711,8 +8320,6 @@
   }
 
   .shareSegmentedBtn,
-  .shareUnitTrigger,
-  .shareApplyBtn,
   .sharePrimaryBtn,
   .shareCopyBtn,
   .shareSecurityToggle,
@@ -9722,7 +8329,6 @@
     min-height: 44px;
   }
 
-  .shareCustomNumber,
   .shareTextInput,
   .sharePasscodeInput {
     min-height: 44px;
@@ -10315,34 +8921,13 @@
   color: #869693;
 }
 
-.sharedSheetCustomRow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.sharedSheetUnitSelect {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 8px;
-  border-radius: 9px;
-  background: #080c0b;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #f2f5f4;
-  font-family: inherit;
-  font-size: 12px;
-  outline: none;
-}
-
 @media (hover: none), (max-width: 920px) {
   .sharedSheetCloseBtn {
     min-width: 44px;
     min-height: 44px;
   }
 
-  .sharedSheetSearchInput,
-  .sharedSheetUnitSelect {
+  .sharedSheetSearchInput {
     min-height: 44px;
     font-size: 16px;
   }
@@ -10380,8 +8965,10 @@
   transition: border-color 140ms ease;
 }
 
-.folderStripBtn:hover .folderChoosePill {
-  background: rgba(20, 184, 166, 0.16);
+@media (hover: hover) and (pointer: fine) {
+  .folderStripBtn:hover .folderChoosePill {
+    background: rgba(20, 184, 166, 0.16);
+  }
 }
 
 .folderStripRow {
@@ -10486,14 +9073,18 @@
   transition: color 130ms ease, background-color 130ms ease;
 }
 
-.folderLinkBtn:hover {
-  color: #f2f5f4;
-  background: rgba(255, 255, 255, 0.06);
+@media (hover: hover) and (pointer: fine) {
+  .folderLinkBtn:hover {
+    color: #f2f5f4;
+    background: rgba(255, 255, 255, 0.06);
+  }
 }
 
-.folderLinkBtnDanger:hover {
-  color: #f87171;
-  background: rgba(248, 113, 113, 0.12);
+@media (hover: hover) and (pointer: fine) {
+  .folderLinkBtnDanger:hover {
+    color: #f87171;
+    background: rgba(248, 113, 113, 0.12);
+  }
 }
 
 .folderConfirmInline {
@@ -10613,9 +9204,11 @@
   cursor: pointer;
 }
 
-.folderCancelBtn:hover {
-  color: #f2f5f4;
-  background: rgba(255, 255, 255, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .folderCancelBtn:hover {
+    color: #f2f5f4;
+    background: rgba(255, 255, 255, 0.1);
+  }
 }
 
 .folderProgressLine {
@@ -10642,10 +9235,6 @@
 }
 
 @media (hover: hover) {
-  .folderPickBtn:hover {
-    background: #16201f;
-    border-color: rgba(45, 212, 191, 0.28);
-  }
 
   .folderLinkBtn:hover {
     color: #f2f5f4;
@@ -10660,7 +9249,6 @@
     border-color: rgba(255, 255, 255, 0.2);
   }
 }
-
 
 /* ==========================================================================
    Account Menu Segmented Theme Control & Daylight Spruce Light Mode
@@ -10801,9 +9389,7 @@
 :global([data-workspace-theme='light']) .appShell,
 :global([data-workspace-theme='light']) .chatPane,
 :global([data-workspace-theme='light']) .messageStream,
-:global([data-workspace-theme='light']) .categoryView,
-:global([data-workspace-theme='light']) .categoryMain,
-:global([data-workspace-theme='light']) .streamWrap {
+:global([data-workspace-theme='light']) .categoryView {
   background: var(--light-ws-canvas);
   color: var(--light-ws-text);
 }
@@ -10930,8 +9516,6 @@
 
 :global([data-workspace-theme='light']) .bubbleIn .attachmentSub,
 :global([data-workspace-theme='light']) .bubbleIn .bubbleTime,
-:global([data-workspace-theme='light']) .msgTimestamp,
-:global([data-workspace-theme='light']) .daySeparatorLabel,
 :global([data-workspace-theme='light']) .metaDot {
   color: var(--light-ws-text-soft);
 }
@@ -10954,14 +9538,18 @@
   color: var(--light-ws-spruce);
 }
 
-:global([data-workspace-theme='light']) .bubbleIn .bubbleIconBtnPrimary:hover:not(:disabled) {
-  background: var(--light-ws-spruce-tint);
-  color: var(--light-ws-spruce);
+@media (hover: hover) and (pointer: fine) {
+  :global([data-workspace-theme='light']) .bubbleIn .bubbleIconBtnPrimary:hover:not(:disabled) {
+    background: var(--light-ws-spruce-tint);
+    color: var(--light-ws-spruce);
+  }
 }
 
-:global([data-workspace-theme='light']) .bubbleIn .bubbleIconBtn:hover:not(:disabled) {
-  background: var(--light-ws-hover);
-  color: var(--light-ws-text);
+@media (hover: hover) and (pointer: fine) {
+  :global([data-workspace-theme='light']) .bubbleIn .bubbleIconBtn:hover:not(:disabled) {
+    background: var(--light-ws-hover);
+    color: var(--light-ws-text);
+  }
 }
 
 :global([data-workspace-theme='light']) .bubbleIn .fileIconWrap {
@@ -11106,7 +9694,6 @@
 :global([data-workspace-theme='light']) .proPrimaryFullBtn,
 :global([data-workspace-theme='light']) .sharePrimaryBtn,
 :global([data-workspace-theme='light']) .shareCopyBtn,
-:global([data-workspace-theme='light']) .shareApplyBtn,
 :global([data-workspace-theme='light']) .darkroomSaveBtn {
   background: var(--light-ws-spruce);
   color: #ffffff;
@@ -11122,7 +9709,6 @@
 :global([data-workspace-theme='light']) .proPrimaryFullBtn:focus-visible,
 :global([data-workspace-theme='light']) .sharePrimaryBtn:focus-visible,
 :global([data-workspace-theme='light']) .shareCopyBtn:focus-visible,
-:global([data-workspace-theme='light']) .shareApplyBtn:focus-visible,
 :global([data-workspace-theme='light']) .darkroomSaveBtn:focus-visible {
   outline: 2px solid var(--light-ws-spruce);
   outline-offset: 2px;
@@ -11138,7 +9724,6 @@
 /* Category Views (Notes, Media, Links, Files) */
 :global([data-workspace-theme='light']) .categorySummary,
 :global([data-workspace-theme='light']) .bulkCount,
-:global([data-workspace-theme='light']) .vaultItemSize,
 :global([data-workspace-theme='light']) .categorySearchIcon {
   color: var(--light-ws-text-soft);
 }
@@ -11198,9 +9783,11 @@
   color: var(--light-ws-spruce);
 }
 
-:global([data-workspace-theme='light']) .actionIconBtn.actionPrimaryBtn:hover {
-  background: var(--light-ws-spruce-tint);
-  color: var(--light-ws-spruce);
+@media (hover: hover) and (pointer: fine) {
+  :global([data-workspace-theme='light']) .actionIconBtn.actionPrimaryBtn:hover {
+    background: var(--light-ws-spruce-tint);
+    color: var(--light-ws-spruce);
+  }
 }
 
 :global([data-workspace-theme='light']) .commandControlBtnActive,
@@ -11327,10 +9914,7 @@
 :global([data-workspace-theme='light']) .railFooterBtn,
 :global([data-workspace-theme='light']) .mobilePairCornerBar,
 :global([data-workspace-theme='light']) .mobilePairCornerBtn,
-:global([data-workspace-theme='light']) .mobilePairCornerCopyBtn,
-:global([data-workspace-theme='light']) .mobilePairLinkQuickBtn,
-:global([data-workspace-theme='light']) .qrToggleBtn,
-:global([data-workspace-theme='light']) .qrCopyLinkBtn {
+:global([data-workspace-theme='light']) .mobilePairCornerCopyBtn {
   background: var(--light-ws-spruce-tint);
   border-color: var(--light-ws-border-strong);
   color: var(--light-ws-spruce);
@@ -11338,32 +9922,19 @@
 
 :global([data-workspace-theme='light']) .accountTriggerBtn,
 :global([data-workspace-theme='light']) .avatarSquircle,
-:global([data-workspace-theme='light']) .deviceRow,
-:global([data-workspace-theme='light']) .connectedDevRow,
 :global([data-workspace-theme='light']) .mobileVaultRow,
-:global([data-workspace-theme='light']) .folderCard,
-:global([data-workspace-theme='light']) .folderPickBtn,
-:global([data-workspace-theme='light']) .folderPill,
 :global([data-workspace-theme='light']) .folderChoosePill,
-:global([data-workspace-theme='light']) .folderPathPill,
-:global([data-workspace-theme='light']) .qrCard,
-:global([data-workspace-theme='light']) .sharedLinkRow,
-:global([data-workspace-theme='light']) .storageCategoryRow,
-:global([data-workspace-theme='light']) .mobileSafetyBtn {
+:global([data-workspace-theme='light']) .sharedLinkRow {
   background: var(--light-ws-well);
   border-color: var(--light-ws-border);
   color: var(--light-ws-text);
 }
 
 :global([data-workspace-theme='light']) .accountTriggerName,
-:global([data-workspace-theme='light']) .railSectionTitle,
 :global([data-workspace-theme='light']) .mobileWsSectionTitle,
 :global([data-workspace-theme='light']) .mobileWsNavTitle,
-:global([data-workspace-theme='light']) .deviceName,
 :global([data-workspace-theme='light']) .mobileDevName,
-:global([data-workspace-theme='light']) .storageTotalValue,
 :global([data-workspace-theme='light']) .mobileStorageHeroNum,
-:global([data-workspace-theme='light']) .railUpgradeTitle,
 :global([data-workspace-theme='light']) .folderName,
 :global([data-workspace-theme='light']) .folderPickTitle,
 :global([data-workspace-theme='light']) .sharedLinkTitle,
@@ -11375,18 +9946,13 @@
   color: var(--light-ws-text);
 }
 
-:global([data-workspace-theme='light']) .railSectionMeta,
 :global([data-workspace-theme='light']) .mobileWsSectionMeta,
-:global([data-workspace-theme='light']) .deviceSub,
-:global([data-workspace-theme='light']) .storageSub,
 :global([data-workspace-theme='light']) .mobileStorageHeroOf,
 :global([data-workspace-theme='light']) .mobileStoragePct,
 :global([data-workspace-theme='light']) .mobileStorageFoot,
 :global([data-workspace-theme='light']) .mobileVaultRowMeta,
-:global([data-workspace-theme='light']) .railUpgradeSub,
 :global([data-workspace-theme='light']) .accountPopEmail,
 :global([data-workspace-theme='light']) .accountPopMetaSub,
-:global([data-workspace-theme='light']) .folderPickSub,
 :global([data-workspace-theme='light']) .folderToggleLabel,
 :global([data-workspace-theme='light']) .folderCancelBtn,
 :global([data-workspace-theme='light']) .sharedLinkMeta,
@@ -11400,11 +9966,9 @@
 }
 
 :global([data-workspace-theme='light']) .accountTriggerPlanBadgePro,
-:global([data-workspace-theme='light']) .thisDeviceBadge,
 :global([data-workspace-theme='light']) .mobileThisDeviceTag,
 :global([data-workspace-theme='light']) .sharedLinksCount,
 :global([data-workspace-theme='light']) .mobileWsNavBadge,
-:global([data-workspace-theme='light']) .folderIconBadge,
 :global([data-workspace-theme='light']) .folderReconnectBtn {
   background: var(--light-ws-spruce-tint);
   color: var(--light-ws-spruce);
@@ -11418,16 +9982,6 @@
   color: #065f46;
 }
 
-:global([data-workspace-theme='light']) .railUpgradeCard {
-  background: var(--light-ws-spruce-tint);
-  border-color: var(--light-ws-border-strong);
-}
-
-:global([data-workspace-theme='light']) .railUpgradePrice {
-  background: var(--light-ws-spruce);
-  color: #ffffff;
-}
-
 :global([data-workspace-theme='light']) .railFooterE2ee,
 :global([data-workspace-theme='light']) .railFooterBadge {
   color: #065f46;
@@ -11436,17 +9990,6 @@
 :global([data-workspace-theme='light']) .mobileDevActions,
 :global([data-workspace-theme='light']) .mobileWorkspaceScreen .mobileDevActions {
   background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, var(--light-ws-surface) 24%);
-}
-
-:global([data-workspace-theme='light']) .deviceIconBtn {
-  color: var(--light-ws-text-soft);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  :global([data-workspace-theme='light']) .deviceIconBtn:hover {
-    background: var(--light-ws-spruce-tint);
-    color: var(--light-ws-spruce);
-  }
 }
 
 /* Popovers, Sheets & Portaled Modals */
@@ -11459,7 +10002,6 @@
   outline-offset: -2px;
 }
 :global([data-workspace-theme='light']) .accountPopover,
-:global([data-workspace-theme='light']) .attachMenu,
 :global([data-workspace-theme='light']) .darkModalContent,
 :global([data-workspace-theme='light']) .darkModalHeader,
 :global([data-workspace-theme='light']) .darkModalBody,
@@ -11483,7 +10025,6 @@
 :global([data-workspace-theme='light']) .sharedSheetCard,
 :global([data-workspace-theme='light']) .sharedSheetControls,
 :global([data-workspace-theme='light']) .proPlanCard,
-:global([data-workspace-theme='light']) .settingsLedger,
 :global([data-workspace-theme='light']) .deviceLimitCard,
 :global([data-workspace-theme='light']) .deviceLimitRow,
 :global([data-workspace-theme='light']) .uploadStatusCard,
@@ -11521,8 +10062,7 @@
 }
 
 :global([data-workspace-theme='light']) .sharePrimaryBtn,
-:global([data-workspace-theme='light']) .shareCopyBtn,
-:global([data-workspace-theme='light']) .shareApplyBtn {
+:global([data-workspace-theme='light']) .shareCopyBtn {
   background: var(--light-ws-spruce);
   border-color: var(--light-ws-spruce-hover);
   color: #ffffff;
@@ -11665,22 +10205,14 @@
   background: var(--light-ws-spruce);
 }
 
-:global([data-workspace-theme='light']) .shareUnitTrigger,
-:global([data-workspace-theme='light']) .shareUnitMenu,
 :global([data-workspace-theme='light']) .dropActiveRow,
 :global([data-workspace-theme='light']) .dropRowActionBtn,
-:global([data-workspace-theme='light']) .sharedSheetUnitSelect,
 :global([data-workspace-theme='light']) .sharedLinkCopyBtn {
   background: var(--light-ws-well);
   border-color: var(--light-ws-border);
   color: var(--light-ws-text);
 }
 
-:global([data-workspace-theme='light']) .shareUnitItem {
-  color: var(--light-ws-text);
-}
-
-:global([data-workspace-theme='light']) .shareUnitItemActive,
 :global([data-workspace-theme='light']) .sharedLinkCopyBtnCopied {
   background: var(--light-ws-spruce-tint);
   color: var(--light-ws-spruce);
@@ -11748,7 +10280,6 @@
 :global([data-workspace-theme='light']) .darkroomPillBtn,
 :global([data-workspace-theme='light']) .darkroomIconBtn,
 :global([data-workspace-theme='light']) .darkroomEdgeNav,
-:global([data-workspace-theme='light']) .darkroomActionBtn,
 :global([data-workspace-theme='light']) .darkroomDock .secondaryBtn {
   background: var(--light-ws-well);
   border-color: var(--light-ws-border);
@@ -11801,9 +10332,11 @@
   color: var(--light-ws-text-soft);
 }
 
-:global([data-workspace-theme='light']) .darkModalClose:hover {
-  background: var(--light-ws-hover);
-  color: var(--light-ws-text);
+@media (hover: hover) and (pointer: fine) {
+  :global([data-workspace-theme='light']) .darkModalClose:hover {
+    background: var(--light-ws-hover);
+    color: var(--light-ws-text);
+  }
 }
 
 :global([data-workspace-theme='light']) .accountPlanPill,
@@ -11841,20 +10374,6 @@
   background: var(--light-ws-well);
   border-color: var(--light-ws-border);
   color: var(--light-ws-text);
-}
-
-:global([data-workspace-theme='light']) .settingsSwitch {
-  background: #cbd8d4;
-  border-color: var(--light-ws-border-strong);
-}
-
-:global([data-workspace-theme='light']) .settingsSwitch[aria-checked='true'] {
-  background: var(--light-ws-spruce);
-  border-color: var(--light-ws-spruce-hover);
-}
-
-:global([data-workspace-theme='light']) .settingsSwitchThumb {
-  background: #ffffff;
 }
 
 :global([data-workspace-theme='light']) .settingsActionLabel,
@@ -11929,13 +10448,10 @@
   outline-offset: 2px;
 }
 
-:global([data-workspace-theme='light']) .modalTextarea,
 :global([data-workspace-theme='light']) .feedbackComposer,
 :global([data-workspace-theme='light']) .modalInput,
-:global([data-workspace-theme='light']) .deviceInput,
 :global([data-workspace-theme='light']) .sharedSheetSearchInput,
 :global([data-workspace-theme='light']) .shareUrlBar,
-:global([data-workspace-theme='light']) .shareCustomNumber,
 :global([data-workspace-theme='light']) .shareTextInput,
 :global([data-workspace-theme='light']) .sharePasscodeInput,
 :global([data-workspace-theme='light']) .shareFreeLimitBox,
@@ -12054,14 +10570,12 @@
   :global([data-workspace-theme='light']) .previewBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .proCancelBtn:hover,
   :global([data-workspace-theme='light']) .secondaryBtn:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .folderPickBtn:hover,
   :global([data-workspace-theme='light']) .settingsActionCard:hover:not(:disabled),
   :global([data-workspace-theme='light']) .folderCancelBtn:hover,
   :global([data-workspace-theme='light']) .mobilePairBtn:hover,
   :global([data-workspace-theme='light']) .mobileDevIconBtn:hover,
   :global([data-workspace-theme='light']) .shareModalCloseBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .sharedSheetCloseBtn:hover,
-  :global([data-workspace-theme='light']) .shareUnitItem:hover,
   :global([data-workspace-theme='light']) .filterSegmentBtn:hover,
   :global([data-workspace-theme='light']) .filterChip:hover,
   :global([data-workspace-theme='light']) .activeFilterChip:hover,
@@ -12078,8 +10592,6 @@
   :global([data-workspace-theme='light']) .attachBtn:active:not(:disabled),
   :global([data-workspace-theme='light']) .mobilePairCornerBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .mobilePairCornerCopyBtn:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .qrToggleBtn:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .qrCopyLinkBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .settingsBtnQuiet:hover:not(:disabled) {
     background: var(--light-ws-spruce-tint);
     border-color: var(--light-ws-border-strong);
@@ -12087,15 +10599,12 @@
   }
 
   :global([data-workspace-theme='light']) .attachBtn:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .qrCopyLinkBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .mobilePairCornerCopyBtn:not(:disabled):hover,
   :global([data-workspace-theme='light']) .groupRowTitleBtn:hover,
   :global([data-workspace-theme='light']) .securityPwToggle:hover,
   :global([data-workspace-theme='light']) .folderLinkBtn:hover,
   :global([data-workspace-theme='light']) .sharedLinksToggle:hover,
-  :global([data-workspace-theme='light']) .vaultItemBtn:hover .vaultItemLeft,
   :global([data-workspace-theme='light']) .mobileStorageHeroRow:hover .mobileStoragePctBtn,
-  :global([data-workspace-theme='light']) .bubbleMenuItem[data-active="true"] .deviceMenuMeta,
   :global([data-workspace-theme='light']) .activeFilterChip:hover .activeFilterChipClose {
     color: var(--light-ws-spruce);
   }
@@ -12103,12 +10612,6 @@
   :global([data-workspace-theme='light']) .actionIconBtn.actionPrimaryBtn:hover {
     background: var(--light-ws-spruce-tint);
     color: var(--light-ws-spruce);
-  }
-
-  :global([data-workspace-theme='light']) .folderPickBtn:hover .folderChoosePill {
-    background: var(--light-ws-spruce);
-    border-color: var(--light-ws-spruce-hover);
-    color: #ffffff;
   }
 
   :global([data-workspace-theme='light']) .accountPopBtn:hover:not(:disabled) .accountPopIcon {
@@ -12135,10 +10638,7 @@
   :global([data-workspace-theme='light']) .shareStopBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .dropRowRevokeBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .bulkDeleteBtn:hover:not(:disabled):not(.removeDevConfirm),
-  :global([data-workspace-theme='light']) .removeDevBtn:hover:not(:disabled):not(.removeDevConfirm),
   :global([data-workspace-theme='light']) .mobileRemoveDevBtn:hover:not(:disabled):not(.mobileRemoveDevConfirm),
-  :global([data-workspace-theme='light']) .vaultClearBtn:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .mobileVaultClearIconBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .folderLinkBtnDanger:hover:not(:disabled) {
     background: #fee2e2;
     border-color: #fca5a5;
@@ -12147,15 +10647,12 @@
 
   :global([data-workspace-theme='light']) .dangerBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .settingsBtnDanger:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .folderConfirmYes:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .vaultClearBtn[data-confirm='true']:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .mobileVaultClearIconBtn[data-confirm='true']:hover:not(:disabled) {
+  :global([data-workspace-theme='light']) .folderConfirmYes:hover:not(:disabled) {
     background: #b91c1c;
     border-color: #991b1b;
     color: #ffffff;
   }
 
-  :global([data-workspace-theme='light']) .saveBtnIn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .storageUpgradeBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .qrLimitUpgradeBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .sharedLinksAllBtn:hover:not(:disabled),
@@ -12190,8 +10687,6 @@
   :global([data-workspace-theme='light']) .sharePrimaryBtn:active:not(:disabled),
   :global([data-workspace-theme='light']) .shareCopyBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .shareCopyBtn:active:not(:disabled),
-  :global([data-workspace-theme='light']) .shareApplyBtn:hover:not(:disabled),
-  :global([data-workspace-theme='light']) .shareApplyBtn:active:not(:disabled),
   :global([data-workspace-theme='light']) .darkroomSaveBtn:hover:not(:disabled),
   :global([data-workspace-theme='light']) .darkroomSaveBtn:active:not(:disabled),
   :global([data-workspace-theme='light']) .recoveryUnlockBtn:hover:not(:disabled),
@@ -12204,18 +10699,10 @@
   :global([data-workspace-theme='light']) .darkroomPillBtn:hover,
   :global([data-workspace-theme='light']) .darkroomIconBtn:hover,
   :global([data-workspace-theme='light']) .darkroomEdgeNav:hover,
-  :global([data-workspace-theme='light']) .darkroomActionBtn:hover,
   :global([data-workspace-theme='light']) .darkroomCopyNameBtn:hover {
     background: var(--light-ws-hover);
     color: var(--light-ws-text);
   }
-}
-
-:global([data-workspace-theme='light']) .mobileManageToggleBtn[aria-pressed='true'],
-:global([data-workspace-theme='light']) .mobileCleanupToggle[aria-pressed='true'] {
-  background: var(--light-ws-spruce-tint);
-  border-color: var(--light-ws-border-strong);
-  color: var(--light-ws-spruce);
 }
 
 /* Uniform upload progress & status in light theme */
@@ -12244,10 +10731,7 @@
 }
 
 /* Uniform solid/confirm-danger buttons in light theme */
-:global([data-workspace-theme='light']) .removeDevBtn.removeDevConfirm,
 :global([data-workspace-theme='light']) .mobileRemoveDevConfirm,
-:global([data-workspace-theme='light']) .vaultClearBtn[data-confirm='true'],
-:global([data-workspace-theme='light']) .mobileVaultClearIconBtn[data-confirm='true'],
 :global([data-workspace-theme='light']) .folderConfirmYes {
   background: #dc2626;
   border-color: #b91c1c;
@@ -12255,7 +10739,6 @@
 }
 
 /* Uniform danger text & invalid states in light theme */
-:global([data-workspace-theme='light']) .accountDangerLabel,
 :global([data-workspace-theme='light']) .securityInlineError,
 :global([data-workspace-theme='light']) .recoveryDangerText,
 :global([data-workspace-theme='light']) .inlineFieldError,
@@ -12263,7 +10746,6 @@
   color: #b91c1c;
 }
 
-:global([data-workspace-theme='light']) .storageWarningStrip[data-full='true'],
 :global([data-workspace-theme='light']) .mobileStorageWarnBar[data-full='true'] {
   background: #fef2f2;
   border-color: #fecaca;
@@ -12286,7 +10768,6 @@
 
 /* Uniform tinted spruce buttons & badges in light theme */
 :global([data-workspace-theme='light']) .attachBtnOpen,
-:global([data-workspace-theme='light']) .saveBtnIn,
 :global([data-workspace-theme='light']) .storageUpgradeBtn,
 :global([data-workspace-theme='light']) .qrLimitUpgradeBtn,
 :global([data-workspace-theme='light']) .sharedLinksAllBtn,

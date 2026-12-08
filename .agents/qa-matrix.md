@@ -11,7 +11,7 @@ This matrix defines verification checks for `qa` and `principal-pr-review` once 
 ## Landing Page Checklist (`/`)
 - **Hero (`/`):** Headline (`DM yourself the important stuff.`), subheadline, primary CTA, and interactive feed preview tabs (`All`, `Media`, `Links`, `Files`) filter sample items cleanly.
 - **Comparison (`DmFeedSection` / `ComparisonSection`):** Readable on mobile and desktop without horizontal overflow.
-- **Pricing Cards:** `Starter (Free)` (`£0/mo`, 500 MB/file, 2 GB active storage, 7-day expiry, 2 devices) and `Pro` (`£5/mo` Early Bird / `£8/mo` Standard).
+- **Pricing Cards:** `Starter (Free)` (`£0/mo`, 250 MB/file, 1 GB active storage, 3-day expiry, 2 devices, 1 active 1h/24h single-item Drop Link `<= 250 MB`) and `Pro` (`£5/mo` Early Bird / `£8/mo` Standard / `£45/yr`, 5 GB/file, 100 GB persistent vault, 5 devices, unlimited Drop Links v2, HEIC → JPG, Desktop Save to Folder).
 
 ## Domain & Security Non-Negotiables
 - **Zero Tailwind CSS:** No Tailwind classes or config; Mantine UI + CSS Modules only.
