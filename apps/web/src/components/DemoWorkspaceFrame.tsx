@@ -514,7 +514,7 @@ export function DemoWorkspaceFrame({
         },
       ],
       demoPlaceholder: isPhone
-        ? 'Type anything or tap + — it’s live…'
+        ? 'Type a note or link…'
         : 'Type a note, paste a link, or drag a file here…',
     }),
     [filter, uploadStatus, attachMenuOpen, onSendText, onSendFiles, shared, deviceId, myDeviceName, isPhone]

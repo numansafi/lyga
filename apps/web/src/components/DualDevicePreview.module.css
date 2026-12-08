@@ -395,6 +395,15 @@
   min-height: 0 !important;
 }
 
+.phoneViewport [class*='chatSubEncryptedText'] {
+  display: inline !important;
+}
+
+.phoneViewport [class*='mobilePairBtn'],
+.phoneViewport [class*='mobileAccountWrap'] {
+  display: none !important;
+}
+
 .phoneViewport [class*='headerRight'],
 .phoneViewport [class*='headerNavRow'] {
   width: 100%;
@@ -514,7 +523,8 @@
   gap: 0 !important;
 }
 
-.phoneViewport [class*='bubbleHoverActions'] {
+.phoneViewport [class*='bubbleHoverActions'],
+.phoneViewport [class*='mobileBubbleMoreBtn'] {
   display: none !important;
 }
 
@@ -830,6 +840,25 @@
 
 .browserViewport [class*='groupRow'] {
   gap: 8px !important;
+}
+
+@media (max-width: 920px) {
+  .browserViewport [class*='appShell'] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .browserViewport [class*='chatSubEncryptedText'] {
+    display: inline !important;
+  }
+
+  .browserViewport [class*='mobileBubbleMoreBtn'] {
+    display: none !important;
+  }
+
+  .browserViewport [class*='groupTableColsFile'],
+  .browserViewport [class*='groupTableColsNote'] {
+    grid-template-columns: 24px minmax(0, 1fr) auto !important;
+  }
 }
 
 @media (max-width: 860px) {
@@ -2485,14 +2514,68 @@
   .phoneChassis {
     max-width: 390px;
     width: 100%;
-    height: 590px;
-    min-height: 560px;
+    height: clamp(640px, 78dvh, 740px);
+    min-height: 640px;
     margin: 0 auto;
   }
 
   .browserFrame {
     max-width: 100%;
     min-height: 500px;
+  }
+
+  .browserViewport [class*='msgRow'] {
+    max-width: 96% !important;
+    margin-bottom: 0 !important;
+    gap: 0 !important;
+  }
+
+  .browserViewport [class*='bubbleOut'],
+  .browserViewport [class*='bubbleIn'] {
+    padding: 6px 10px !important;
+    border-radius: 10px !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .browserViewport [class*='bubbleHeader'] {
+    gap: 4px !important;
+    margin-bottom: 2px !important;
+  }
+
+  .browserViewport [class*='attachmentCard'] {
+    gap: 6px !important;
+    min-width: 0 !important;
+  }
+
+  .browserViewport [class*='attachmentPreviewBtn'] {
+    gap: 6px !important;
+    min-width: 0 !important;
+  }
+
+  .browserViewport [class*='bubbleText'],
+  .browserViewport [class*='attachmentName'],
+  .browserViewport [class*='linkPreviewUrl'] {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+  }
+
+  .browserViewport [class*='attachmentSub'],
+  .browserViewport [class*='bubbleTime'],
+  .browserViewport [class*='bubbleSender'],
+  .browserViewport [class*='streamE2eeBanner'] {
+    font-size: 9.5px !important;
+    line-height: 1.2 !important;
+  }
+
+  .browserViewport [class*='darkFileBadge'] {
+    width: 24px !important;
+    height: 28px !important;
+    border-radius: 5px !important;
+  }
+
+  .browserViewport [class*='composerInput'] {
+    font-size: 16px !important;
   }
 
   .browserMain {
