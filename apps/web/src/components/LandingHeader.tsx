@@ -9,7 +9,7 @@ import styles from './LandingHeader.module.css';
 export function LandingHeader() {
   const router = useRouter();
   const [scrolled, setScrolled] = useState(false);
-  const [activeSection, setActiveSection] = useState<'pricing' | 'faq' | null>(null);
+  const [activeSection, setActiveSection] = useState<'demo' | 'pricing' | 'faq' | null>(null);
 
   useEffect(() => {
     let rafId = 0;
@@ -20,6 +20,7 @@ export function LandingHeader() {
 
       const faqEl = document.getElementById('faq');
       const pricingEl = document.getElementById('pricing');
+      const demoEl = document.getElementById('live-demo');
       const offset = 140;
       const atBottom =
         window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
@@ -28,6 +29,8 @@ export function LandingHeader() {
         setActiveSection('faq');
       } else if (pricingEl && pricingEl.getBoundingClientRect().top <= offset) {
         setActiveSection('pricing');
+      } else if (demoEl && demoEl.getBoundingClientRect().top <= offset) {
+        setActiveSection('demo');
       } else {
         setActiveSection(null);
       }
@@ -68,6 +71,14 @@ export function LandingHeader() {
           <span>LYGA</span>
         </a>
         <nav className={styles.nav} aria-label="Primary">
+          <a
+            href="#live-demo"
+            className={`${styles.link} ${activeSection === 'demo' ? styles.linkActive : ''}`}
+            aria-current={activeSection === 'demo' ? 'location' : undefined}
+            onClick={() => setActiveSection('demo')}
+          >
+            Demo
+          </a>
           <a
             href="#pricing"
             className={`${styles.link} ${activeSection === 'pricing' ? styles.linkActive : ''}`}

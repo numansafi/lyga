@@ -594,7 +594,7 @@ export function DualDevicePreview() {
               onClick={() => switchMobileView('browser')}
             >
               <Monitor size={15} aria-hidden="true" />
-              <span>Browser</span>
+              <span>Computer</span>
               {unreadOnOther === 'browser' && (
                 <span className={styles.unreadDot} aria-label="New item" />
               )}
