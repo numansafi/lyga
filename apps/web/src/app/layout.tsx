@@ -69,6 +69,8 @@ export const metadata: Metadata = {
   openGraph: {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
+    url: '/',
+    siteName: 'Lyga',
     type: 'website',
     images: [{ url: '/og-image.png', width: 1200, height: 630, alt: SITE_TITLE }],
   },
