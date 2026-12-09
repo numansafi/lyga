@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, Copy, FileText, Film, Image as ImageIcon, Lock, ShieldCheck } from 'lucide-react';
 import { decryptTryDropFragment, type TryDropPayload } from '@/lib/try-drop-crypto';
+import { initAnalytics, trackEvent } from '@/lib/analytics';
 import styles from './TryDrop.module.css';
 
 type DecryptState = 'loading' | 'ready' | 'invalid';
@@ -46,6 +47,8 @@ export function TryDropClient() {
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    initAnalytics();
+    trackEvent('try_viewed');
     return () => {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
