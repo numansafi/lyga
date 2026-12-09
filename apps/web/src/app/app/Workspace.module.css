@@ -7451,8 +7451,8 @@
 }
 
 .proCurrencyBtnActive {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  background: #e8efed;
+  color: #0a0f0e;
 }
 
 .proPlanGrid {
@@ -10028,6 +10028,16 @@
   color: var(--light-ws-spruce);
 }
 
+:global([data-workspace-theme='light']) .accountTriggerPlanBadge {
+  background: var(--light-ws-well);
+  border-color: var(--light-ws-border);
+  color: var(--light-ws-text-soft);
+}
+
+:global([data-workspace-theme='light']) .accountTriggerChevron {
+  color: var(--light-ws-text-soft);
+}
+
 :global([data-workspace-theme='light']) .accountTriggerPlanBadgePro,
 :global([data-workspace-theme='light']) .mobileThisDeviceTag,
 :global([data-workspace-theme='light']) .sharedLinksCount,
@@ -10896,9 +10906,8 @@
 }
 
 :global([data-workspace-theme='light']) .proCurrencyBtnActive {
-  background: var(--light-ws-surface);
-  color: var(--light-ws-text);
-  box-shadow: 0 1px 2px rgba(15, 31, 28, 0.08);
+  background: var(--light-ws-spruce);
+  color: #ffffff;
 }
 
 :global([data-workspace-theme='light']) .proPlanCardActive {
