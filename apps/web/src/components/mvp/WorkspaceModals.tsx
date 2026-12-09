@@ -523,6 +523,12 @@ export function ProUpgradeModal({
     onClose();
   };
 
+  const ctaLabel = context
+    ? copy.ctaLabel
+    : interval === 'yearly'
+      ? `Start Pro — ${pricePlan.proYearlyMonthlyLabel}/mo →`
+      : `Start Pro — ${pricePlan.proMonthlyLabel}/mo →`;
+
   return (
     <Modal
       opened={opened}
@@ -533,10 +539,16 @@ export function ProUpgradeModal({
       closeButtonProps={{ 'aria-label': 'Close modal' }}
     >
       <div className={styles.modalStack}>
-        <div className={styles.proContextCallout} role="note">
-          <div className={styles.proContextHeadline}>{copy.headline}</div>
-          <p className={styles.proContextDetail}>{copy.detail}</p>
-        </div>
+        {context ? (
+          <div className={styles.proContextCallout} role="note">
+            <div className={styles.proContextHeadline}>{copy.headline}</div>
+            <p className={styles.proContextDetail}>{copy.detail}</p>
+          </div>
+        ) : (
+          <p className={styles.proSubtitle}>
+            {PLANS.pro.maxStorageLabel} encrypted vault · {PLANS.pro.maxFileLabel} files · never expires.
+          </p>
+        )}
 
         <div className={styles.proCurrencyRow} role="group" aria-label="Currency">
           {SUPPORTED_CURRENCIES.map((code) => {
@@ -598,9 +610,24 @@ export function ProUpgradeModal({
           </button>
         </div>
 
-        <p className={styles.proAnchorNote}>
-          {PLANS.pro.maxFileLabel} files, {PLANS.pro.maxStorageLabel} permanent vault, {PLANS.pro.maxDevices} devices, full Drop Links, 1-click HEIC → JPG photo conversion, and desktop Save to Folder.
-        </p>
+        <ul className={styles.proBenefitsGrid} aria-label="Included in Pro">
+          <li className={styles.proBenefitItem}>
+            <Check size={14} className={styles.proBenefitIcon} aria-hidden="true" />
+            <span>{PLANS.pro.maxFileLabel} files · {PLANS.pro.maxStorageLabel} vault</span>
+          </li>
+          <li className={styles.proBenefitItem}>
+            <Check size={14} className={styles.proBenefitIcon} aria-hidden="true" />
+            <span>Never expires · {PLANS.pro.maxDevices} devices</span>
+          </li>
+          <li className={styles.proBenefitItem}>
+            <Check size={14} className={styles.proBenefitIcon} aria-hidden="true" />
+            <span>Auto-save to PC/Mac folder</span>
+          </li>
+          <li className={styles.proBenefitItem}>
+            <Check size={14} className={styles.proBenefitIcon} aria-hidden="true" />
+            <span>HEIC → JPG &amp; Share albums</span>
+          </li>
+        </ul>
 
         <button
           type="button"
@@ -616,7 +643,7 @@ export function ProUpgradeModal({
           }}
         >
           <Sparkles size={13} className={styles.inlineBtnIcon} aria-hidden="true" />
-          <span>{copy.ctaLabel}</span>
+          <span>{ctaLabel}</span>
         </button>
 
         <div className={styles.proFooterRow}>
