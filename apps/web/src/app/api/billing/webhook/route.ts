@@ -5,6 +5,7 @@ import {
   setWorkspacePlan,
 } from '@/lib/mvp/workspace-store';
 import { getStripeClient } from '@/lib/stripe';
+import { captureServerEvent } from '@/lib/analytics-server';
 
 function getPeriodEndIso(sub: Stripe.Subscription): string | null {
   const legacyEnd = (sub as unknown as { current_period_end?: number }).current_period_end;
@@ -62,6 +63,11 @@ export async function POST(req: Request) {
           stripeSubscriptionId: subscriptionId,
           subscriptionStatus: 'active',
         });
+        void captureServerEvent({
+          distinctId: session.metadata?.userId ?? workspaceId,
+          event: 'pro_upgraded',
+          properties: { source: 'stripe_webhook', $host: 'app.uselyga.com' },
+        });
       }
       break;
     }
@@ -90,6 +96,13 @@ export async function POST(req: Request) {
           subscriptionStatus: sub.status,
           currentPeriodEnd: getPeriodEndIso(sub),
         });
+        if (event.type === 'customer.subscription.deleted') {
+          void captureServerEvent({
+            distinctId: matchedWs?.user_id ?? workspaceId,
+            event: 'pro_cancelled',
+            properties: { source: 'stripe_webhook', $host: 'app.uselyga.com' },
+          });
+        }
       }
       break;
     }
