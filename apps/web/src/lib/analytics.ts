@@ -52,9 +52,15 @@ export function trackEvent(
   eventName:
     | 'landing_viewed'
     | 'cta_clicked'
+    | 'signup_started'
+    | 'signup_completed'
+    | 'app_viewed'
+    | 'item_sent'
+    | 'drop_link_created'
     | 'pro_modal_opened'
     | 'pro_checkout_clicked'
-    | 'pro_modal_dismissed',
+    | 'pro_modal_dismissed'
+    | 'pro_upgraded',
   properties?: Record<string, string>
 ): void {
   if (typeof window === 'undefined' || !process.env.NEXT_PUBLIC_POSTHOG_KEY) return;

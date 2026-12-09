@@ -18,6 +18,7 @@ import {
 } from '@/lib/mvp/crypto';
 import { uploadFileMultipart } from '@/lib/mvp/multipart-client';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
+import { trackEvent } from '@/lib/analytics';
 import { isRasterImageFile, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import type { UpgradeContext } from '@/lib/mvp/upgrade-context';
 import type { WorkspaceBroadcastInput } from '@/lib/mvp/workspace-realtime';
@@ -359,6 +360,7 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
 
         runningUsedBytes += file.size;
         uploadedAny = true;
+        trackEvent('item_sent', { kind });
         setUploadStatus({
           fileName: file.name,
           sizeBytes: file.size,
@@ -445,6 +447,7 @@ export function useWorkspaceComposerActions(args: UseWorkspaceComposerActionsArg
       }
 
       const payload = (await res.json()) as { item?: FeedItemRecord };
+      trackEvent('item_sent', { kind });
       markLocalMutation?.();
       if (payload.item) {
         const decrypted: DecryptedFeedItem = { raw: payload.item, meta, bodyText: text };

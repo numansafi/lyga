@@ -34,6 +34,7 @@ import { useWorkspacePreview } from '@/lib/mvp/useWorkspacePreview';
 import { useFolderAutoSave } from '@/lib/mvp/useFolderAutoSave';
 import { clearFolderSyncStorage } from '@/lib/mvp/folder-sync-store';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
+import { initAnalytics, trackEvent } from '@/lib/analytics';
 import {
   clearSharedDeviceSessionState,
   deleteWorkspaceKey,
@@ -148,6 +149,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [dragging, setDragging] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    initAnalytics();
+    trackEvent('app_viewed', { plan: initialPayload?.workspace?.plan ?? 'free' });
+    // Fire once on initial /app mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!infoMsg) return;
@@ -732,6 +740,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     const billing = params.get('billing');
     const sessionId = params.get('session_id');
     if (billing === 'success') {
+      trackEvent('pro_upgraded');
       setInfoMsg(
         `Welcome to Lyga Pro! ${PLANS.pro.maxFileLabel} uploads and ${PLANS.pro.maxStorageLabel} vault are now active.`
       );
