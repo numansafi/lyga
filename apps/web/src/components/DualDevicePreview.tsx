@@ -4,7 +4,7 @@ import '@mantine/core/styles.css';
 import Link from 'next/link';
 import { createTheme, MantineProvider } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { Check, Image as ImageIcon, Lock, MessageSquare, Monitor, Share2, Smartphone, Trash2 } from 'lucide-react';
+import { Check, Image as ImageIcon, Lock, MessageSquare, Monitor, Share2, Smartphone, Trash2, UploadCloud } from 'lucide-react';
 import { DemoWorkspaceFrame, toJpegFileName, type DemoSharedState } from './DemoWorkspaceFrame';
 import type { DropLinkSummary } from '@/lib/mvp/constants';
 import { type DecryptedFeedItem, type TabFilter } from '@/lib/mvp/feed-selectors';
@@ -149,10 +149,14 @@ export function DualDevicePreview() {
   const previewSeqRef = useRef(0);
   const shareSeqRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
+  const simulatedDropTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (simulatedDropTimerRef.current !== null) {
+        window.clearTimeout(simulatedDropTimerRef.current);
+      }
     };
   }, []);
 
@@ -237,33 +241,50 @@ export function DualDevicePreview() {
   const onSendFiles = useCallback(
     (files: FileList | null, originDeviceId: string, originLabel: string) => {
       if (!files || files.length === 0) return;
-      const file = files[0];
-      const id = `demo-file-${counterRef.current++}`;
-      const isMedia =
-        file.type.startsWith('image/') ||
-        file.type.startsWith('video/') ||
-        /\.(heic|heif|mov|mp4|jpg|jpeg|png|webp)$/i.test(file.name);
-      const created = makeItem({
-        id,
-        kind: isMedia ? 'media' : 'file',
-        title: file.name,
-        fileName: file.name,
-        fileSize: file.size || 1024 * 1024,
-        mimeType: file.type || 'application/octet-stream',
-        senderDeviceId: originDeviceId,
-        senderLabel: originLabel,
-        createdAt: new Date().toISOString(),
-      });
-      if (file.type.startsWith('image/')) {
-        const url = URL.createObjectURL(file);
-        setPreviewUrls((prev) => ({ ...prev, [id]: url }));
+      const dropped = Array.from(files).slice(0, 5);
+      const createdItems: DecryptedFeedItem[] = [];
+      const newPreviewUrls: Record<string, string> = {};
+
+      for (const file of dropped) {
+        const id = `demo-file-${counterRef.current++}`;
+        const isMedia =
+          file.type.startsWith('image/') ||
+          file.type.startsWith('video/') ||
+          /\.(heic|heif|mov|mp4|jpg|jpeg|png|webp)$/i.test(file.name);
+        const created = makeItem({
+          id,
+          kind: isMedia ? 'media' : 'file',
+          title: file.name,
+          fileName: file.name,
+          fileSize: file.size || 1024 * 1024,
+          mimeType: file.type || 'application/octet-stream',
+          senderDeviceId: originDeviceId,
+          senderLabel: originLabel,
+          createdAt: new Date().toISOString(),
+        });
+        if (file.type.startsWith('image/')) {
+          newPreviewUrls[id] = URL.createObjectURL(file);
+        }
+        createdItems.push(created);
       }
-      setItems((prev) => [...prev.slice(-11), created]);
+
+      if (Object.keys(newPreviewUrls).length > 0) {
+        setPreviewUrls((prev) => ({ ...prev, ...newPreviewUrls }));
+      }
+      setItems((prev) => [...prev, ...createdItems].slice(-12));
       setHasInteracted(true);
-      syncOtherDeviceTab(originDeviceId, created.raw.kind);
+      const lastItem = createdItems[createdItems.length - 1];
+      if (lastItem) {
+        syncOtherDeviceTab(originDeviceId, lastItem.raw.kind);
+      }
       markOtherUnread(originDeviceId);
+      showToast(
+        createdItems.length === 1
+          ? 'Encrypted & synced to both devices'
+          : `${createdItems.length} files encrypted & synced`
+      );
     },
-    [markOtherUnread, syncOtherDeviceTab]
+    [markOtherUnread, showToast, syncOtherDeviceTab]
   );
 
   const onSendSampleAttachment = useCallback(
@@ -462,11 +483,29 @@ export function DualDevicePreview() {
 
   const handleBrowserDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
+    if (simulatedDropTimerRef.current !== null) {
+      window.clearTimeout(simulatedDropTimerRef.current);
+      simulatedDropTimerRef.current = null;
+    }
     setIsDraggingFile(false);
     if (e.dataTransfer?.files?.length) {
       onSendFiles(e.dataTransfer.files, 'dev-browser', 'This browser');
     }
   };
+
+  const handleSimulatedFileDrop = useCallback(() => {
+    setHasInteracted(true);
+    if (simulatedDropTimerRef.current !== null) {
+      window.clearTimeout(simulatedDropTimerRef.current);
+    }
+    setIsDraggingFile(true);
+    simulatedDropTimerRef.current = window.setTimeout(() => {
+      simulatedDropTimerRef.current = null;
+      setIsDraggingFile(false);
+      onSendSampleAttachment('file', 'dev-browser', 'This browser');
+      showToast('Encrypted & synced to both devices');
+    }, 600);
+  }, [onSendSampleAttachment, showToast]);
 
   const onResetDemo = useCallback(() => {
     setItems(createInitialItems());
@@ -677,9 +716,9 @@ export function DualDevicePreview() {
             <div className={styles.browserViewport}>
               {isDraggingFile && (
                 <div className={styles.dropOverlay} aria-hidden="true">
-                  <div className={styles.dropOverlayCard}>
-                    <Lock size={18} />
-                    <span>Drop to encrypt &amp; sync to phone</span>
+                  <div className={styles.dropOverlayInner}>
+                    <UploadCloud size={30} />
+                    <span>Drop files to encrypt &amp; send</span>
                   </div>
                 </div>
               )}
@@ -720,6 +759,14 @@ export function DualDevicePreview() {
             >
               <ImageIcon size={12} aria-hidden="true" />
               <span>Photo</span>
+            </button>
+            <button
+              type="button"
+              className={styles.demoGuideBtn}
+              onClick={handleSimulatedFileDrop}
+            >
+              <UploadCloud size={12} aria-hidden="true" />
+              <span>Drop file</span>
             </button>
             <button
               type="button"
