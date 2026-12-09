@@ -87,8 +87,7 @@ export async function POST(req: Request) {
       return privateJson({ url: portal.url });
     }
 
-    let customerId = workspace.stripe_customer_id ?? undefined;
-    if (!customerId) {
+    const createAndSaveCustomer = async (useIdempotency: boolean) => {
       const customer = await stripe.customers.create(
         {
           metadata: {
@@ -96,36 +95,55 @@ export async function POST(req: Request) {
             ...(workspace.user_id ? { userId: workspace.user_id } : {}),
           },
         },
-        { idempotencyKey: `cus_${workspace.id}` }
+        useIdempotency ? { idempotencyKey: `cus_${workspace.id}` } : undefined
       );
-      customerId = customer.id;
       await setWorkspacePlan(workspace.id, {
         plan: workspace.plan ?? 'free',
-        stripeCustomerId: customerId,
+        stripeCustomerId: customer.id,
       });
+      return customer.id;
+    };
+
+    let customerId = workspace.stripe_customer_id ?? undefined;
+    if (!customerId) {
+      customerId = await createAndSaveCustomer(true);
     }
 
     const workspaceUrl = getAppWorkspaceUrl(req);
-    const checkout = await stripe.checkout.sessions.create({
-      mode: 'subscription',
-      customer: customerId,
-      line_items: [{ price: priceId, quantity: 1 }],
-      allow_promotion_codes: true,
-      success_url: `${workspaceUrl}?billing=success`,
-      cancel_url: `${workspaceUrl}?billing=cancelled`,
-      metadata: {
-        workspaceId: workspace.id,
-        interval,
-        currency,
-      },
-      subscription_data: {
+    const createSession = (cid: string) =>
+      stripe.checkout.sessions.create({
+        mode: 'subscription',
+        customer: cid,
+        line_items: [{ price: priceId, quantity: 1 }],
+        allow_promotion_codes: true,
+        success_url: `${workspaceUrl}?billing=success`,
+        cancel_url: `${workspaceUrl}?billing=cancelled`,
         metadata: {
           workspaceId: workspace.id,
           interval,
           currency,
         },
-      },
-    });
+        subscription_data: {
+          metadata: {
+            workspaceId: workspace.id,
+            interval,
+            currency,
+          },
+        },
+      });
+
+    let checkout;
+    try {
+      checkout = await createSession(customerId);
+    } catch (sessionErr) {
+      const stripeErr = sessionErr as { code?: string; param?: string };
+      if (stripeErr?.code === 'resource_missing' && stripeErr?.param === 'customer') {
+        customerId = await createAndSaveCustomer(false);
+        checkout = await createSession(customerId);
+      } else {
+        throw sessionErr;
+      }
+    }
 
     if (!checkout.url) {
       return privateJson(
@@ -136,7 +154,16 @@ export async function POST(req: Request) {
 
     return privateJson({ url: checkout.url });
   } catch (err) {
-    console.error('[billing checkout POST]', err);
-    return privateJson({ error: 'Unable to start checkout.' }, 500);
+    const stripeErr = err as { type?: string; code?: string; param?: string; message?: string };
+    console.error('[billing checkout POST]', {
+      type: stripeErr?.type,
+      code: stripeErr?.code,
+      param: stripeErr?.param,
+      message: stripeErr?.message,
+    });
+    const detail = stripeErr?.code
+      ? `Unable to start checkout (${stripeErr.code}${stripeErr.param ? `: ${stripeErr.param}` : ''}).`
+      : 'Unable to start checkout.';
+    return privateJson({ error: detail }, 500);
   }
 }

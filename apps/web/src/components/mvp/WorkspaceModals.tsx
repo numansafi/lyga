@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@mantine/core';
-import { Check, Eye, EyeOff, FileArchive, FileText, Paperclip, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Check, Eye, EyeOff, FileArchive, FileText, Paperclip, ShieldCheck, X } from 'lucide-react';
 import { CipherSealAvatar } from '@/components/mvp/CipherSealAvatar';
 import { type WorkspaceRecord } from '@/lib/mvp/constants';
 import { wrapWorkspaceKey } from '@/lib/mvp/crypto';
@@ -642,7 +642,6 @@ export function ProUpgradeModal({
             onContinue(interval, currency);
           }}
         >
-          <Sparkles size={13} className={styles.inlineBtnIcon} aria-hidden="true" />
           <span>{ctaLabel}</span>
         </button>
 
