@@ -42,6 +42,7 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_ANON_KEY: '',
       SUPABASE_SERVICE_ROLE_KEY: '',
       NEXT_PUBLIC_POSTHOG_KEY: '',
+      NEXT_PUBLIC_APP_URL: '',
       LYGA_LOCAL_MODE: 'true',
       LYGA_MVP_DIR: e2eDataDir,
       LYGA_SESSION_SECRET: 'e2e-local-session-secret-32-chars',

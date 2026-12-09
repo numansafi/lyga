@@ -1,11 +1,11 @@
 import { normalizeHost, stripPort } from './hosts.ts';
-import { PLANS } from './pricingplan.ts';
+import { CURRENCY_PRICING, PLANS, SUPPORTED_CURRENCIES } from './pricingplan.ts';
 
 export const MARKETING_SITE_URL = 'https://uselyga.com';
 export const SITE_NAME = 'Lyga';
-export const SITE_TITLE = 'Lyga — DM yourself the important stuff';
+export const SITE_TITLE = 'Lyga — Send 4K Videos & Files Phone to PC (Encrypted)';
 export const SITE_DESCRIPTION =
-  'Send full-size 4K videos, RAW photos, links, and any file between your phone and computer in one end-to-end encrypted timeline.';
+  'Send full-size 4K videos, RAW photos, links, and any file between phone and computer. End-to-end encrypted, no desktop install. Start free up to 250 MB.';
 export const SEO_LAST_MODIFIED = '2026-12-08';
 
 export interface FaqItem {
@@ -68,11 +68,6 @@ export const SITE_FAQS: readonly FaqItem[] = [
       'Each browser keeps its own private lock on your files for safety. That way, you can remove one browser anytime without signing out of your others.',
   },
 ];
-
-export interface GuideStep {
-  title: string;
-  detail: string;
-}
 
 export interface GuideScreenshot {
   src: string;
@@ -1073,7 +1068,7 @@ export function buildHomepageJsonLd() {
         operatingSystem: 'Web, iOS, Android, Windows, macOS, Linux',
         url: MARKETING_SITE_URL,
         description: SITE_DESCRIPTION,
-        screenshot: `${MARKETING_SITE_URL}/og-image.png`,
+        screenshot: `${MARKETING_SITE_URL}/screenshots/dual-device-demo.png`,
         featureList: [
           'Full-resolution 4K video and RAW photo transfers between phone and computer',
           'Client-side AES-256-GCM end-to-end encryption in the browser',
@@ -1089,13 +1084,16 @@ export function buildHomepageJsonLd() {
             priceCurrency: 'GBP',
             description: `Up to ${PLANS.free.maxFileLabel} per file, ${PLANS.free.maxStorageLabel} active storage, ${PLANS.free.expiryLabel} file retention, ${PLANS.free.maxDevices} paired devices.`,
           },
-          {
-            '@type': 'Offer',
-            name: PLANS.pro.name,
-            price: String(PLANS.pro.priceGbp),
-            priceCurrency: 'GBP',
-            description: `Up to ${PLANS.pro.maxFileLabel} per file, ${PLANS.pro.maxStorageLabel} permanent storage, ${PLANS.pro.maxDevices} paired devices, Desktop Folder Auto-Save, HEIC to JPG, and 50-item Share Links.`,
-          },
+          ...SUPPORTED_CURRENCIES.map((code) => {
+            const p = CURRENCY_PRICING[code];
+            return {
+              '@type': 'Offer',
+              name: `${PLANS.pro.name} (${p.shortLabel})`,
+              price: String(p.proMonthlyNum),
+              priceCurrency: p.isoCurrency,
+              description: `Up to ${PLANS.pro.maxFileLabel} per file, ${PLANS.pro.maxStorageLabel} permanent storage, ${PLANS.pro.maxDevices} paired devices, Desktop Folder Auto-Save, HEIC to JPG, and 50-item Share Links.`,
+            };
+          }),
         ],
       },
       {

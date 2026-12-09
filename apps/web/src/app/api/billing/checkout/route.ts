@@ -10,6 +10,10 @@ import {
   setWorkspacePlan,
 } from '@/lib/mvp/workspace-store';
 import {
+  parseCurrency,
+  type SupportedCurrency,
+} from '@/lib/pricingplan';
+import {
   getAppWorkspaceUrl,
   getStripeClient,
   getStripePriceId,
@@ -45,14 +49,16 @@ export async function POST(req: Request) {
 
     const body = (await req.json().catch(() => null)) as {
       interval?: unknown;
+      currency?: unknown;
     } | null;
     const interval: BillingInterval =
       body?.interval === 'monthly' ? 'monthly' : 'yearly';
+    const currency: SupportedCurrency = parseCurrency(body?.currency);
 
-    const priceId = getStripePriceId(interval);
+    const priceId = getStripePriceId(interval, currency);
     if (!priceId) {
       return privateJson(
-        { error: `Missing Stripe price ID for ${interval} billing.` },
+        { error: `Missing Stripe price ID for ${interval} (${currency.toUpperCase()}) billing.` },
         503
       );
     }
@@ -110,11 +116,13 @@ export async function POST(req: Request) {
       metadata: {
         workspaceId: workspace.id,
         interval,
+        currency,
       },
       subscription_data: {
         metadata: {
           workspaceId: workspace.id,
           interval,
+          currency,
         },
       },
     });

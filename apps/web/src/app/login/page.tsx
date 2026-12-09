@@ -63,12 +63,39 @@ export default function LoginPage() {
   const [qrPaired, setQrPaired] = useState(false);
   const redirectTimerRef = useRef<number | null>(null);
   const showQrPanel = Boolean(!isSignUp && !pendingConfirmEmail);
+  const getPostAuthPath = () => {
+    if (typeof window === 'undefined') return getWorkspacePath();
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//')) {
+      return next;
+    }
+    if (params.get('plan') === 'pro') {
+      const qs = new URLSearchParams();
+      const currency = params.get('currency');
+      const interval = params.get('interval');
+      if (currency) qs.set('currency', currency);
+      if (interval) qs.set('interval', interval);
+      const q = qs.toString();
+      return q ? `/checkout?${q}` : '/checkout';
+    }
+    return getWorkspacePath();
+  };
+
+  const getEmailCallbackUrl = () => {
+    const postAuth = getPostAuthPath();
+    if (postAuth.startsWith('/checkout')) {
+      return `${window.location.origin}/auth/callback?next=${encodeURIComponent(postAuth)}`;
+    }
+    return `${window.location.origin}/auth/callback`;
+  };
+
   const { qrUrl, qrExpired, startQrSession } = useQrLoginSession({
     enabled: isDesktopQr && showQrPanel,
     sharedDevice,
     onApproved: () => {
       setQrPaired(true);
-      redirectTimerRef.current = window.setTimeout(() => router.replace(getWorkspacePath()), 320);
+      redirectTimerRef.current = window.setTimeout(() => router.replace(getPostAuthPath()), 320);
     },
     onError: (msg) => {
       if (msg.includes('2 paired devices')) {
@@ -216,7 +243,7 @@ export default function LoginPage() {
     if (passwordForWrap) {
       await syncWrappedKeyForPasswordAuth(passwordForWrap);
     }
-    router.replace(getWorkspacePath());
+    router.replace(getPostAuthPath());
   };
 
   const handleDevLogin = async (e: React.FormEvent) => {
@@ -245,7 +272,7 @@ export default function LoginPage() {
         return;
       }
       redirecting = true;
-      router.replace(getWorkspacePath());
+      router.replace(getPostAuthPath());
     } catch {
       setErrorMsg('Unable to reach sign-in service.');
     } finally {
@@ -346,7 +373,7 @@ export default function LoginPage() {
           email: check.normalized,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            emailRedirectTo: getEmailCallbackUrl(),
           },
         });
         if (error) {

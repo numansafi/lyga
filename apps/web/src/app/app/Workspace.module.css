@@ -7420,6 +7420,34 @@
   color: #ccfbf1;
 }
 
+.proCurrencyRow {
+  display: inline-flex;
+  align-self: flex-end;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #0a0f0e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.proCurrencyBtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(204, 251, 241, 0.72);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.proCurrencyBtnActive {
+  background: #14b8a6;
+  color: #042f2e;
+}
+
 .proPlanGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1307,6 +1307,96 @@
   border-radius: 0 0 10px 10px;
 }
 
+.cardLinkRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(15, 23, 22, 0.08);
+}
+
+.cardInlineLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardInlineLink:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.cardInlineLink:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (max-width: 760px) {
+  .cardInlineLink {
+    min-height: 44px;
+  }
+}
+
+.pricingFootnote {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.pricingControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.currencySwitch {
+  display: inline-flex;
+  background: #f5f7f7;
+  border: 1px solid rgba(15, 23, 22, 0.16);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.currencyBtn {
+  appearance: none;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #435250;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.currencyBtn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .currencyBtn:hover {
+    color: #0f1716;
+  }
+}
+
+.currencyBtnActive {
+  background: #0f1716;
+  color: #ffffff;
+}
+
 .v8BillingSwitch {
   display: inline-flex;
   background: #f5f7f7;

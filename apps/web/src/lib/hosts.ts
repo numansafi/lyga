@@ -148,6 +148,7 @@ const APP_ONLY_ROUTES = new Set([
   '/qr-approve',
   '/reset-password',
   '/auth/callback',
+  '/checkout',
 ]);
 
 export function resolveHostProxyAction(input: {
@@ -166,7 +167,7 @@ export function resolveHostProxyAction(input: {
     pathname.startsWith('/api/') ||
     pathname === '/sw-preview.js' ||
     pathname === '/site.webmanifest' ||
-    /\.[a-z0-9]+$/i.test(pathname)
+    (pathname !== '/llms.txt' && pathname !== '/pricing.md' && /\.[a-z0-9]+$/i.test(pathname))
   ) {
     return { type: 'next' };
   }
@@ -214,6 +215,13 @@ export function resolveHostProxyAction(input: {
         type: 'redirect',
         destination: `${appOrigin}${pathname}${search}`,
         status: 307,
+      };
+    }
+    if (stripPort(host) === 'www.uselyga.com') {
+      return {
+        type: 'redirect',
+        destination: `${protocol}//uselyga.com${pathname}${search}`,
+        status: 308,
       };
     }
   }
