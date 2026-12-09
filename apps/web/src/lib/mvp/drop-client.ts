@@ -3,6 +3,7 @@
 import { getSiteOrigin } from '../hosts.ts';
 import type { DropLinkExpiry, DropLinkSummary } from './constants.ts';
 import { workspaceFetch } from './client-auth.ts';
+import { trackEvent } from '../analytics.ts';
 import { deriveFileKeyBytes, toBase64Url } from './crypto.ts';
 import {
   buildDropLinkUrl,
@@ -78,6 +79,7 @@ async function postDropLink(
     return mapApiErrorResponse(res, 'Unable to create share link.');
   }
   const data = (await res.json()) as { dropLink: DropLinkSummary };
+  trackEvent('drop_link_created');
   return { ok: true, dropLink: data.dropLink };
 }
 
@@ -366,6 +368,7 @@ export async function updateDropLinkExpiryForItem(params: {
     return mapApiErrorResponse(res, 'Unable to update share link expiry.');
   }
   const data = (await res.json()) as { dropLink: DropLinkSummary };
+  trackEvent('drop_link_created');
   return { ok: true, dropLink: data.dropLink };
 }
 
