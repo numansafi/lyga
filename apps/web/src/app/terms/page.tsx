@@ -4,8 +4,9 @@ import { PLANS } from '@/lib/pricingplan';
 import styles from '../LegalPage.module.css';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service — Lyga',
+  title: 'Terms of Service',
   description: 'Terms for using Lyga to move files, photos, and notes across your devices.',
+  alternates: { canonical: '/terms' },
 };
 
 export default function TermsPage() {

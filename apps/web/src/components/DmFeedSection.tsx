@@ -6,6 +6,7 @@ import { ChevronDown, Lock } from 'lucide-react';
 import { trackEvent, type PlanTier } from '@/lib/analytics';
 import { getAppEntryHref } from '@/lib/hosts';
 import { PLANS } from '@/lib/pricingplan';
+import { SITE_FAQS as FAQS } from '@/lib/seo';
 import styles from './DmFeedSection.module.css';
 
 type CompetitorKey = 'whatsapp' | 'email' | 'apps';
@@ -50,63 +51,6 @@ const COMPARE_ROWS: {
     email: { text: 'Lost in your inbox' },
     apps: { text: 'Gone after one transfer' },
     lyga: { text: 'Clean, searchable timeline' },
-  },
-];
-
-const FAQS = [
-  {
-    value: 'devices',
-    question: 'Which devices work with Lyga?',
-    answer:
-      'Any device with a browser: phones, tablets, laptops, and desktops (iPhone, iPad, Android, Windows, Mac, or Linux). Send phone-to-PC, computer-to-computer, or tablet-to-phone with no desktop install.',
-  },
-  {
-    value: 'privacy',
-    question: 'Can Lyga see my photos or files?',
-    answer:
-      'No. Everything is encrypted on your device before upload, and your key never leaves your devices. On a shared or work computer, turn on Shared Device mode so keys wipe automatically when you sign out.',
-  },
-  {
-    value: 'share-links',
-    question: 'Do people I share links with need a Lyga account?',
-    answer:
-      'No. Anyone with your Share Link can view and download your photos, videos, or files in their browser without signing up. On Pro, you can add a passcode or set links to delete after one download.',
-  },
-  {
-    value: 'auto-save',
-    question: 'How does Desktop Folder Auto-Save work without an app?',
-    answer:
-      'In Chrome or Edge on Windows or Mac, pick any folder on your computer. Whenever you drop a file from your phone, Lyga saves a copy straight into that folder automatically, with optional HEIC to JPG conversion.',
-  },
-  {
-    value: 'wifi',
-    question: 'Do my devices need to be on the same Wi-Fi?',
-    answer:
-      'No. Send files over cellular data or different networks, even while your computer is asleep at home. Everything syncs as soon as you open Lyga.',
-  },
-  {
-    value: 'quality',
-    question: 'Will it shrink my photos or ruin 4K video quality?',
-    answer:
-      'Never. Every photo, 4K video, and file arrives in its exact original size and resolution. Need a JPG instead of an iPhone HEIC photo on Windows? Pro converts it in one click.',
-  },
-  {
-    value: 'expiry',
-    question: `What happens to my files after ${PLANS.free.expiryLabel} on the Free plan?`,
-    answer:
-      `Uploaded files are removed after ${PLANS.free.expiryLabel}, while your text notes and links stay. ${PLANS.pro.shortName} gives you ${PLANS.pro.maxStorageLabel} of storage that never expires.`,
-  },
-  {
-    value: 'billing',
-    question: 'Do I need a card to start, and can I cancel Pro anytime?',
-    answer:
-      `No card is needed for ${PLANS.free.shortName}. If you upgrade to ${PLANS.pro.shortName}, your ${PLANS.pro.priceLabel}/month Founder Rate is locked in and you can cancel in one click from account settings with no lock-in.`,
-  },
-  {
-    value: 'browsers',
-    question: 'Why does another browser on the same computer count as a new device?',
-    answer:
-      'Each browser keeps its own private lock on your files for safety. That way, you can remove one browser anytime without signing out of your others.',
   },
 ];
 
@@ -246,12 +190,13 @@ export function DmFeedSection() {
             </div>
             <h2 className={styles.compareMsgTitle}>Drop it in Lyga instead.</h2>
             <p className={styles.proIntro}>
-              A private feed for full-quality 4K videos, photos, links, and code. Free up to{' '}
-              {PLANS.free.maxFileLabel} per file, or unlock Pro:
+              Drop any file, 4K video, photo, or link into your encrypted feed and pick it up on
+              another device at full quality. Free up to {PLANS.free.maxFileLabel} per file, or
+              upgrade to Pro:
             </p>
             <div className={styles.proGrid}>
               <article className={styles.proCard}>
-                <h3 className={styles.proCardTitle}>Pro Share Links</h3>
+                <h3 className={styles.proCardTitle}>Share Links</h3>
                 <p className={styles.proCardDesc}>
                   Send photos, videos, or files in one link. Anyone can view and download, even
                   without a Lyga account.
@@ -596,7 +541,7 @@ export function DmFeedSection() {
                     <li>Up to {PLANS.pro.maxDevices} paired devices</li>
                     <li>Auto-save drops to a PC or Mac folder</li>
                     <li>1-click iPhone HEIC → JPG conversion</li>
-                    <li>Multi-file album Share Links</li>
+                    <li>Bundle files &amp; media into Share Link albums</li>
                     <li>Passcode lock &amp; delete-after-download</li>
                   </ul>
                 </div>
@@ -680,34 +625,6 @@ export function DmFeedSection() {
           </div>
         </AnimatedMsg>
 
-        {/* Message 11: Closing CTA from Lyga */}
-        <AnimatedMsg side="right">
-          <div className={styles.closingCtaCard}>
-            <div className={styles.senderMetaOutgoing}>
-              <span>Lyga</span>
-              <span className={styles.ticks}>4:22 PM</span>
-            </div>
-            <p className={styles.closingCtaCopy}>
-              Ready when you are. Start free in seconds.
-            </p>
-            <div className={styles.closingCtaActions}>
-              <button
-                type="button"
-                className={`${styles.pressBtn} ${styles.closingCtaBtn}`}
-                onClick={() => onSelectPlan('free')}
-              >
-                Start Free →
-              </button>
-              <button
-                type="button"
-                className={styles.closingCtaSecondary}
-                onClick={() => onSelectPlan('pro')}
-              >
-                Or lock in Pro ({PLANS.pro.priceLabel}/mo) →
-              </button>
-            </div>
-          </div>
-        </AnimatedMsg>
         </div>
       </div>
     </section>

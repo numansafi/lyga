@@ -1,15 +1,24 @@
-import Link from 'next/link';
+import type { Metadata } from 'next';
 import { DmFeedSection } from '@/components/DmFeedSection';
-import feedStyles from '@/components/DmFeedSection.module.css';
 import { DualDevicePreview } from '@/components/DualDevicePreview';
 import { HeroSection } from '@/components/HeroSection';
 import heroStyles from '@/components/HeroSection.module.css';
+import { JsonLd } from '@/components/JsonLd';
 import { LandingAnalyticsBeacon } from '@/components/LandingAnalytics';
 import { LandingHeader } from '@/components/LandingHeader';
+import { SiteFooter } from '@/components/SiteFooter';
+import { buildHomepageJsonLd } from '@/lib/seo';
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: '/',
+  },
+};
 
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={buildHomepageJsonLd()} />
       <LandingAnalyticsBeacon />
       <LandingHeader />
       <main>
@@ -25,17 +34,7 @@ export default function HomePage() {
         </section>
         <DmFeedSection />
       </main>
-      <footer className={feedStyles.siteFooter}>
-        <strong className={feedStyles.siteFooterBrand}>LYGA</strong> · Built for any device ·
-        Encrypted in your browser ·{' '}
-        <Link href="/privacy" className={feedStyles.siteFooterLink}>
-          Privacy
-        </Link>{' '}
-        ·{' '}
-        <Link href="/terms" className={feedStyles.siteFooterLink}>
-          Terms
-        </Link>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { DropRecipientView } from './DropRecipientView';
 
 export const metadata: Metadata = {
-  title: 'Encrypted Share — Lyga',
+  title: 'Encrypted Share',
   robots: { index: false, follow: false },
 };
 

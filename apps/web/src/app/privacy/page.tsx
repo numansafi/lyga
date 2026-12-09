@@ -4,8 +4,9 @@ import { PLANS } from '@/lib/pricingplan';
 import styles from '../LegalPage.module.css';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — Lyga',
-  description: 'How Lyga handles your account and end-to-end encrypted transfers.',
+  title: 'Privacy Policy',
+  description: 'How Lyga handles your account and end-to-end encrypted cross-device transfers.',
+  alternates: { canonical: '/privacy' },
 };
 
 export default function PrivacyPage() {
