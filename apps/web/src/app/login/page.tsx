@@ -21,6 +21,7 @@ import {
 import { getWorkspaceKey, saveWorkspaceKey, setSharedDeviceMode } from '@/lib/mvp/key-store';
 import { useQrLoginSession } from '@/lib/mvp/use-qr-login';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
+import { trackEvent, initAnalytics } from '@/lib/analytics';
 import {
   AuthEmailField,
   AuthErrorBanner,
@@ -65,6 +66,7 @@ export default function LoginPage() {
   const showQrPanel = Boolean(!isSignUp && !pendingConfirmEmail);
   const getPostAuthPath = () => {
     if (typeof window === 'undefined') return getWorkspacePath();
+    initAnalytics();
     const params = new URLSearchParams(window.location.search);
     const next = params.get('next');
     if (next && next.startsWith('/') && !next.startsWith('//')) {
@@ -116,6 +118,7 @@ export default function LoginPage() {
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    initAnalytics();
     const params = new URLSearchParams(window.location.search);
     const plan = params.get('plan');
     if (plan === 'pro' || plan === 'free') {
@@ -127,6 +130,7 @@ export default function LoginPage() {
       setInfoMsg('Email confirmed! Sign in with your password to unlock your workspace.');
     } else if (params.get('mode') === 'signup') {
       setIsSignUp(true);
+      trackEvent('signup_started', { plan: plan === 'pro' ? 'pro' : 'free' });
     }
 
     const mediaQuery = window.matchMedia('(min-width: 761px)');
@@ -381,6 +385,7 @@ export default function LoginPage() {
           return;
         }
         if (data.session?.access_token && data.user?.email_confirmed_at) {
+          trackEvent('signup_completed', { plan: requestedPlan ?? 'free' });
           await exchangeSession(data.session.access_token, password);
           redirecting = true;
         } else if (data.user?.identities && data.user.identities.length === 0) {
@@ -388,6 +393,7 @@ export default function LoginPage() {
           setPassword('');
           setErrorMsg('An account with this email already exists. Sign in instead.');
         } else {
+          trackEvent('signup_completed', { plan: requestedPlan ?? 'free' });
           if (data.session) {
             await supabase.auth.signOut().catch(() => undefined);
           }
