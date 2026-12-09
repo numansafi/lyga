@@ -1552,7 +1552,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
               setUpgradeModalOpen(false);
               setUpgradeContext(null);
             }}
-            onContinue={(interval) => void handleStartCheckout(interval)}
+            onContinue={(interval, currency) => void handleStartCheckout(interval, currency)}
           />
         )}
       </main>
@@ -1864,7 +1864,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           setUpgradeModalOpen(false);
           setUpgradeContext(null);
         }}
-        onStartCheckout={(interval) => void handleStartCheckout(interval)}
+        onStartCheckout={(interval, currency) => void handleStartCheckout(interval, currency)}
         shareItemTarget={shareItemTarget}
         shareAlbumTarget={shareAlbumTarget}
         activeShareItemDropLinks={activeShareItemDropLinks}

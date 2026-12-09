@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
-import { getAppOrigin, getWorkspacePath } from './hosts';
+import { getAppOrigin, getWorkspacePath } from './hosts.ts';
+import type { SupportedCurrency } from './pricingplan.ts';
 
 export type BillingInterval = 'monthly' | 'yearly';
 
@@ -14,11 +15,22 @@ export function getStripeClient(): Stripe | null {
   return cachedStripe;
 }
 
-export function getStripePriceId(interval: BillingInterval): string | null {
+export function getStripePriceId(
+  interval: BillingInterval,
+  currency: SupportedCurrency = 'gbp'
+): string | null {
   const raw =
-    interval === 'yearly'
-      ? process.env.STRIPE_PRO_YEARLY_PRICE_ID
-      : process.env.STRIPE_PRO_MONTHLY_PRICE_ID;
+    currency === 'usd'
+      ? interval === 'yearly'
+        ? process.env.STRIPE_PRO_YEARLY_USD_PRICE_ID
+        : process.env.STRIPE_PRO_MONTHLY_USD_PRICE_ID
+      : currency === 'eur'
+        ? interval === 'yearly'
+          ? process.env.STRIPE_PRO_YEARLY_EUR_PRICE_ID
+          : process.env.STRIPE_PRO_MONTHLY_EUR_PRICE_ID
+        : interval === 'yearly'
+          ? process.env.STRIPE_PRO_YEARLY_PRICE_ID
+          : process.env.STRIPE_PRO_MONTHLY_PRICE_ID;
   const trimmed = raw?.trim();
   return trimmed ? trimmed : null;
 }

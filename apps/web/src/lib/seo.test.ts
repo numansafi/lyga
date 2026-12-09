@@ -5,7 +5,9 @@ import {
   MARKETING_SITE_URL,
   SEO_COMPARISONS,
   SEO_GUIDES,
+  SITE_DESCRIPTION,
   SITE_FAQS,
+  SITE_TITLE,
   buildArticleJsonLd,
   buildBreadcrumbJsonLd,
   buildHomepageJsonLd,
@@ -33,6 +35,12 @@ describe('seo helpers', () => {
 
     const faqNode = graph['@graph'][3] as { mainEntity: unknown[] };
     assert.equal(faqNode.mainEntity.length, SITE_FAQS.length);
+
+    assert.ok(SITE_TITLE.length >= 50 && SITE_TITLE.length <= 60, `Title length: ${SITE_TITLE.length}`);
+    assert.ok(
+      SITE_DESCRIPTION.length >= 145 && SITE_DESCRIPTION.length <= 160,
+      `Description length: ${SITE_DESCRIPTION.length}`
+    );
   });
 
   it('builds BreadcrumbList and Article JSON-LD for guides and comparisons', () => {

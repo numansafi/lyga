@@ -133,6 +133,48 @@ describe('hosts routing helpers', () => {
       }),
       { type: 'next' }
     );
+
+    assert.deepEqual(
+      resolveHostProxyAction({
+        pathname: '/guides',
+        search: '?ref=test',
+        host: 'www.uselyga.com',
+        protocol: 'https:',
+      }),
+      {
+        type: 'redirect',
+        destination: 'https://uselyga.com/guides?ref=test',
+        status: 308,
+      }
+    );
+
+    assert.deepEqual(
+      resolveHostProxyAction({
+        pathname: '/pricing.md',
+        search: '',
+        host: 'www.uselyga.com',
+        protocol: 'https:',
+      }),
+      {
+        type: 'redirect',
+        destination: 'https://uselyga.com/pricing.md',
+        status: 308,
+      }
+    );
+
+    assert.deepEqual(
+      resolveHostProxyAction({
+        pathname: '/llms.txt',
+        search: '',
+        host: 'www.uselyga.com',
+        protocol: 'https:',
+      }),
+      {
+        type: 'redirect',
+        destination: 'https://uselyga.com/llms.txt',
+        status: 308,
+      }
+    );
   });
 
   it('leaves dev.uselyga.com and localhost untouched', () => {

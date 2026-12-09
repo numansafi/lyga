@@ -3,6 +3,7 @@ import Link from 'next/link';
 import styles from '@/app/SeoPages.module.css';
 import { JsonLd } from '@/components/JsonLd';
 import { TrackedCtaButton } from '@/components/LandingAnalytics';
+import { RelatedHubLinks } from '@/components/RelatedHubLinks';
 import { SeoPageShell } from '@/components/SeoPageShell';
 import {
   buildBreadcrumbJsonLd,
@@ -91,13 +92,7 @@ export default function SecurityPage() {
           </TrackedCtaButton>
         </div>
 
-        <section className={styles.section}>
-          <h2 className={styles.heading}>Related pages</h2>
-          <p className={styles.copy}>
-            Explore all <Link href="/guides">cross-device transfer guides</Link>, or read the{' '}
-            <Link href="/privacy">Privacy Policy</Link> and <Link href="/terms">Terms of Service</Link>.
-          </p>
-        </section>
+        <RelatedHubLinks current="security" />
       </section>
     </SeoPageShell>
   );

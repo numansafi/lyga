@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import styles from '@/app/SeoPages.module.css';
 import { JsonLd } from '@/components/JsonLd';
+import { RelatedHubLinks } from '@/components/RelatedHubLinks';
 import { SeoPageShell } from '@/components/SeoPageShell';
 import { buildBreadcrumbJsonLd, MARKETING_SITE_URL, SEO_COMPARISONS } from '@/lib/seo';
 
@@ -71,6 +72,7 @@ export default function CompareIndexPage() {
             Browse Guides →
           </Link>
         </div>
+        <RelatedHubLinks current="compare" />
       </section>
     </SeoPageShell>
   );

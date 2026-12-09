@@ -1,11 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, Lock } from 'lucide-react';
 import { trackEvent, type PlanTier } from '@/lib/analytics';
 import { getAppEntryHref } from '@/lib/hosts';
-import { PLANS } from '@/lib/pricingplan';
+import {
+  CURRENCY_PRICING,
+  detectBrowserCurrency,
+  PLANS,
+  SUPPORTED_CURRENCIES,
+  type SupportedCurrency,
+} from '@/lib/pricingplan';
 import { SITE_FAQS as FAQS } from '@/lib/seo';
 import styles from './DmFeedSection.module.css';
 
@@ -137,20 +144,45 @@ export function DmFeedSection() {
   const [activeCompetitor, setActiveCompetitor] = useState<CompetitorKey>('whatsapp');
   const [openFaq, setOpenFaq] = useState<string | null>(FAQS[0]?.value ?? null);
   const [billing, setBilling] = useState<'monthly' | 'yearly'>('monthly');
+  const [currency, setCurrency] = useState<SupportedCurrency>('gbp');
   const isYearly = billing === 'yearly';
+  const pricePlan = CURRENCY_PRICING[currency];
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('lyga:currency');
+      if (saved === 'gbp' || saved === 'usd' || saved === 'eur') {
+        setCurrency(saved);
+        return;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    setCurrency(detectBrowserCurrency());
+  }, []);
+
+  const handleSelectCurrency = (next: SupportedCurrency) => {
+    setCurrency(next);
+    try {
+      localStorage.setItem('lyga:currency', next);
+    } catch {
+      // Ignore storage access errors
+    }
+  };
 
   const onSelectPlan = (plan: PlanTier) => {
-    trackEvent('cta_clicked', { plan });
-    const target = getAppEntryHref(`/login?mode=signup&plan=${plan}`);
+    trackEvent('cta_clicked', { plan, currency });
+    const target = getAppEntryHref(
+      plan === 'pro'
+        ? `/login?mode=signup&plan=${plan}&currency=${currency}&interval=${billing}`
+        : `/login?mode=signup&plan=${plan}`
+    );
     if (target.startsWith('http://') || target.startsWith('https://')) {
       window.location.assign(target);
       return;
     }
     router.push(target);
   };
-
-  const selectedCompetitor =
-    COMPETITOR_TABS.find((tab) => tab.key === activeCompetitor) ?? COMPETITOR_TABS[0];
 
   return (
     <section className={styles.canvas} aria-label="Personal feed walkthrough">
@@ -188,43 +220,81 @@ export function DmFeedSection() {
               </span>
               <span className={styles.timestamp}>4:18 PM</span>
             </div>
-            <h2 className={styles.compareMsgTitle}>Drop it in Lyga instead.</h2>
+            <h2 className={styles.compareMsgTitle}>Send it with Lyga instead.</h2>
             <p className={styles.proIntro}>
-              Drop any file, 4K video, photo, or link into your encrypted feed and pick it up on
-              another device at full quality. Free up to {PLANS.free.maxFileLabel} per file, or
-              upgrade to Pro:
+              Send any file, 4K video, photo, or link and open it on another device at full
+              quality. Start free up to {PLANS.free.maxFileLabel} per file, or upgrade to Pro:
             </p>
             <div className={styles.proGrid}>
               <article className={styles.proCard}>
-                <h3 className={styles.proCardTitle}>Share Links</h3>
+                <h3 className={styles.proCardTitle}>
+                  {PLANS.pro.maxFileLabel} Full-Res 4K Videos &amp; Files
+                </h3>
                 <p className={styles.proCardDesc}>
-                  Send photos, videos, or files in one link. Anyone can view and download, even
-                  without a Lyga account.
+                  Send long 4K videos, full-size photos, and large archives without size errors or
+                  compression.
+                </p>
+              </article>
+              <article className={styles.proCard}>
+                <h3 className={styles.proCardTitle}>
+                  {PLANS.pro.maxStorageLabel} Storage That Never Expires
+                </h3>
+                <p className={styles.proCardDesc}>
+                  Free files auto-delete after {PLANS.free.expiryLabel}. Keep up to{' '}
+                  {PLANS.pro.maxStorageLabel} permanently across {PLANS.pro.maxDevices} paired
+                  devices.
                 </p>
               </article>
               <article className={styles.proCard}>
                 <h3 className={styles.proCardTitle}>Desktop Folder Auto-Save</h3>
                 <p className={styles.proCardDesc}>
-                  Pick a folder on Windows or Mac and drops from any device save straight to it.
+                  Pick a folder on Windows or Mac, and every file you send saves straight to it.
                 </p>
               </article>
               <article className={styles.proCard}>
-                <h3 className={styles.proCardTitle}>1-Click HEIC → JPG</h3>
+                <h3 className={styles.proCardTitle}>Pro Share Albums &amp; Locks</h3>
                 <p className={styles.proCardDesc}>
-                  Turn iPhone photos into JPG in one click locally in your browser.
-                </p>
-              </article>
-              <article className={styles.proCard}>
-                <h3 className={styles.proCardTitle}>
-                  {PLANS.pro.maxFileLabel} per file · {PLANS.pro.maxStorageLabel} Storage
-                </h3>
-                <p className={styles.proCardDesc}>
-                  Uploads never expire. Sync across up to {PLANS.pro.maxDevices} paired devices.
+                  Bundle up to 50 files into one link with passcode lock, custom expiry, and
+                  delete-after-download.
                 </p>
               </article>
             </div>
           </div>
         </AnimatedMsg>
+        </div>
+
+        {/* Exchange 2: What is Lyga? */}
+        <div className={styles.exchangeGroup}>
+          <AnimatedMsg side="left">
+            <div className={styles.bubbleIncoming}>
+              <div className={styles.senderMeta}>
+                <span className={styles.senderName}>You</span>
+                <span className={styles.timestamp}>4:18 PM</span>
+              </div>
+              <p className={styles.msgText}>Okay, so what is Lyga?</p>
+            </div>
+          </AnimatedMsg>
+
+          <AnimatedMsg side="right" delayMs={100}>
+            <div className={styles.compareMsgCard} aria-labelledby="what-is-lyga">
+              <div className={styles.senderMeta}>
+                <span className={styles.senderName} style={{ color: 'var(--accent-primary)' }}>
+                  Lyga ✓✓
+                </span>
+                <span className={styles.timestamp}>4:18 PM</span>
+              </div>
+              <h2 id="what-is-lyga" className={styles.compareMsgTitle}>
+                One private feed for all your devices.
+              </h2>
+              <p className={styles.proIntro} style={{ marginBottom: 0 }}>
+                Lyga lets you move full-size 4K videos, photos, links, and files between your phone
+                and computer in seconds. Open it in your browser, scan a QR code with your phone,
+                and send files up to {PLANS.free.maxFileLabel} free or {PLANS.pro.maxFileLabel} on
+                Pro. Every upload arrives in its original quality and stays encrypted on your
+                devices.
+              </p>
+            </div>
+          </AnimatedMsg>
         </div>
 
         {/* Exchange 2: Comparison */}
@@ -285,7 +355,7 @@ export function DmFeedSection() {
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    aria-controls="compare-tabpanel"
+                    aria-controls={`compare-tabpanel-${tab.key}`}
                     tabIndex={isSelected ? 0 : -1}
                     className={`${styles.cmpTab} ${isSelected ? styles.cmpTabActive : ''}`}
                     onClick={() => setActiveCompetitor(tab.key)}
@@ -296,29 +366,44 @@ export function DmFeedSection() {
               })}
             </div>
 
-            <div
-              id="compare-tabpanel"
-              role="tabpanel"
-              aria-labelledby={`tab-${activeCompetitor}`}
-            >
-              <table className={styles.cmpTable}>
-                <thead>
-                  <tr>
-                    <th>What matters</th>
-                    <th>{selectedCompetitor.name}</th>
-                    <th className={styles.lygaColHeader}>Lyga</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARE_ROWS.map((row) => (
-                    <tr key={row.feature}>
-                      <td>{row.feature}</td>
-                      <td>{row[activeCompetitor].text}</td>
-                      <td className={styles.lygaWin}>{row.lyga.text}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            {COMPETITOR_TABS.map((tab) => {
+              const isSelected = activeCompetitor === tab.key;
+              return (
+                <div
+                  key={tab.key}
+                  id={`compare-tabpanel-${tab.key}`}
+                  role="tabpanel"
+                  aria-labelledby={`tab-${tab.key}`}
+                  hidden={!isSelected}
+                >
+                  <table className={styles.cmpTable}>
+                    <thead>
+                      <tr>
+                        <th>What matters</th>
+                        <th>{tab.name}</th>
+                        <th className={styles.lygaColHeader}>Lyga</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {COMPARE_ROWS.map((row) => (
+                        <tr key={row.feature}>
+                          <td>{row.feature}</td>
+                          <td>{row[tab.key].text}</td>
+                          <td className={styles.lygaWin}>{row.lyga.text}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })}
+            <div className={styles.cardLinkRow}>
+              <Link href="/compare" className={styles.cardInlineLink}>
+                Compare Lyga vs. LocalSend, Blip &amp; AirDrop →
+              </Link>
+              <Link href="/guides" className={styles.cardInlineLink}>
+                Step-by-step transfer guides →
+              </Link>
             </div>
           </div>
         </AnimatedMsg>
@@ -428,6 +513,11 @@ export function DmFeedSection() {
                 </div>
               </div>
             </div>
+            <div className={styles.cardLinkRow}>
+              <Link href="/security" className={styles.cardInlineLink}>
+                How browser encryption &amp; #wmk= keys work →
+              </Link>
+            </div>
           </div>
         </AnimatedMsg>
         </div>
@@ -460,23 +550,42 @@ export function DmFeedSection() {
               <h2 className={styles.compareMsgTitle} style={{ margin: 0 }}>
                 Start free. Upgrade anytime.
               </h2>
-              <div className={styles.v8BillingSwitch} role="group" aria-label="Billing interval">
-                <button
-                  type="button"
-                  aria-pressed={!isYearly}
-                  className={`${styles.v8BillingBtn} ${!isYearly ? styles.v8BillingBtnActive : ''}`}
-                  onClick={() => setBilling('monthly')}
-                >
-                  Monthly
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={isYearly}
-                  className={`${styles.v8BillingBtn} ${isYearly ? styles.v8BillingBtnActive : ''}`}
-                  onClick={() => setBilling('yearly')}
-                >
-                  Yearly ({PLANS.pro.yearlySaveLabel})
-                </button>
+              <div className={styles.pricingControls}>
+                <div className={styles.currencySwitch} role="group" aria-label="Currency">
+                  {SUPPORTED_CURRENCIES.map((code) => {
+                    const item = CURRENCY_PRICING[code];
+                    const active = currency === code;
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        aria-pressed={active}
+                        className={`${styles.currencyBtn} ${active ? styles.currencyBtnActive : ''}`}
+                        onClick={() => handleSelectCurrency(code)}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className={styles.v8BillingSwitch} role="group" aria-label="Billing interval">
+                  <button
+                    type="button"
+                    aria-pressed={!isYearly}
+                    className={`${styles.v8BillingBtn} ${!isYearly ? styles.v8BillingBtnActive : ''}`}
+                    onClick={() => setBilling('monthly')}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={isYearly}
+                    className={`${styles.v8BillingBtn} ${isYearly ? styles.v8BillingBtnActive : ''}`}
+                    onClick={() => setBilling('yearly')}
+                  >
+                    Yearly ({PLANS.pro.yearlySaveLabel})
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -487,7 +596,7 @@ export function DmFeedSection() {
                     <h3 className={styles.v8PlanName}>Starter Free</h3>
                   </div>
                   <div className={styles.v8PlanPrice}>
-                    £0 <span>/month</span>
+                    {pricePlan.freePriceLabel} <span>/month</span>
                   </div>
                   <ul className={styles.v8PlanList}>
                     <li>Unlimited notes, links &amp; code</li>
@@ -520,14 +629,14 @@ export function DmFeedSection() {
                     <span className={styles.v8PlanBadge}>Founder Rate</span>
                   </div>
                   <div className={styles.v8PlanPrice}>
-                    {isYearly ? `£${PLANS.pro.yearlyPriceGbp}` : PLANS.pro.priceLabel}{' '}
+                    {isYearly ? pricePlan.proYearlyTotalAmountLabel : pricePlan.proMonthlyLabel}{' '}
                     <span>
                       {isYearly ? (
-                        `/year (${PLANS.pro.yearlyMonthlyLabel}/mo · 3 months free)`
+                        `/year (${pricePlan.proYearlyMonthlyLabel}/mo · 3 months free)`
                       ) : (
                         <>
                           /month{' '}
-                          <s className={styles.v8PlanStrike}>{PLANS.pro.regularPriceLabel}</s>
+                          <s className={styles.v8PlanStrike}>{pricePlan.proRegularMonthlyLabel}</s>
                         </>
                       )}
                     </span>
@@ -559,6 +668,9 @@ export function DmFeedSection() {
                 </div>
               </div>
             </div>
+            <p className={styles.pricingFootnote}>
+              Available worldwide · Native billing in GBP (£), USD ($), and EUR (€).
+            </p>
           </div>
         </AnimatedMsg>
         </div>
@@ -587,7 +699,7 @@ export function DmFeedSection() {
               </span>
               <span className={styles.timestamp}>4:22 PM</span>
             </div>
-            <h2 className={styles.compareMsgTitle}>Of course. Here&apos;s what to know.</h2>
+            <h2 className={styles.compareMsgTitle}>Frequently asked questions</h2>
             <div className={styles.faqList}>
               {FAQS.map((item) => {
                 const isOpen = openFaq === item.value;
@@ -613,11 +725,9 @@ export function DmFeedSection() {
                         }`}
                       />
                     </button>
-                    {isOpen && (
-                      <p id={`faq-answer-${item.value}`} className={styles.faqAnswer}>
-                        {item.answer}
-                      </p>
-                    )}
+                    <p id={`faq-answer-${item.value}`} className={styles.faqAnswer} hidden={!isOpen}>
+                      {item.answer}
+                    </p>
                   </div>
                 );
               })}
