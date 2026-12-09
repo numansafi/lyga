@@ -10028,6 +10028,21 @@
   color: var(--light-ws-spruce);
 }
 
+:global([data-workspace-theme='light']) .editTextarea {
+  background: var(--light-ws-well);
+  border-color: var(--light-ws-border-strong);
+  color: var(--light-ws-text);
+}
+
+:global([data-workspace-theme='light']) .editTextarea:focus {
+  border-color: var(--light-ws-spruce);
+  box-shadow: 0 0 0 3px rgba(17, 94, 89, 0.14);
+}
+
+:global([data-workspace-theme='light']) .previewMetaText {
+  color: var(--light-ws-text-soft);
+}
+
 :global([data-workspace-theme='light']) .accountTriggerPlanBadge {
   background: var(--light-ws-well);
   border-color: var(--light-ws-border);

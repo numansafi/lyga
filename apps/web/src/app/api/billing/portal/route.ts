@@ -5,7 +5,7 @@ import {
   privateJson,
   withWorkspaceSession,
 } from '@/lib/mvp/api-context';
-import { getWorkspaceState } from '@/lib/mvp/workspace-store';
+import { getWorkspaceState, setWorkspacePlan } from '@/lib/mvp/workspace-store';
 import { getAppWorkspaceUrl, getStripeClient } from '@/lib/stripe';
 
 export async function POST(req: Request) {
@@ -34,12 +34,26 @@ export async function POST(req: Request) {
         );
       }
 
-      const portal = await stripe.billingPortal.sessions.create({
-        customer: customerId,
-        return_url: getAppWorkspaceUrl(req),
-      });
-
-      return privateJson({ url: portal.url });
+      try {
+        const portal = await stripe.billingPortal.sessions.create({
+          customer: customerId,
+          return_url: getAppWorkspaceUrl(req),
+        });
+        return privateJson({ url: portal.url });
+      } catch (err) {
+        const stripeErr = err as { code?: string; param?: string };
+        if (stripeErr?.code === 'resource_missing' && stripeErr?.param === 'customer') {
+          await setWorkspacePlan(state.workspace.id, {
+            plan: state.workspace.plan ?? 'free',
+            stripeCustomerId: null,
+          });
+          return privateJson(
+            { error: 'Billing customer record was reset. Please start checkout again.' },
+            400
+          );
+        }
+        throw err;
+      }
     }
   );
 }
