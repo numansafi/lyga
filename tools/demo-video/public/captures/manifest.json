@@ -1,0 +1,118 @@
+{
+  "overview": {
+    "videoPath": "captures/overview.webm",
+    "startFrame": 66,
+    "durationInFrames": 678,
+    "posterFrame": 462,
+    "phoneVideoPath": "captures/overview-phone.webm",
+    "phoneStartFrame": 163,
+    "events": {
+      "uploadStartFrame": 77,
+      "arrivedFrame": 145,
+      "previewOpenFrame": 432,
+      "dropLinkFrame": 641
+    },
+    "boxes": {
+      "qrCard": {
+        "x": 0.7727,
+        "y": 0.3334,
+        "width": 0.2242,
+        "height": 0.4446
+      },
+      "movBubble": {
+        "x": 0.0109,
+        "y": 0.439,
+        "width": 0.2249,
+        "height": 0.1112
+      },
+      "shareDialog": {
+        "x": 0.3203,
+        "y": 0.3006,
+        "width": 0.3594,
+        "height": 0.3988
+      }
+    }
+  },
+  "heic-to-jpg": {
+    "videoPath": "captures/heic-to-jpg.webm",
+    "startFrame": 28,
+    "durationInFrames": 203,
+    "posterFrame": 175,
+    "events": {
+      "menuOpenedFrame": 63,
+      "jpgClickedFrame": 108,
+      "convertedFrame": 159
+    },
+    "boxes": {
+      "heicBubble": {
+        "x": 0.0109,
+        "y": 0.3152,
+        "width": 0.2249,
+        "height": 0.1111
+      },
+      "dropdownMenu": {
+        "x": 0.2467,
+        "y": 0.3847,
+        "width": 0.1313,
+        "height": 0.272
+      }
+    }
+  },
+  "folder-sync": {
+    "videoPath": "captures/folder-sync.webm",
+    "startFrame": 28,
+    "durationInFrames": 150,
+    "posterFrame": 120,
+    "events": {
+      "folderConnectedFrame": 41,
+      "autoSaveOnFrame": 74,
+      "clipSavedFrame": 104
+    },
+    "boxes": {
+      "folderCard": {
+        "x": 0.7617,
+        "y": 0.5244,
+        "width": 0.2383,
+        "height": 0.1733
+      },
+      "clipBubble": {
+        "x": 0.0109,
+        "y": 0.3152,
+        "width": 0.2249,
+        "height": 0.1111
+      }
+    }
+  },
+  "shared-links": {
+    "videoPath": "captures/shared-links.webm",
+    "startFrame": 42,
+    "durationInFrames": 260,
+    "posterFrame": 142,
+    "events": {
+      "modalOpenedFrame": 81,
+      "linkCreatedFrame": 126,
+      "modalClosedFrame": 181,
+      "railCopyFrame": 220
+    },
+    "boxes": {
+      "pdfBubble": {
+        "x": 0.5329,
+        "y": 0.3208,
+        "width": 0.2249,
+        "height": 0.1333
+      },
+      "shareDialog": {
+        "x": 0.3203,
+        "y": 0.2873,
+        "width": 0.3594,
+        "height": 0.4253
+      },
+      "railLinks": {
+        "x": 0.7742,
+        "y": 0.6878,
+        "width": 0.2211,
+        "height": 0.0546
+      }
+    }
+  }
+}

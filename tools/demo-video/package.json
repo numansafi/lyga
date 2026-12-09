@@ -1,0 +1,25 @@
+{
+  "name": "lyga-demo-video",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:mp4": "remotion render src/index.ts LygaDemo ../../apps/web/public/demo/lyga-demo.mp4 --codec=h264 --crf=21 --pixel-format=yuv420p",
+    "render:webm": "remotion render src/index.ts LygaDemo ../../apps/web/public/demo/lyga-demo.webm --codec=vp9 --crf=28",
+    "render:poster": "remotion still src/index.ts LygaDemo ../../apps/web/public/demo/lyga-demo-poster.png --frame=390",
+    "render:overview": "remotion render src/index.ts LygaOverview ../../apps/web/public/videos/overview.mp4 --codec=h264 --crf=23 --pixel-format=yuv420p",
+    "render:heic": "remotion render src/index.ts LygaHeicToJpg ../../apps/web/public/videos/heic-to-jpg.mp4 --codec=h264 --crf=23 --pixel-format=yuv420p",
+    "render:sync": "remotion render src/index.ts LygaFolderSync ../../apps/web/public/videos/folder-sync.mp4 --codec=h264 --crf=23 --pixel-format=yuv420p",
+    "render:links": "remotion render src/index.ts LygaSharedLinks ../../apps/web/public/videos/shared-links.mp4 --codec=h264 --crf=23 --pixel-format=yuv420p"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.286",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.286"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  }
+}
