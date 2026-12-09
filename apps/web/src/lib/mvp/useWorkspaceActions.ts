@@ -22,6 +22,7 @@ import { pruneDropLinksForItems } from '@/lib/mvp/drop-client';
 import { triggerBlobDownload } from '@/lib/mvp/download-blob';
 import { downloadV2Streamed } from '@/lib/mvp/multipart-client';
 import { toJpegFileName, type DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
+import type { SupportedCurrency } from '@/lib/pricingplan';
 import type { ExportZipOptions } from '@/lib/mvp/workspace-blobs';
 import type { WorkspaceBroadcastInput } from '@/lib/mvp/workspace-realtime';
 import type { WorkspaceDeviceSummary } from '@/lib/mvp/useWorkspaceSync';
@@ -192,13 +193,16 @@ export function useWorkspaceActions({
       if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
     };
   }, []);
-  const handleStartCheckout = async (interval: 'monthly' | 'yearly' = 'yearly') => {
+  const handleStartCheckout = async (
+    interval: 'monthly' | 'yearly' = 'yearly',
+    currency: SupportedCurrency = 'gbp'
+  ) => {
     setErrorMsg(null);
     try {
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ interval }),
+        body: JSON.stringify({ interval, currency }),
       });
       const data = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
       if (!res.ok || !data?.url) {

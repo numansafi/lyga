@@ -9,6 +9,12 @@ export function SiteFooter() {
   return (
     <footer className={styles.footer}>
       <div className={styles.inner}>
+        <div className={styles.footerDivider} aria-hidden="true">
+          <span className={styles.footerDividerLine} />
+          <span className={styles.footerDividerPill}>END OF FEED · READY TO SEND</span>
+          <span className={styles.footerDividerLine} />
+        </div>
+
         <div className={styles.card}>
           <div className={styles.copy}>
             <span className={styles.pill}>

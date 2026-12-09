@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { PLANS } from '@/lib/pricingplan';
+import { CURRENCY_PRICING, PLANS } from '@/lib/pricingplan';
 import {
   MARKETING_SITE_URL,
   SEO_COMPARISONS,
@@ -17,8 +17,9 @@ export async function GET() {
     'Lyga is a personal cross-device encrypted feed ("DM yourself the important stuff") for moving full-resolution 4K videos, RAW photos, links, code snippets, and files between any phone and computer without desktop installs or media compression.',
     '',
     '## Plans & Limits',
-    `- **${PLANS.free.name} (${PLANS.free.priceLabel}/month):** Unlimited text, links, and code; files up to ${PLANS.free.maxFileLabel} each; ${PLANS.free.maxStorageLabel} active storage; ${PLANS.free.expiryLabel} rolling expiry; ${PLANS.free.maxDevices} paired devices; 1 active 24h Share Link.`,
-    `- **${PLANS.pro.name} (${PLANS.pro.priceLabel}/month Founder Rate, ${PLANS.pro.regularPriceLabel} standard, or ${PLANS.pro.yearlyTotalLabel}):** Files up to ${PLANS.pro.maxFileLabel} each; ${PLANS.pro.maxStorageLabel} permanent storage; up to ${PLANS.pro.maxDevices} paired devices; Desktop Folder Auto-Save; 1-click HEIC to JPG conversion; unlimited encrypted Share Links (up to 50-item albums, passcode locks, and burn-after-download).`,
+    `Available worldwide with native billing in GBP (${CURRENCY_PRICING.gbp.proMonthlyLabel}/mo or ${CURRENCY_PRICING.gbp.proYearlyTotalLabel}), USD (${CURRENCY_PRICING.usd.proMonthlyLabel}/mo or ${CURRENCY_PRICING.usd.proYearlyTotalLabel}), and EUR (${CURRENCY_PRICING.eur.proMonthlyLabel}/mo or ${CURRENCY_PRICING.eur.proYearlyTotalLabel}).`,
+    `- **${PLANS.free.name} (${PLANS.free.priceLabel} / ${CURRENCY_PRICING.usd.freePriceLabel} / ${CURRENCY_PRICING.eur.freePriceLabel}):** Unlimited text, links, and code; files up to ${PLANS.free.maxFileLabel} each; ${PLANS.free.maxStorageLabel} active storage; ${PLANS.free.expiryLabel} rolling expiry; ${PLANS.free.maxDevices} paired devices; 1 active 24h Share Link.`,
+    `- **${PLANS.pro.name} (${CURRENCY_PRICING.gbp.proMonthlyLabel}/mo · ${CURRENCY_PRICING.usd.proMonthlyLabel}/mo · ${CURRENCY_PRICING.eur.proMonthlyLabel}/mo):** Files up to ${PLANS.pro.maxFileLabel} each; ${PLANS.pro.maxStorageLabel} permanent storage; up to ${PLANS.pro.maxDevices} paired devices; Desktop Folder Auto-Save; 1-click HEIC to JPG conversion; unlimited encrypted Share Links (up to 50-item albums, passcode locks, and burn-after-download).`,
     '',
     '## Security & Architecture',
     '- Client-side AES-256-GCM encryption in the browser before upload.',
@@ -27,6 +28,7 @@ export async function GET() {
     '',
     '## Key Pages',
     `- [Home](${MARKETING_SITE_URL}/): Overview, interactive cross-device demo, comparison table, pricing, and FAQ.`,
+    `- [Pricing (Markdown)](${MARKETING_SITE_URL}/pricing.md): Machine-readable plan limits and pricing.`,
     `- [Security](${MARKETING_SITE_URL}/security): How client-side encryption, #wmk= keys, #key= Share Links, and Shared Device mode work.`,
     `- [Guides](${MARKETING_SITE_URL}/guides): Cross-device transfer workflows.`,
     ...SEO_GUIDES.map(

@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import type { DropLinkSummary, WorkspaceRecord } from '@/lib/mvp/constants';
 import type { DropPolicyFailureReason } from '@/lib/mvp/drop-policy';
 import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
+import type { SupportedCurrency } from '@/lib/pricingplan';
 import type { UpgradeContext } from '@/lib/mvp/upgrade-context';
 
 const WorkspacePreviewModal = dynamic(
@@ -91,7 +92,7 @@ export interface WorkspaceModalsHostProps {
   upgradeModalOpen: boolean;
   upgradeContext: UpgradeContext | null;
   onCloseUpgrade: () => void;
-  onStartCheckout: (interval: 'monthly' | 'yearly') => void;
+  onStartCheckout: (interval: 'monthly' | 'yearly', currency?: SupportedCurrency) => void;
 
   shareItemTarget: DecryptedFeedItem | null;
   shareAlbumTarget: DecryptedFeedItem[] | null;

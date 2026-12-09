@@ -10,8 +10,8 @@ export function HeroSection() {
           <h1 className={styles.headline}>DM yourself the important stuff.</h1>
 
           <p className={`${styles.bubble} ${styles.bubbleRight} ${styles.step1}`}>
-            Open on any phone, tablet, or computer, scan a QR code, and send full-size 4K videos,
-            photos, or links.
+            Encrypted file transfer between any phone, tablet, or computer. Scan a QR code and send
+            full-size 4K videos, photos, or links.
           </p>
 
           <div className={styles.heroCtaRow}>
