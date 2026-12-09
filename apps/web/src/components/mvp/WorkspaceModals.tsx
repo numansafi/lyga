@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from '@mantine/core';
-import { Check, Eye, EyeOff, FileArchive, FileText, Paperclip, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Check, Eye, EyeOff, FileArchive, FileText, Paperclip, ShieldCheck, X } from 'lucide-react';
 import { CipherSealAvatar } from '@/components/mvp/CipherSealAvatar';
 import { type WorkspaceRecord } from '@/lib/mvp/constants';
 import { wrapWorkspaceKey } from '@/lib/mvp/crypto';
@@ -15,7 +15,13 @@ import {
   type ExportZipCategory,
 } from '@/lib/mvp/feed-selectors';
 import { getWorkspaceKey } from '@/lib/mvp/key-store';
-import { PLANS } from '@/lib/pricingplan';
+import {
+  CURRENCY_PRICING,
+  detectBrowserCurrency,
+  PLANS,
+  SUPPORTED_CURRENCIES,
+  type SupportedCurrency,
+} from '@/lib/pricingplan';
 import { validatePasswordStrength } from '@/lib/auth-validation';
 import { trackEvent } from '@/lib/analytics';
 import { buildUpgradePromptCopy, type UpgradeContext } from '@/lib/mvp/upgrade-context';
@@ -478,10 +484,34 @@ export function ProUpgradeModal({
   opened: boolean;
   context?: UpgradeContext | null;
   onClose: () => void;
-  onContinue: (interval: 'monthly' | 'yearly') => void;
+  onContinue: (interval: 'monthly' | 'yearly', currency: SupportedCurrency) => void;
 }) {
   const [interval, setInterval] = useState<'monthly' | 'yearly'>('yearly');
+  const [currency, setCurrency] = useState<SupportedCurrency>('gbp');
   const copy = buildUpgradePromptCopy(context);
+  const pricePlan = CURRENCY_PRICING[currency];
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('lyga:currency');
+      if (saved === 'gbp' || saved === 'usd' || saved === 'eur') {
+        setCurrency(saved);
+        return;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    setCurrency(detectBrowserCurrency());
+  }, []);
+
+  const handleSelectCurrency = (next: SupportedCurrency) => {
+    setCurrency(next);
+    try {
+      localStorage.setItem('lyga:currency', next);
+    } catch {
+      // Ignore storage access errors
+    }
+  };
 
   useEffect(() => {
     if (!opened) return;
@@ -493,6 +523,12 @@ export function ProUpgradeModal({
     onClose();
   };
 
+  const ctaLabel = context
+    ? copy.ctaLabel
+    : interval === 'yearly'
+      ? `Start Pro — ${pricePlan.proYearlyMonthlyLabel}/mo →`
+      : `Start Pro — ${pricePlan.proMonthlyLabel}/mo →`;
+
   return (
     <Modal
       opened={opened}
@@ -503,9 +539,33 @@ export function ProUpgradeModal({
       closeButtonProps={{ 'aria-label': 'Close modal' }}
     >
       <div className={styles.modalStack}>
-        <div className={styles.proContextCallout} role="note">
-          <div className={styles.proContextHeadline}>{copy.headline}</div>
-          <p className={styles.proContextDetail}>{copy.detail}</p>
+        {context ? (
+          <div className={styles.proContextCallout} role="note">
+            <div className={styles.proContextHeadline}>{copy.headline}</div>
+            <p className={styles.proContextDetail}>{copy.detail}</p>
+          </div>
+        ) : (
+          <p className={styles.proSubtitle}>
+            {PLANS.pro.maxStorageLabel} encrypted vault · {PLANS.pro.maxFileLabel} files · never expires.
+          </p>
+        )}
+
+        <div className={styles.proCurrencyRow} role="group" aria-label="Currency">
+          {SUPPORTED_CURRENCIES.map((code) => {
+            const item = CURRENCY_PRICING[code];
+            const active = currency === code;
+            return (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={active}
+                className={`${styles.proCurrencyBtn} ${active ? styles.proCurrencyBtnActive : ''}`}
+                onClick={() => handleSelectCurrency(code)}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className={styles.proPlanGrid} role="radiogroup" aria-label="Billing interval">
@@ -523,10 +583,10 @@ export function ProUpgradeModal({
               <span className={styles.proPlanBadge}>{PLANS.pro.yearlySaveLabel}</span>
             </div>
             <div className={styles.proPlanPriceRow}>
-              <span className={styles.proPlanPrice}>{PLANS.pro.yearlyMonthlyLabel}</span>
+              <span className={styles.proPlanPrice}>{pricePlan.proYearlyMonthlyLabel}</span>
               <span className={styles.proPlanUnit}>/mo</span>
             </div>
-            <div className={styles.proPlanSub}>Billed {PLANS.pro.yearlyTotalLabel}</div>
+            <div className={styles.proPlanSub}>Billed {pricePlan.proYearlyTotalLabel}</div>
           </button>
 
           <button
@@ -540,19 +600,34 @@ export function ProUpgradeModal({
           >
             <div className={styles.proPlanTop}>
               <span className={styles.proPlanName}>Monthly</span>
-              <span className={styles.proPlanStrike}>{PLANS.pro.regularPriceLabel}</span>
+              <span className={styles.proPlanStrike}>{pricePlan.proRegularMonthlyLabel}</span>
             </div>
             <div className={styles.proPlanPriceRow}>
-              <span className={styles.proPlanPrice}>{PLANS.pro.priceLabel}</span>
+              <span className={styles.proPlanPrice}>{pricePlan.proMonthlyLabel}</span>
               <span className={styles.proPlanUnit}>/mo</span>
             </div>
             <div className={styles.proPlanSub}>Founder Rate</div>
           </button>
         </div>
 
-        <p className={styles.proAnchorNote}>
-          {PLANS.pro.maxFileLabel} files, {PLANS.pro.maxStorageLabel} permanent vault, {PLANS.pro.maxDevices} devices, full Drop Links, 1-click HEIC → JPG photo conversion, and desktop Save to Folder.
-        </p>
+        <ul className={styles.proBenefitsGrid} aria-label="Included in Pro">
+          <li className={styles.proBenefitItem}>
+            <Check size={14} className={styles.proBenefitIcon} aria-hidden="true" />
+            <span>{PLANS.pro.maxFileLabel} files · {PLANS.pro.maxStorageLabel} vault</span>
+          </li>
+          <li className={styles.proBenefitItem}>
+            <Check size={14} className={styles.proBenefitIcon} aria-hidden="true" />
+            <span>Never expires · {PLANS.pro.maxDevices} devices</span>
+          </li>
+          <li className={styles.proBenefitItem}>
+            <Check size={14} className={styles.proBenefitIcon} aria-hidden="true" />
+            <span>Auto-save to PC/Mac folder</span>
+          </li>
+          <li className={styles.proBenefitItem}>
+            <Check size={14} className={styles.proBenefitIcon} aria-hidden="true" />
+            <span>HEIC → JPG &amp; Share albums</span>
+          </li>
+        </ul>
 
         <button
           type="button"
@@ -561,13 +636,13 @@ export function ProUpgradeModal({
             trackEvent('pro_checkout_clicked', {
               reason: copy.analyticsReason,
               interval,
+              currency,
             });
             onClose();
-            onContinue(interval);
+            onContinue(interval, currency);
           }}
         >
-          <Sparkles size={13} className={styles.inlineBtnIcon} aria-hidden="true" />
-          <span>{copy.ctaLabel}</span>
+          <span>{ctaLabel}</span>
         </button>
 
         <div className={styles.proFooterRow}>

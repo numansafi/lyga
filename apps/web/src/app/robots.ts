@@ -23,10 +23,11 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/guides', '/compare', '/security', '/privacy', '/terms'],
+        allow: ['/', '/guides', '/compare', '/security', '/privacy', '/terms', '/llms.txt', '/pricing.md'],
         disallow: [
           '/api/',
           '/app',
+          '/checkout',
           '/login',
           '/pair',
           '/qr-approve',

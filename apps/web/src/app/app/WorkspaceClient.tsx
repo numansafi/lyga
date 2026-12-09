@@ -730,16 +730,30 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const billing = params.get('billing');
+    const sessionId = params.get('session_id');
     if (billing === 'success') {
       setInfoMsg(
         `Welcome to Lyga Pro! ${PLANS.pro.maxFileLabel} uploads and ${PLANS.pro.maxStorageLabel} vault are now active.`
       );
-      void loadWorkspace();
+      if (sessionId && sessionId.startsWith('cs_')) {
+        void fetch('/api/billing/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId }),
+        })
+          .catch(() => undefined)
+          .finally(() => {
+            void loadWorkspace();
+          });
+      } else {
+        void loadWorkspace();
+      }
     } else if (billing === 'cancelled') {
       setInfoMsg('Checkout cancelled — no changes were made to your plan.');
     }
-    if (billing) {
+    if (billing || sessionId) {
       params.delete('billing');
+      params.delete('session_id');
       const nextQuery = params.toString();
       const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
       window.history.replaceState(null, '', nextUrl);
@@ -1552,7 +1566,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
               setUpgradeModalOpen(false);
               setUpgradeContext(null);
             }}
-            onContinue={(interval) => void handleStartCheckout(interval)}
+            onContinue={(interval, currency) => void handleStartCheckout(interval, currency)}
           />
         )}
       </main>
@@ -1864,7 +1878,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           setUpgradeModalOpen(false);
           setUpgradeContext(null);
         }}
-        onStartCheckout={(interval) => void handleStartCheckout(interval)}
+        onStartCheckout={(interval, currency) => void handleStartCheckout(interval, currency)}
         shareItemTarget={shareItemTarget}
         shareAlbumTarget={shareAlbumTarget}
         activeShareItemDropLinks={activeShareItemDropLinks}

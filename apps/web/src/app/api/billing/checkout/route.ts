@@ -10,6 +10,10 @@ import {
   setWorkspacePlan,
 } from '@/lib/mvp/workspace-store';
 import {
+  parseCurrency,
+  type SupportedCurrency,
+} from '@/lib/pricingplan';
+import {
   getAppWorkspaceUrl,
   getStripeClient,
   getStripePriceId,
@@ -45,14 +49,16 @@ export async function POST(req: Request) {
 
     const body = (await req.json().catch(() => null)) as {
       interval?: unknown;
+      currency?: unknown;
     } | null;
     const interval: BillingInterval =
       body?.interval === 'monthly' ? 'monthly' : 'yearly';
+    const currency: SupportedCurrency = parseCurrency(body?.currency);
 
-    const priceId = getStripePriceId(interval);
+    const priceId = getStripePriceId(interval, currency);
     if (!priceId) {
       return privateJson(
-        { error: `Missing Stripe price ID for ${interval} billing.` },
+        { error: `Missing Stripe price ID for ${interval} (${currency.toUpperCase()}) billing.` },
         503
       );
     }
@@ -81,43 +87,69 @@ export async function POST(req: Request) {
       return privateJson({ url: portal.url });
     }
 
-    let customerId = workspace.stripe_customer_id ?? undefined;
-    if (!customerId) {
+    const createAndSaveCustomer = async (useIdempotency: boolean) => {
       const customer = await stripe.customers.create(
         {
+          ...(auth?.email ? { email: auth.email } : {}),
           metadata: {
             workspaceId: workspace.id,
             ...(workspace.user_id ? { userId: workspace.user_id } : {}),
           },
         },
-        { idempotencyKey: `cus_${workspace.id}` }
+        useIdempotency ? { idempotencyKey: `cus_${workspace.id}` } : undefined
       );
-      customerId = customer.id;
       await setWorkspacePlan(workspace.id, {
         plan: workspace.plan ?? 'free',
-        stripeCustomerId: customerId,
+        stripeCustomerId: customer.id,
       });
+      return customer.id;
+    };
+
+    let customerId = workspace.stripe_customer_id ?? undefined;
+    if (!customerId) {
+      customerId = await createAndSaveCustomer(true);
     }
 
     const workspaceUrl = getAppWorkspaceUrl(req);
-    const checkout = await stripe.checkout.sessions.create({
-      mode: 'subscription',
-      customer: customerId,
-      line_items: [{ price: priceId, quantity: 1 }],
-      allow_promotion_codes: true,
-      success_url: `${workspaceUrl}?billing=success`,
-      cancel_url: `${workspaceUrl}?billing=cancelled`,
-      metadata: {
-        workspaceId: workspace.id,
-        interval,
-      },
-      subscription_data: {
+    const createSession = (cid: string) =>
+      stripe.checkout.sessions.create({
+        mode: 'subscription',
+        customer: cid,
+        client_reference_id: workspace.id,
+        customer_update: {
+          name: 'auto',
+          address: 'auto',
+        },
+        line_items: [{ price: priceId, quantity: 1 }],
+        allow_promotion_codes: true,
+        success_url: `${workspaceUrl}?billing=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${workspaceUrl}?billing=cancelled`,
         metadata: {
           workspaceId: workspace.id,
           interval,
+          currency,
         },
-      },
-    });
+        subscription_data: {
+          metadata: {
+            workspaceId: workspace.id,
+            interval,
+            currency,
+          },
+        },
+      });
+
+    let checkout;
+    try {
+      checkout = await createSession(customerId);
+    } catch (sessionErr) {
+      const stripeErr = sessionErr as { code?: string; param?: string };
+      if (stripeErr?.code === 'resource_missing' && stripeErr?.param === 'customer') {
+        customerId = await createAndSaveCustomer(false);
+        checkout = await createSession(customerId);
+      } else {
+        throw sessionErr;
+      }
+    }
 
     if (!checkout.url) {
       return privateJson(
@@ -128,7 +160,16 @@ export async function POST(req: Request) {
 
     return privateJson({ url: checkout.url });
   } catch (err) {
-    console.error('[billing checkout POST]', err);
-    return privateJson({ error: 'Unable to start checkout.' }, 500);
+    const stripeErr = err as { type?: string; code?: string; param?: string; message?: string };
+    console.error('[billing checkout POST]', {
+      type: stripeErr?.type,
+      code: stripeErr?.code,
+      param: stripeErr?.param,
+      message: stripeErr?.message,
+    });
+    const detail = stripeErr?.code
+      ? `Unable to start checkout (${stripeErr.code}${stripeErr.param ? `: ${stripeErr.param}` : ''}).`
+      : 'Unable to start checkout.';
+    return privateJson({ error: detail }, 500);
   }
 }

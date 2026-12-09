@@ -248,7 +248,7 @@ test.describe('Intent-triggered Pro upgrade moments', () => {
         page3.waitForResponse((res) => res.url().includes('/api/billing/checkout')),
         checkoutBtn.click(),
       ]);
-      expect(checkoutPayload).toEqual({ interval: 'yearly' });
+      expect(checkoutPayload).toEqual({ interval: 'yearly', currency: 'gbp' });
 
       const filtered = guards3.consoleErrors.filter((msg) => !msg.includes('status of 403'));
       guards3.consoleErrors.splice(0, guards3.consoleErrors.length, ...filtered);

@@ -65,7 +65,7 @@ test.describe('Landing Page (/)', () => {
     await expect(page.getByText(/£45 \/year \(£3\.75\/mo/i)).toBeVisible();
 
     // Hero CTA navigates to /login
-    await page.getByRole('button', { name: /Get started free/i }).click();
+    await page.getByRole('button', { name: 'Get started free →' }).click();
     await expect(page).toHaveURL(/\/login$/);
 
     // Header Log in button navigates to /login
