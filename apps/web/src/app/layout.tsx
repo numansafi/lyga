@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Bricolage_Grotesque, JetBrains_Mono } from 'next/font/google';
+import { MARKETING_SITE_URL, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE } from '@/lib/seo';
 import './globals.css';
 
 const bricolage = Bricolage_Grotesque({
@@ -16,10 +17,6 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
-const SITE_TITLE = 'Lyga — DM yourself the important stuff';
-const SITE_DESCRIPTION =
-  'Send full-size videos, photos, and any file between your phone and computer in one encrypted timeline.';
-
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
@@ -35,7 +32,7 @@ function resolveMetadataBase(): URL {
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : undefined,
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
-    'http://localhost:3000',
+    process.env.NODE_ENV === 'production' ? MARKETING_SITE_URL : 'http://localhost:3000',
   ];
   for (const raw of candidates) {
     if (!raw) continue;
@@ -51,13 +48,31 @@ function resolveMetadataBase(): URL {
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
-  title: SITE_TITLE,
+  title: {
+    default: SITE_TITLE,
+    template: `%s — ${SITE_NAME}`,
+  },
   description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: [
+    'send files from iPhone to Windows',
+    'AirDrop alternative for Windows',
+    'send 4K video without compression',
+    'cross-device file transfer',
+    'encrypted personal feed',
+    'DM yourself files',
+    'HEIC to JPG Windows',
+    'encrypted share links',
+  ],
+  authors: [{ name: SITE_NAME, url: MARKETING_SITE_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: 'Utilities',
   manifest: '/site.webmanifest',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Lyga',
+    title: SITE_NAME,
   },
   icons: {
     icon: [
@@ -70,7 +85,8 @@ export const metadata: Metadata = {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     url: '/',
-    siteName: 'Lyga',
+    siteName: SITE_NAME,
+    locale: 'en_GB',
     type: 'website',
     images: [{ url: '/og-image.png', width: 1200, height: 630, alt: SITE_TITLE }],
   },

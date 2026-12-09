@@ -33,6 +33,25 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ['@mantine/core', '@mantine/hooks', 'lucide-react'],
   },
+  async redirects() {
+    return [
+      {
+        source: '/guides/airdrop-alternative-iphone-windows',
+        destination: '/compare/airdrop-alternative-iphone-windows',
+        permanent: true,
+      },
+      {
+        source: '/guides/send-large-files-without-whatsapp-compression',
+        destination: '/compare/send-large-files-without-whatsapp-compression',
+        permanent: true,
+      },
+      {
+        source: '/guides/lyga-vs-localsend-and-pairdrop',
+        destination: '/compare/lyga-vs-localsend-and-pairdrop',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
