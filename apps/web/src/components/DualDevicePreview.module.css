@@ -1128,29 +1128,27 @@
 
 .dropOverlay {
   position: absolute;
-  inset: 8px;
+  inset: 10px;
   z-index: 20;
-  border-radius: 12px;
-  border: 1.5px dashed #2dd4bf;
-  background-color: rgba(10, 15, 14, 0.88);
-  backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: 14px;
+  border: 2px dashed #2dd4bf;
+  background-color: rgba(6, 26, 24, 0.9);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
   pointer-events: none;
 }
 
-.dropOverlayCard {
-  display: inline-flex;
+.dropOverlayInner {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 10px 16px;
-  border-radius: 999px;
-  background-color: rgba(20, 184, 166, 0.16);
-  border: 1px solid rgba(45, 212, 191, 0.45);
-  color: #99f6e4;
-  font-size: 13px;
-  font-weight: 600;
+  color: #5eead4;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  padding: 0 16px;
 }
 
 .dropPromptBar {

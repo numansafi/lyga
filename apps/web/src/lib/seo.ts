@@ -3,9 +3,9 @@ import { CURRENCY_PRICING, PLANS, SUPPORTED_CURRENCIES } from './pricingplan.ts'
 
 export const MARKETING_SITE_URL = 'https://uselyga.com';
 export const SITE_NAME = 'Lyga';
-export const SITE_TITLE = 'Lyga — Send 4K Videos & Files Phone to PC (Encrypted)';
+export const SITE_TITLE = 'Lyga — Encrypted File Transfer: Phone to PC & 4K Video';
 export const SITE_DESCRIPTION =
-  'Send full-size 4K videos, RAW photos, links, and any file between phone and computer. End-to-end encrypted, no desktop install. Start free up to 250 MB.';
+  'Encrypted cross-device file transfer for 4K videos, RAW photos, links, and any file between phone and PC. No desktop install. Start free up to 250 MB.';
 export const SEO_LAST_MODIFIED = '2026-12-08';
 
 export interface FaqItem {
@@ -613,6 +613,74 @@ export const SEO_GUIDES: readonly SeoGuide[] = [
       'encrypted-share-links-for-clients',
     ],
   },
+  {
+    slug: 'encrypted-file-transfer-no-install',
+    kind: 'guide',
+    category: 'Encrypted Transfer',
+    shortTitle: 'Encrypted File Transfer',
+    title: 'How to send encrypted files with no app to install',
+    metaTitle: 'Encrypted File Transfer Between Phone and PC (No Install)',
+    metaDescription:
+      'Send encrypted files between iPhone, Android, Windows, and Mac right in your browser. Keep full 4K video quality with no desktop app to install.',
+    quickAnswer:
+      'Open Lyga in any browser on your computer, scan the QR code with your phone, and drop files up to 5 GB. Your browser locks each file before it leaves your device, and the key stays with you so nobody else can read it.',
+    readTime: '2 min read',
+    updatedAt: SEO_LAST_MODIFIED,
+    heroScreenshot: {
+      src: '/screenshots/workspace-feed.png',
+      alt: 'Lyga encrypted file transfer workspace in a desktop browser with QR pairing',
+      caption: 'Nothing to install. Pair your phone and computer in seconds from any browser.',
+    },
+    steps: [
+      {
+        title: 'Open Lyga in your browser and scan the QR code',
+        detail: 'Go to app.uselyga.com on Windows, Mac, or Linux and scan the QR code from your phone. There is no desktop program to download.',
+        screenshot: {
+          src: '/screenshots/workspace-feed.png',
+          alt: 'Desktop browser showing Lyga QR code for instant encrypted pairing',
+        },
+      },
+      {
+        title: 'Drop full-size files from your phone or PC',
+        detail: 'Your browser encrypts every 4K video, photo, PDF, or note on your device before uploading it.',
+        screenshot: {
+          src: '/screenshots/dual-device-demo.png',
+          alt: 'Phone and computer synced with encrypted 4K video and file transfers',
+        },
+      },
+      {
+        title: 'Save to your computer or share a link',
+        detail: 'Download files straight to your PC (or auto-save to a folder on Pro), or create a private link that expires after someone downloads it.',
+        screenshot: {
+          src: '/videos/shared-links-poster.jpg',
+          alt: 'Lyga encrypted Share Link modal with #key= fragment',
+        },
+      },
+    ],
+    keyPointsHeading: 'Why browser-based encrypted transfer is easier',
+    keyPoints: [
+      'Works on locked-down work computers, Mac, Windows, Linux, iPhone, and Android without installing anything.',
+      'Your encryption keys stay in your browser and never get sent to our servers, so we cannot see your files.',
+      `Free up to ${PLANS.free.maxFileLabel} per file (files expire after ${PLANS.free.expiryLabel}). Pro gives you ${PLANS.pro.maxFileLabel} per file and ${PLANS.pro.maxStorageLabel} that never expires.`,
+    ],
+    faqs: [
+      {
+        question: 'Does encryption shrink or compress my videos and photos?',
+        answer:
+          'No. Your 4K videos and photos arrive in their exact original quality.',
+      },
+      {
+        question: 'Do both devices need to be on the same Wi-Fi?',
+        answer:
+          'No. You can send files over mobile data or different networks, even if your computer is turned off at the time.',
+      },
+    ],
+    relatedSlugs: [
+      'send-files-phone-to-pc',
+      'how-end-to-end-encryption-works',
+      'lyga-vs-wetransfer',
+    ],
+  },
 ];
 
 export const SEO_COMPARISONS: readonly SeoGuide[] = [
@@ -997,6 +1065,160 @@ export const SEO_COMPARISONS: readonly SeoGuide[] = [
       'airdrop-alternative-iphone-windows',
       'lyga-vs-wetransfer',
       'lyga-vs-localsend-and-pairdrop',
+    ],
+  },
+  {
+    slug: 'lyga-vs-send-anywhere',
+    kind: 'compare',
+    category: 'vs. Send Anywhere',
+    shortTitle: 'Lyga vs. Send Anywhere',
+    title: 'Lyga vs. Send Anywhere: One private feed vs. 6-digit codes',
+    metaTitle: 'Lyga vs Send Anywhere — Private Feed vs 6-Digit Codes',
+    metaDescription:
+      'Compare Lyga and Send Anywhere for moving files between devices. Pair once with a QR code, keep your links and notes together, and skip desktop installs.',
+    quickAnswer:
+      'Send Anywhere asks for a new 6-digit code every time you send a file. Lyga pairs your phone and computer once with a QR code, giving you a private encrypted feed where your 4K videos, photos, links, and notes are always waiting.',
+    readTime: '2 min read',
+    updatedAt: SEO_LAST_MODIFIED,
+    heroScreenshot: {
+      src: '/screenshots/dual-device-demo.png',
+      alt: 'Lyga phone and desktop browser synced with files, 4K video, and notes',
+      caption: 'Pair once with a QR code instead of typing a new 6-digit code every time.',
+    },
+    steps: [
+      {
+        title: 'Pair once instead of typing 6-digit codes',
+        detail: 'Scan the QR code once to link your phone and computer. Everything you drop after that shows up on both devices automatically.',
+        screenshot: {
+          src: '/screenshots/workspace-feed.png',
+          alt: 'Lyga desktop workspace with QR pairing for phone-to-PC file transfer',
+        },
+      },
+      {
+        title: 'Keep files, links, and notes in one feed',
+        detail: 'Instead of a list of one-off transfers, Lyga gives you a searchable timeline sorted by photos, links, notes, and files.',
+        screenshot: {
+          src: '/screenshots/dual-device-demo.png',
+          alt: 'Lyga feed organizing notes, links, photos, and 4K videos',
+        },
+      },
+      {
+        title: 'Save to a folder or share a private link',
+        detail: 'On Pro, incoming files from your phone can save straight into a PC folder. You can also create passcode-locked links for other people.',
+        screenshot: {
+          src: '/videos/folder-sync-poster.jpg',
+          alt: 'Lyga Desktop Folder Auto-Save writing incoming files to a local folder',
+        },
+      },
+    ],
+    keyPointsHeading: 'When Lyga fits better than Send Anywhere',
+    keyPoints: [
+      'You send files, links, and notes between your own devices often and do not want to type a 6-digit key each time.',
+      'You want your files locked in your browser before upload so the server never sees your key.',
+      'You prefer opening a browser tab on Windows, Mac, or Linux instead of installing desktop software.',
+    ],
+    comparison: {
+      alternativeLabel: 'Send Anywhere',
+      rows: [
+        { feature: 'Connecting devices', alternative: 'New 6-digit key per transfer', lyga: 'Pair once with a QR code' },
+        { feature: 'History & notes', alternative: 'One-off transfer list', lyga: 'Searchable feed for files, links & notes' },
+        { feature: 'Encryption keys', alternative: 'Managed during transfer', lyga: 'Locked in your browser' },
+        { feature: 'Desktop install', alternative: 'App for full desktop features', lyga: 'None (runs in any browser)' },
+      ],
+    },
+    faqs: [
+      {
+        question: 'Can I still send a file to someone else like Send Anywhere?',
+        answer:
+          'Yes. Create a private Share Link for any file (or up to 50 files on Pro), with an optional passcode or a limit of one download.',
+      },
+      {
+        question: 'Do both devices have to be open at the same time?',
+        answer:
+          'No. Files wait safely in your feed, so you can send from your phone while your computer is asleep.',
+      },
+    ],
+    relatedSlugs: [
+      'lyga-vs-wetransfer',
+      'encrypted-file-transfer-no-install',
+      'airdrop-alternative-iphone-windows',
+    ],
+  },
+  {
+    slug: 'lyga-vs-google-drive',
+    kind: 'compare',
+    category: 'vs. Google Drive',
+    shortTitle: 'Lyga vs. Google Drive',
+    title: 'Lyga vs. Google Drive: Quick phone-to-PC drops vs. cloud folders',
+    metaTitle: 'Lyga vs Google Drive — Fast Encrypted File Transfer',
+    metaDescription:
+      'Compare Lyga and Google Drive for moving files from phone to PC. Skip folder clutter with instant QR pairing and browser-side encryption.',
+    quickAnswer:
+      'Google Drive is great for storing folders and collaborating on Docs, but it feels slow when you just want to move a video or link from your phone to your PC. Lyga gives you a simple encrypted feed: scan a QR code and drop your file in seconds.',
+    readTime: '2 min read',
+    updatedAt: SEO_LAST_MODIFIED,
+    heroScreenshot: {
+      src: '/screenshots/workspace-feed.png',
+      alt: 'Lyga clean cross-device feed compared to cluttered cloud drive folders',
+      caption: 'Drop files in a simple feed instead of digging through cloud folders.',
+    },
+    steps: [
+      {
+        title: 'Skip picking folders on your phone',
+        detail: 'Open Lyga and drop a 4K video or photo right into your feed. There are no folders to choose or sync queues to wait on.',
+        screenshot: {
+          src: '/screenshots/dual-device-demo.png',
+          alt: 'Lyga mobile and desktop feed showing instant 4K video transfer',
+        },
+      },
+      {
+        title: 'Keep your files private by default',
+        detail: 'Your browser locks every item before uploading it, whereas Google Drive holds the encryption keys on its own servers.',
+        screenshot: {
+          src: '/screenshots/workspace-feed.png',
+          alt: 'Lyga workspace showing client-side encrypted feed',
+        },
+      },
+      {
+        title: 'Auto-save to your PC or convert HEIC photos',
+        detail: 'Pro saves incoming files straight into a local folder on Windows or Mac and converts iPhone HEIC photos to JPG in one click.',
+        screenshot: {
+          src: '/videos/heic-to-jpg-poster.jpg',
+          alt: 'Lyga 1-click HEIC to JPG conversion in the browser',
+        },
+      },
+    ],
+    keyPointsHeading: 'Why people use Lyga alongside Google Drive',
+    keyPoints: [
+      'You do not have to sign into your personal Google account on a work or shared computer. Use Shared Device mode to wipe keys on sign-out.',
+      'Built for quick links, code snippets, and 4K clips that would otherwise clutter your Drive folders.',
+      'Everything is encrypted in your browser before it leaves your device.',
+    ],
+    comparison: {
+      alternativeLabel: 'Google Drive',
+      rows: [
+        { feature: 'Quick phone-to-PC drop', alternative: 'Pick folder, upload, find on PC', lyga: 'Scan QR and drop in one feed' },
+        { feature: 'Private encryption keys', alternative: 'Provider holds keys', lyga: 'Locked in your browser' },
+        { feature: 'Quick links & code', alternative: 'Create a Doc or file', lyga: 'Built-in feed items, 1-click copy' },
+        { feature: 'Shared / work PC safety', alternative: 'Full Google account sign-in', lyga: 'Shared Device mode wipes keys' },
+      ],
+    },
+    faqs: [
+      {
+        question: 'Does Lyga replace Google Drive for team folders?',
+        answer:
+          'Google Drive is still better for shared team folders and Docs. Lyga is built for fast, private transfers and notes between your own devices.',
+      },
+      {
+        question: 'Can I keep files permanently on Lyga?',
+        answer:
+          `Free keeps uploaded files for ${PLANS.free.expiryLabel} (your notes and links stay). Pro gives you ${PLANS.pro.maxStorageLabel} of storage that never expires.`,
+      },
+    ],
+    relatedSlugs: [
+      'send-files-phone-to-pc',
+      'safe-transfers-on-shared-computers',
+      'lyga-vs-wetransfer',
     ],
   },
 ];
