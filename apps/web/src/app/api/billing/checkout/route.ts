@@ -90,6 +90,7 @@ export async function POST(req: Request) {
     const createAndSaveCustomer = async (useIdempotency: boolean) => {
       const customer = await stripe.customers.create(
         {
+          ...(auth?.email ? { email: auth.email } : {}),
           metadata: {
             workspaceId: workspace.id,
             ...(workspace.user_id ? { userId: workspace.user_id } : {}),
@@ -114,9 +115,14 @@ export async function POST(req: Request) {
       stripe.checkout.sessions.create({
         mode: 'subscription',
         customer: cid,
+        client_reference_id: workspace.id,
+        customer_update: {
+          name: 'auto',
+          address: 'auto',
+        },
         line_items: [{ price: priceId, quantity: 1 }],
         allow_promotion_codes: true,
-        success_url: `${workspaceUrl}?billing=success`,
+        success_url: `${workspaceUrl}?billing=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${workspaceUrl}?billing=cancelled`,
         metadata: {
           workspaceId: workspace.id,
