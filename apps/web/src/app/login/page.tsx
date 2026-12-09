@@ -21,7 +21,7 @@ import {
 import { getWorkspaceKey, saveWorkspaceKey, setSharedDeviceMode } from '@/lib/mvp/key-store';
 import { useQrLoginSession } from '@/lib/mvp/use-qr-login';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
-import { trackEvent, initAnalytics } from '@/lib/analytics';
+import { identifyUser, initAnalytics, trackEvent } from '@/lib/analytics';
 import {
   AuthEmailField,
   AuthErrorBanner,
@@ -385,6 +385,9 @@ export default function LoginPage() {
           return;
         }
         if (data.session?.access_token && data.user?.email_confirmed_at) {
+          if (data.user.id) {
+            identifyUser(data.user.id, { plan: requestedPlan ?? 'free' });
+          }
           trackEvent('signup_completed', { plan: requestedPlan ?? 'free' });
           await exchangeSession(data.session.access_token, password);
           redirecting = true;
@@ -393,6 +396,9 @@ export default function LoginPage() {
           setPassword('');
           setErrorMsg('An account with this email already exists. Sign in instead.');
         } else {
+          if (data.user?.id) {
+            identifyUser(data.user.id, { plan: requestedPlan ?? 'free' });
+          }
           trackEvent('signup_completed', { plan: requestedPlan ?? 'free' });
           if (data.session) {
             await supabase.auth.signOut().catch(() => undefined);
@@ -409,6 +415,9 @@ export default function LoginPage() {
         if (error || !data.session?.access_token) {
           setErrorMsg(formatAuthError(error?.message, 'Incorrect email or password.'));
           return;
+        }
+        if (data.user?.id) {
+          identifyUser(data.user.id);
         }
         await exchangeSession(data.session.access_token, password);
         redirecting = true;

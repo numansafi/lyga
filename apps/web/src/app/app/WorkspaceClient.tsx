@@ -34,7 +34,7 @@ import { useWorkspacePreview } from '@/lib/mvp/useWorkspacePreview';
 import { useFolderAutoSave } from '@/lib/mvp/useFolderAutoSave';
 import { clearFolderSyncStorage } from '@/lib/mvp/folder-sync-store';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
-import { initAnalytics, trackEvent } from '@/lib/analytics';
+import { identifyUser, initAnalytics, trackEvent } from '@/lib/analytics';
 import {
   clearSharedDeviceSessionState,
   deleteWorkspaceKey,
@@ -329,11 +329,20 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   });
   notifyPeersRef.current = notifyPeers;
 
+  const identifiedUserRef = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = workspace?.user_id;
+    if (!uid || identifiedUserRef.current === uid) return;
+    identifiedUserRef.current = uid;
+    identifyUser(uid, { plan: workspace?.plan ?? 'free' });
+  }, [workspace?.user_id, workspace?.plan]);
+
   useEffect(() => {
     if (!workspaceId) return;
     if (!qrInitializedRef.current && devices.length >= 2) {
       qrInitializedRef.current = true;
       setShowQr(false);
+      trackEvent('device_paired', { deviceCount: String(devices.length) });
     }
   }, [workspaceId, devices.length]);
 

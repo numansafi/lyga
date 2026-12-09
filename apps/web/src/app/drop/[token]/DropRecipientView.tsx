@@ -43,6 +43,7 @@ import {
   unregisterVideoStream,
 } from '@/lib/mvp/sw-preview-client';
 import { convertHeicIfNeeded } from '@/lib/mvp/workspace-blobs';
+import { initAnalytics, trackEvent } from '@/lib/analytics';
 import { DropAlbumGallery } from './DropAlbumGallery';
 import { DropPasscodeGate } from './DropPasscodeGate';
 import {
@@ -159,6 +160,11 @@ export function DropRecipientView({ token }: DropRecipientViewProps) {
   const swPreviewRegisteredRef = useRef(false);
   const swDownloadRegisteredRef = useRef(false);
   const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    initAnalytics();
+    trackEvent('drop_viewed');
+  }, []);
 
   const revokePreviewUrl = useCallback(() => {
     if (previewObjectUrlRef.current) {

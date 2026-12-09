@@ -48,13 +48,23 @@ export function initAnalytics(): void {
   void loadPostHog();
 }
 
+export function identifyUser(userId: string, properties?: Record<string, string>): void {
+  if (typeof window === 'undefined' || !process.env.NEXT_PUBLIC_POSTHOG_KEY || !userId) return;
+  void loadPostHog().then((ph) => {
+    ph?.identify(userId, properties);
+  });
+}
+
 export function trackEvent(
   eventName:
     | 'landing_viewed'
     | 'cta_clicked'
+    | 'try_viewed'
+    | 'drop_viewed'
     | 'signup_started'
     | 'signup_completed'
     | 'app_viewed'
+    | 'device_paired'
     | 'item_sent'
     | 'drop_link_created'
     | 'pro_modal_opened'
