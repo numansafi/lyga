@@ -153,3 +153,9 @@
 2. Merge/ship open feature branches via `/ship` (two-stage workflow: `pre-prod` on `dev.uselyga.com` → promote `pre-prod` to `main` for `uselyga.com`).
 3. Apply `supabase/migrations/0015_drop_links_v2.sql` to `lyga-prod` when promoting Drop Links v2 from `pre-prod` to `main`.
 4. Plan & build Phase 2 mobile app: Expo (`apps/mobile`).
+
+## Future Work & Improvements
+- **Streaming Album ZIP Export (raising `MAX_DROP_ALBUM_ITEMS` beyond 50):**
+  - **Current constraint:** `MAX_DROP_ALBUM_ITEMS = 50` in `apps/web/src/lib/mvp/drop-policy.ts` (enforced across `CreateDropLinkModal.tsx`, `useWorkspaceDropLinks.ts`, and `drop-links-service.ts`, and aligned with `MAX_DOWNLOAD_URL_BATCH_IDS = 50` and `MAX_PREVIEW_CACHE_ENTRIES = 50`).
+  - **Why:** `handleDownloadAlbumZip` in `apps/web/src/app/drop/[token]/DropAlbumGallery.tsx` decrypts all album files into `Uint8Array` buffers in `allZipInputs` and then builds the archive via `buildZipBlobAsync` (`apps/web/src/lib/mvp/zip.ts`), holding roughly 2× the total album size in browser RAM. While raising `MAX_DROP_ALBUM_ITEMS` to 100 is a 1-line code change, larger albums (100–200+ items or multiple 4K videos) risk mobile Safari/Chrome tab OOMs even below the 4 GiB `ZIP32_MAX_BYTES` limit.
+  - **Improvement:** Stream decrypted entries incrementally into a streaming ZIP writer (e.g. via Service Worker / File System Access API fallback) before raising `MAX_DROP_ALBUM_ITEMS` to 100–200+.

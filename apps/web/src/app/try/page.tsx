@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { TryDropClient } from './TryDropClient';
 
 export const metadata: Metadata = {
-  title: 'Encrypted Demo Drop — Lyga',
+  title: 'Encrypted Demo Drop',
   description: 'Decrypted locally in your browser with AES-256-GCM.',
   robots: { index: false, follow: false },
 };
