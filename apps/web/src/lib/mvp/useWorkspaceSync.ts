@@ -533,6 +533,16 @@ export function useWorkspaceSync({
         void handleRealtimeEvent(event);
       },
       onPollIntervalChange: setPollInterval,
+      onSubscribed: () => {
+        try {
+          if (window.sessionStorage.getItem('lyga:notify-peer-paired') === workspaceId) {
+            window.sessionStorage.removeItem('lyga:notify-peer-paired');
+            realtimeHandle.notify({ op: 'refresh' });
+          }
+        } catch {
+          // Ignore storage restrictions
+        }
+      },
     });
     realtimeHandleRef.current = realtimeHandle;
 

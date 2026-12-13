@@ -6563,7 +6563,7 @@
   height: 2.5px;
   background: #2dd4bf;
   transform-origin: left center;
-  animation: toastProgress 3s linear forwards;
+  animation: toastProgress 4s linear forwards;
 }
 
 @keyframes toastProgress {

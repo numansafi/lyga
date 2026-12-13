@@ -654,7 +654,7 @@ export default function LoginPage() {
                     onClick={() => setScannerOpen(true)}
                   >
                     <QrCode size={15} aria-hidden="true" />
-                    <span>Scan QR from signed-in computer</span>
+                    <span>Scan QR from another device</span>
                   </button>
                 )}
                 <div className={styles.authSwitchRow}>

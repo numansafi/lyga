@@ -45,6 +45,6 @@ export async function DELETE(req: Request) {
       return mapStoreError(result.reason, { not_found: 'Device not found.' });
     }
 
-    return privateJson({ ok: true });
+    return privateJson({ ok: true, pairCode: result.pairCode });
   });
 }
