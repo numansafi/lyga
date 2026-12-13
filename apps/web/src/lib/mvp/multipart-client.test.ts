@@ -7,8 +7,13 @@ import {
   importWorkspaceHkdfKey,
   importWorkspaceKey,
 } from './crypto.ts';
+import { MULTIPART_PART_WIRE_BYTES } from './constants.ts';
 import type { DecryptedFeedItem } from './feed-selectors.ts';
-import { downloadV2Streamed, uploadFileMultipart } from './multipart-client.ts';
+import {
+  downloadV2Streamed,
+  resolveUploadConcurrency,
+  uploadFileMultipart,
+} from './multipart-client.ts';
 
 const origFetch = globalThis.fetch;
 const origXhr = (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest;
@@ -379,7 +384,7 @@ describe('multipart-client upload & download resilience', () => {
       const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
       const match = rangeHeader.match(/bytes=(\d+)-/);
       const start = match ? Number(match[1]) : 0;
-      const chunkIdx = Math.round(start / (16 * 1024 * 1024 + 32));
+      const chunkIdx = Math.round(start / MULTIPART_PART_WIRE_BYTES);
       inFlight += 1;
       maxInFlight = Math.max(maxInFlight, inFlight);
       // Make chunk 0 resolve slower than chunks 1 and 2 to verify ordering
@@ -446,7 +451,7 @@ describe('multipart-client upload & download resilience', () => {
         const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
         const match = rangeHeader.match(/bytes=(\d+)-/);
         const start = match ? Number(match[1]) : 0;
-        const chunkIdx = Math.round(start / (16 * 1024 * 1024 + 32));
+        const chunkIdx = Math.round(start / MULTIPART_PART_WIRE_BYTES);
         return new Response(Uint8Array.from(frames[chunkIdx]), { status: 206 });
       }
       throw new Error(`Unexpected URL: ${url}`);
@@ -522,7 +527,7 @@ describe('multipart-client upload & download resilience', () => {
       const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
       const match = rangeHeader.match(/bytes=(\d+)-/);
       const start = match ? Number(match[1]) : 0;
-      const chunkIdx = Math.round(start / (16 * 1024 * 1024 + 32));
+      const chunkIdx = Math.round(start / MULTIPART_PART_WIRE_BYTES);
       return new Response(Uint8Array.from(frames[chunkIdx]), { status: 206 });
     }) as typeof fetch;
 
@@ -584,5 +589,202 @@ describe('multipart-client upload & download resilience', () => {
 
     assert.equal(closed, false);
     assert.equal(aborted, true);
+  });
+
+  it('resolveUploadConcurrency adapts to desktop, mobile touch, and Save-Data/2G', () => {
+    assert.equal(resolveUploadConcurrency({ isTouchMobile: false, saveData: false }), 6);
+    assert.equal(resolveUploadConcurrency({ isTouchMobile: true, saveData: false }), 4);
+    assert.equal(resolveUploadConcurrency({ isTouchMobile: false, saveData: true }), 2);
+    assert.equal(resolveUploadConcurrency({ isTouchMobile: false, effectiveType: '2g' }), 2);
+    assert.equal(resolveUploadConcurrency({ isTouchMobile: false, effectiveType: 'slow-2g' }), 2);
+  });
+
+  it('uploadFileMultipart pauses without burning retries while page is hidden and resumes on visible', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const cryptoKey = await importWorkspaceKey(wmk);
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const file = new File([new Uint8Array([10, 20, 30, 40])], 'clip.mp4', { type: 'video/mp4' });
+
+    const listeners = new Map<string, Set<() => void>>();
+    const mockDoc = {
+      visibilityState: 'visible' as 'visible' | 'hidden',
+      addEventListener(type: string, fn: () => void) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn);
+      },
+      dispatch(type: string) {
+        for (const fn of Array.from(listeners.get(type) ?? [])) fn();
+      },
+    };
+    (globalThis as { document?: unknown }).document = mockDoc;
+
+    let putAttempts = 0;
+    const pauseEvents: Array<'background' | 'offline' | null> = [];
+
+    class MockPauseXhr {
+      status = 0;
+      upload: { onprogress?: (ev: { lengthComputable: boolean; loaded: number; total: number }) => void } = {};
+      onload?: () => void;
+      onerror?: () => void;
+      onabort?: () => void;
+      open() {}
+      setRequestHeader() {}
+      abort() {
+        this.onabort?.();
+      }
+      send() {
+        putAttempts += 1;
+        origSetTimeout(() => {
+          // Simulate iOS Safari suspending the page mid-PUT for 5 consecutive background failures
+          // (more than MAX_PART_ATTEMPTS = 4) before returning to foreground.
+          if (putAttempts <= 5) {
+            mockDoc.visibilityState = 'hidden';
+            this.onerror?.();
+            origSetTimeout(() => {
+              mockDoc.visibilityState = 'visible';
+              mockDoc.dispatch('visibilitychange');
+            }, 5);
+          } else {
+            this.status = 200;
+            this.onload?.();
+          }
+        }, 0);
+      }
+    }
+    (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = MockPauseXhr;
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/mvp/upload-multipart/init') {
+        return new Response(
+          JSON.stringify({
+            blobKey: 'ws_test/blob_pause_1',
+            uploadId: 'upload_pause_1234',
+            urls: [{ partNumber: 1, url: 'https://r2.test/part1' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/mvp/upload-multipart/parts') {
+        return new Response(
+          JSON.stringify({
+            urls: [{ partNumber: 1, url: 'https://r2.test/part1-refreshed' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/mvp/upload-multipart/complete') {
+        return new Response(
+          JSON.stringify({
+            item: {
+              id: 'item_pause_ok',
+              workspace_id: 'ws_test',
+              kind: 'media',
+              encrypted_meta: 'meta',
+              encrypted_body: null,
+              blob_key: 'ws_test/blob_pause_1',
+              size_bytes: 4,
+              chunk_count: 1,
+              expires_at: null,
+              created_at: new Date().toISOString(),
+            },
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await uploadFileMultipart(
+      'ws_test',
+      file,
+      cryptoKey,
+      hkdfKey,
+      { title: 'clip.mp4', fileName: 'clip.mp4', mimeType: 'video/mp4', sizeBytes: 4 },
+      'media',
+      {
+        onProgress: () => {},
+        onPauseChange: (reason) => pauseEvents.push(reason),
+      }
+    );
+
+    assert.equal(result.ok, true);
+    assert.equal(putAttempts, 6);
+    assert.equal(pauseEvents.includes('background'), true);
+    assert.equal(pauseEvents[pauseEvents.length - 1], null);
+  });
+
+  it('uploadFileMultipart cancels cleanly when aborted while paused in background', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const cryptoKey = await importWorkspaceKey(wmk);
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const file = new File([new Uint8Array([1, 2, 3, 4])], 'paused-cancel.mp4', { type: 'video/mp4' });
+
+    const listeners = new Map<string, Set<() => void>>();
+    const mockDoc = {
+      visibilityState: 'hidden' as 'visible' | 'hidden',
+      addEventListener(type: string, fn: () => void) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn);
+      },
+    };
+    (globalThis as { document?: unknown }).document = mockDoc;
+
+    let abortEndpointCalled = false;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/mvp/upload-multipart/init') {
+        return new Response(
+          JSON.stringify({
+            blobKey: 'ws_test/blob_pause_abort_1',
+            uploadId: 'upload_pause_abort_1234',
+            urls: [{ partNumber: 1, url: 'https://r2.test/part1' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/mvp/upload-multipart/abort') {
+        abortEndpointCalled = true;
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    const controller = new AbortController();
+    const result = await uploadFileMultipart(
+      'ws_test',
+      file,
+      cryptoKey,
+      hkdfKey,
+      { title: 'paused-cancel.mp4', fileName: 'paused-cancel.mp4', mimeType: 'video/mp4', sizeBytes: 4 },
+      'media',
+      {
+        signal: controller.signal,
+        onProgress: () => {},
+        onPauseChange: (reason) => {
+          if (reason === 'background') {
+            origSetTimeout(() => controller.abort(), 5);
+          }
+        },
+      }
+    );
+
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.cancelled, true);
+    }
+    assert.equal(abortEndpointCalled, true);
+    assert.equal(listeners.get('visibilitychange')?.size ?? 0, 0);
   });
 });

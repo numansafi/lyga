@@ -8,6 +8,8 @@ import {
 import { computeMultipartPartEncryptedBytes } from '@/lib/mvp/constants';
 import { verifyUploadSession, verifyWorkspaceDevice } from '@/lib/mvp/workspace-store';
 
+const MAX_PART_URLS_PER_REQUEST = 50;
+
 export async function POST(req: Request) {
   return withWorkspaceSession(
     'mvp upload-multipart parts POST',
@@ -29,9 +31,9 @@ export async function POST(req: Request) {
           )
         : [];
 
-      if (!blobKey || !uploadId || partNumbers.length > 25) {
+      if (!blobKey || !uploadId || partNumbers.length > MAX_PART_URLS_PER_REQUEST) {
         return NextResponse.json(
-          { error: 'Valid blobKey, uploadId, and up to 25 partNumbers are required.' },
+          { error: `Valid blobKey, uploadId, and up to ${MAX_PART_URLS_PER_REQUEST} partNumbers are required.` },
           { status: 400 }
         );
       }

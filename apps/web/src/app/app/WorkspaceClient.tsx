@@ -139,7 +139,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const [uploadStatus, setUploadStatus] = useState<{
     fileName: string;
     sizeBytes: number;
-    stage: 'Preparing' | 'Encrypting' | 'Uploading' | 'Saving';
+    stage: 'Preparing' | 'Encrypting' | 'Uploading' | 'Paused' | 'Saving';
     pct: number;
   } | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);

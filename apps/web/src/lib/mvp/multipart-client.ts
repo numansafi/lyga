@@ -17,8 +17,74 @@ import type { DecryptedFeedItem } from './feed-selectors.ts';
 
 const IDB_NAME = 'lyga-multipart-resume';
 const IDB_STORE = 'uploads';
-const URL_BATCH_SIZE = 10;
+const URL_BATCH_SIZE = 50;
+const URL_PREFETCH_THRESHOLD = 8;
+const PREFETCH_ENCRYPT_AHEAD = 2;
+const PAUSED_URL_REFRESH_MS = 4 * 60 * 1000;
 const MAX_PART_ATTEMPTS = 4;
+
+export type UploadPauseReason = 'background' | 'offline';
+
+export function resolveUploadConcurrency(overrides?: {
+  saveData?: boolean;
+  effectiveType?: string;
+  isTouchMobile?: boolean;
+}): number {
+  const nav =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & {
+          connection?: { saveData?: boolean; effectiveType?: string };
+        })
+      : undefined;
+  const saveData = overrides?.saveData ?? nav?.connection?.saveData ?? false;
+  const effectiveType = overrides?.effectiveType ?? nav?.connection?.effectiveType;
+  if (saveData || effectiveType === '2g' || effectiveType === 'slow-2g') {
+    return 2;
+  }
+  const isTouchMobile =
+    overrides?.isTouchMobile ??
+    (typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches);
+  return isTouchMobile ? 4 : 6;
+}
+
+function isHiddenOrOffline(): UploadPauseReason | null {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return 'background';
+  return null;
+}
+
+function waitUntilVisibleAndOnline(signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted || !isHiddenOrOffline()) {
+      resolve();
+      return;
+    }
+    const check = () => {
+      if (signal?.aborted || !isHiddenOrOffline()) {
+        cleanup();
+        resolve();
+      }
+    };
+    const cleanup = () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', check);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', check);
+      }
+      signal?.removeEventListener('abort', check);
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', check);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', check);
+    }
+    signal?.addEventListener('abort', check, { once: true });
+  });
+}
 
 interface ResumeRecord {
   fingerprint: string;
@@ -29,7 +95,7 @@ interface ResumeRecord {
 }
 
 function fileFingerprint(workspaceId: string, file: File): string {
-  return `${workspaceId}::${file.name}::${file.size}::${file.lastModified}`;
+  return `${workspaceId}::${MULTIPART_PART_PLAIN_BYTES}::${file.name}::${file.size}::${file.lastModified}`;
 }
 
 function openResumeDb(): Promise<IDBDatabase | null> {
@@ -184,6 +250,7 @@ function putPartWithXhr(
 
 export interface MultipartUploadCallbacks {
   onProgress: (pct: number) => void;
+  onPauseChange?: (paused: UploadPauseReason | null) => void;
   signal?: AbortSignal;
 }
 
@@ -360,6 +427,38 @@ export async function uploadFileMultipart(
 
   const activeXhrs = new Set<XMLHttpRequest>();
   let urlFetchLock: Promise<void> = Promise.resolve();
+  let urlPrefetchInFlight = false;
+
+  const fetchUrlBatch = async (fromPartNumber: number): Promise<void> => {
+    const batch = pendingParts
+      .filter((n) => n >= fromPartNumber && !completedParts.has(n) && !urlCache.has(n))
+      .slice(0, URL_BATCH_SIZE);
+    if (!batch.includes(fromPartNumber) && !completedParts.has(fromPartNumber) && !urlCache.has(fromPartNumber)) {
+      batch.unshift(fromPartNumber);
+    }
+    if (batch.length === 0) return;
+    try {
+      const res = await fetch('/api/mvp/upload-multipart/parts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: callbacks.signal,
+        body: JSON.stringify({
+          blobKey,
+          uploadId,
+          partNumbers: batch.slice(0, URL_BATCH_SIZE),
+        }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        urls: Array<{ partNumber: number; url: string }>;
+      };
+      for (const u of data.urls) {
+        urlCache.set(u.partNumber, u.url);
+      }
+    } catch {
+      // Leave cache empty so runWorker's backoff loop retries
+    }
+  };
 
   const getPartUrl = async (partNumber: number): Promise<string | null> => {
     const cached = urlCache.get(partNumber);
@@ -367,41 +466,90 @@ export async function uploadFileMultipart(
 
     const task = urlFetchLock.then(async () => {
       if (urlCache.has(partNumber)) return;
-      const batch = pendingParts
-        .filter((n) => n >= partNumber && !completedParts.has(n) && !urlCache.has(n))
-        .slice(0, URL_BATCH_SIZE);
-      if (!batch.includes(partNumber)) {
-        batch.unshift(partNumber);
-      }
-      try {
-        const res = await fetch('/api/mvp/upload-multipart/parts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            blobKey,
-            uploadId,
-            partNumbers: batch.slice(0, 25),
-          }),
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          urls: Array<{ partNumber: number; url: string }>;
-        };
-        for (const u of data.urls) {
-          urlCache.set(u.partNumber, u.url);
-        }
-      } catch {
-        // Leave cache empty so runWorker's backoff loop retries
-      }
+      await fetchUrlBatch(partNumber);
     });
     urlFetchLock = task.catch(() => undefined);
     await urlFetchLock;
     return urlCache.get(partNumber) ?? null;
   };
 
+  const maybePrefetchUrls = (fromIdx: number) => {
+    if (urlPrefetchInFlight || failedError || callbacks.signal?.aborted) return;
+    let remainingCached = 0;
+    let firstUncached: number | undefined;
+    for (let i = fromIdx; i < pendingParts.length; i++) {
+      const n = pendingParts[i];
+      if (completedParts.has(n)) continue;
+      if (urlCache.has(n)) {
+        remainingCached += 1;
+        if (remainingCached > URL_PREFETCH_THRESHOLD) return;
+      } else if (firstUncached === undefined) {
+        firstUncached = n;
+      }
+    }
+    if (firstUncached === undefined) return;
+    const targetPart = firstUncached;
+    urlPrefetchInFlight = true;
+    const task = urlFetchLock
+      .then(() => fetchUrlBatch(targetPart))
+      .finally(() => {
+        urlPrefetchInFlight = false;
+      });
+    urlFetchLock = task.catch(() => undefined);
+  };
+
+  const preparedFrames = new Map<number, Promise<Uint8Array>>();
+  const preparePartFrame = (partNumber: number): Promise<Uint8Array> => {
+    const existing = preparedFrames.get(partNumber);
+    if (existing) return existing;
+    const chunkIndex = partNumber - 1;
+    const start = chunkIndex * MULTIPART_PART_PLAIN_BYTES;
+    const end = Math.min(file.size, start + MULTIPART_PART_PLAIN_BYTES);
+    const promise = file
+      .slice(start, end)
+      .arrayBuffer()
+      .then((plainBuf) => encryptFileFrameV2(fileKey, plainBuf, chunkIndex, totalChunks));
+    preparedFrames.set(partNumber, promise);
+    return promise;
+  };
+
+  const warmNextFrames = (fromIdx: number) => {
+    if (failedError || callbacks.signal?.aborted) return;
+    const endIdx = Math.min(pendingParts.length, fromIdx + PREFETCH_ENCRYPT_AHEAD);
+    for (let i = fromIdx; i < endIdx; i++) {
+      void preparePartFrame(pendingParts[i]).catch(() => undefined);
+    }
+  };
+
+  let activePauseReason: UploadPauseReason | null = null;
+  let pausedWorkers = 0;
+  const pauseUntilReady = async (reason: UploadPauseReason) => {
+    pausedWorkers += 1;
+    if (activePauseReason !== reason) {
+      activePauseReason = reason;
+      callbacks.onPauseChange?.(reason);
+    }
+    const pausedAt = Date.now();
+    try {
+      await waitUntilVisibleAndOnline(callbacks.signal);
+    } finally {
+      pausedWorkers = Math.max(0, pausedWorkers - 1);
+      if (pausedWorkers === 0 && activePauseReason !== null) {
+        activePauseReason = null;
+        callbacks.onPauseChange?.(null);
+      }
+    }
+    if (Date.now() - pausedAt > PAUSED_URL_REFRESH_MS) {
+      urlCache.clear();
+    }
+  };
+
   let nextIdx = 0;
   let failedError: string | null = null;
-  const CONCURRENCY = 3;
+  const concurrency = Math.min(
+    Math.max(1, pendingParts.length),
+    resolveUploadConcurrency()
+  );
 
   const runWorker = async () => {
     while (!failedError && !callbacks.signal?.aborted) {
@@ -411,17 +559,36 @@ export async function uploadFileMultipart(
       const chunkIndex = partNumber - 1;
       const start = chunkIndex * MULTIPART_PART_PLAIN_BYTES;
       const end = Math.min(file.size, start + MULTIPART_PART_PLAIN_BYTES);
-      const plainBuf = await file.slice(start, end).arrayBuffer();
-      const frame = await encryptFileFrameV2(fileKey, plainBuf, chunkIndex, totalChunks);
+
+      warmNextFrames(idx + 1);
+      maybePrefetchUrls(idx + 1);
+
+      const frame = await preparePartFrame(partNumber);
+      preparedFrames.delete(partNumber);
 
       let uploaded = false;
-      for (let attempt = 0; attempt < MAX_PART_ATTEMPTS; attempt++) {
-        if (callbacks.signal?.aborted) break;
-        const url = await getPartUrl(partNumber);
-        if (!url) {
-          await sleep(500 * 2 ** attempt);
+      let attempt = 0;
+      while (attempt < MAX_PART_ATTEMPTS && !callbacks.signal?.aborted) {
+        const prePauseReason = isHiddenOrOffline();
+        if (prePauseReason) {
+          await pauseUntilReady(prePauseReason);
           continue;
         }
+
+        const url = await getPartUrl(partNumber);
+        if (!url) {
+          const postUrlPause = isHiddenOrOffline();
+          if (postUrlPause && !callbacks.signal?.aborted) {
+            await pauseUntilReady(postUrlPause);
+            continue;
+          }
+          attempt += 1;
+          if (!callbacks.signal?.aborted && attempt < MAX_PART_ATTEMPTS) {
+            await sleep(500 * 2 ** (attempt - 1));
+          }
+          continue;
+        }
+
         inFlightBytes.set(partNumber, 0);
         const ok = await putPartWithXhr(
           url,
@@ -437,10 +604,18 @@ export async function uploadFileMultipart(
           uploaded = true;
           break;
         }
+
         urlCache.delete(partNumber);
-        if (!callbacks.signal?.aborted && attempt < MAX_PART_ATTEMPTS - 1) {
+        const postFailPause = isHiddenOrOffline();
+        if (postFailPause && !callbacks.signal?.aborted) {
+          await pauseUntilReady(postFailPause);
+          continue;
+        }
+
+        attempt += 1;
+        if (!callbacks.signal?.aborted && attempt < MAX_PART_ATTEMPTS) {
           const jitter = Math.floor(Math.random() * 250);
-          await sleep(500 * 2 ** attempt + jitter);
+          await sleep(500 * 2 ** (attempt - 1) + jitter);
         }
       }
 
@@ -466,7 +641,7 @@ export async function uploadFileMultipart(
   };
 
   try {
-    await Promise.all(Array.from({ length: CONCURRENCY }, () => runWorker()));
+    await Promise.all(Array.from({ length: concurrency }, () => runWorker()));
 
     if (callbacks.signal?.aborted) {
       for (const xhr of activeXhrs) {
@@ -509,6 +684,7 @@ export async function uploadFileMultipart(
     return { ok: true, item: payload.item };
   } finally {
     uploadFinished = true;
+    preparedFrames.clear();
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', onVisibility);
     }

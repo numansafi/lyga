@@ -1,6 +1,6 @@
 /* Lyga E2EE Service Worker for HTTP Range video streaming (format-v2 chunks). */
 
-const PLAIN_CHUNK_BYTES = 16 * 1024 * 1024;
+const PLAIN_CHUNK_BYTES = 8 * 1024 * 1024;
 const WIRE_OVERHEAD_BYTES = 4 + 12 + 16;
 const WIRE_CHUNK_BYTES = PLAIN_CHUNK_BYTES + WIRE_OVERHEAD_BYTES;
 const OPEN_END_WINDOW_BYTES = 2 * 1024 * 1024;
