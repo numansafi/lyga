@@ -27,6 +27,7 @@ import type { ExportZipOptions } from '@/lib/mvp/workspace-blobs';
 import type { WorkspaceBroadcastInput } from '@/lib/mvp/workspace-realtime';
 import type { WorkspaceDeviceSummary } from '@/lib/mvp/useWorkspaceSync';
 import { workspaceFetch } from '@/lib/mvp/client-auth';
+import { replacePairUrlCode } from '@/lib/mvp/qr-scan-url';
 import { clearFolderSyncStorage } from '@/lib/mvp/folder-sync-store';
 import {
   clearSharedDeviceSessionState,
@@ -40,7 +41,7 @@ import {
 } from '@/lib/mvp/preview-blob-cache';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
-const UNDO_DELETE_MS = 3000;
+const UNDO_DELETE_MS = 4000;
 
 function cleanupDeletedItemsSideEffects(
   targets: readonly DecryptedFeedItem[],
@@ -79,6 +80,8 @@ function restorePrunedDropLinks(
 interface UseWorkspaceActionsArgs {
   router: AppRouterInstance;
   workspace: WorkspaceRecord | null;
+  setWorkspace?: Dispatch<SetStateAction<WorkspaceRecord | null>>;
+  setPairUrl?: Dispatch<SetStateAction<string>>;
   cryptoKey: CryptoKey | null;
   hkdfKey: CryptoKey | null;
   items: DecryptedFeedItem[];
@@ -137,6 +140,8 @@ interface UseWorkspaceActionsArgs {
 export function useWorkspaceActions({
   router,
   workspace,
+  setWorkspace,
+  setPairUrl,
   cryptoKey,
   hkdfKey,
   items,
@@ -814,6 +819,7 @@ export function useWorkspaceActions({
 
   const handleRemoveDevice = async (targetDeviceId: string) => {
     setErrorMsg(null);
+    markLocalMutation?.();
     const prevDevices = devices;
     const prevCount = deviceCount;
     const nextDevices = prevDevices.filter((d) => d.id !== targetDeviceId);
@@ -833,7 +839,15 @@ export function useWorkspaceActions({
         setDeviceCount(prevCount);
         const err = (await res.json().catch(() => null)) as { error?: string } | null;
         setErrorMsg(err?.error ?? 'Unable to remove device.');
+        return;
       }
+      const data = (await res.json().catch(() => null)) as { pairCode?: string } | null;
+      const nextPairCode = typeof data?.pairCode === 'string' ? data.pairCode.trim() : '';
+      if (nextPairCode) {
+        setWorkspace?.((prev) => (prev ? { ...prev, pair_code: nextPairCode } : prev));
+        setPairUrl?.((prev) => replacePairUrlCode(prev, nextPairCode));
+      }
+      notifyPeers?.();
     } catch {
       setDevices(prevDevices);
       setDeviceCount(prevCount);

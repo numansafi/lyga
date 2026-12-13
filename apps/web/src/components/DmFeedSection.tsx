@@ -16,6 +16,33 @@ import {
 import { SITE_FAQS as FAQS } from '@/lib/seo';
 import styles from './DmFeedSection.module.css';
 
+const POPULAR_SEO_LINKS: { href: string; label: string }[] = [
+  {
+    href: '/compare/airdrop-alternative-iphone-windows',
+    label: 'AirDrop alternative for iPhone & Windows',
+  },
+  {
+    href: '/compare/send-large-files-without-whatsapp-compression',
+    label: 'Send 4K video without WhatsApp compression',
+  },
+  {
+    href: '/guides/send-4k-video-iphone-to-windows',
+    label: 'Send 4K video from iPhone to Windows',
+  },
+  {
+    href: '/guides/convert-iphone-heic-to-jpg-on-windows',
+    label: 'Convert iPhone HEIC photos to JPG on Windows',
+  },
+  {
+    href: '/guides/send-files-phone-to-pc',
+    label: 'Send any file between phone and computer',
+  },
+  {
+    href: '/guides/encrypted-share-links-for-clients',
+    label: 'Encrypted share links for clients',
+  },
+];
+
 type CompetitorKey = 'whatsapp' | 'email' | 'apps';
 
 const COMPETITOR_TABS: { key: CompetitorKey; tabLabel: string; name: string }[] = [
@@ -731,6 +758,27 @@ export function DmFeedSection() {
                   </div>
                 );
               })}
+            </div>
+
+            <div className={styles.faqGuides}>
+              <div className={styles.faqGuidesHeader}>
+                <span className={styles.faqGuidesTitle}>Popular guides &amp; comparisons</span>
+                <div className={styles.faqGuidesHubs}>
+                  <Link href="/guides" className={styles.faqGuidesHubLink}>
+                    All guides →
+                  </Link>
+                  <Link href="/compare" className={styles.faqGuidesHubLink}>
+                    All comparisons →
+                  </Link>
+                </div>
+              </div>
+              <div className={styles.faqGuidesGrid}>
+                {POPULAR_SEO_LINKS.map((item) => (
+                  <Link key={item.href} href={item.href} className={styles.faqGuideLink}>
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
             </div>
           </div>
         </AnimatedMsg>

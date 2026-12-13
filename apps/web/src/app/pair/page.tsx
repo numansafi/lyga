@@ -87,6 +87,11 @@ export default function PairPage() {
         }
         setSharedDeviceMode(false);
         await saveWorkspaceKey(data.workspaceId, wmk);
+        try {
+          window.sessionStorage.setItem('lyga:notify-peer-paired', data.workspaceId);
+        } catch {
+          // Ignore storage restrictions (e.g. Safari private mode)
+        }
         if (!active) return;
         router.replace(getWorkspacePath());
       } catch {

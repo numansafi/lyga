@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { trackEvent } from '@/lib/analytics';
 import { getAppEntryHref } from '@/lib/hosts';
@@ -95,6 +96,12 @@ export function LandingHeader() {
           >
             FAQ
           </a>
+          <Link href="/guides" className={`${styles.link} ${styles.linkDesktopOnly}`}>
+            Guides
+          </Link>
+          <Link href="/compare" className={`${styles.link} ${styles.linkDesktopOnly}`}>
+            Compare
+          </Link>
         </nav>
         <div className={styles.actions}>
           <button

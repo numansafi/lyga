@@ -23,6 +23,7 @@ interface SubscribeWorkspaceRealtimeOptions {
   workspaceId: string;
   onRefresh: (event?: WorkspaceBroadcastEvent) => void;
   onPollIntervalChange: (ms: number) => void;
+  onSubscribed?: () => void;
 }
 
 function isValidFeedItemRecord(value: unknown): value is FeedItemRecord {
@@ -121,6 +122,7 @@ export function subscribeWorkspaceRealtime({
   workspaceId,
   onRefresh,
   onPollIntervalChange,
+  onSubscribed,
 }: SubscribeWorkspaceRealtimeOptions): WorkspaceRealtimeHandle {
   let disposed = false;
   let subscribed = false;
@@ -145,6 +147,7 @@ export function subscribeWorkspaceRealtime({
         if (status === 'SUBSCRIBED') {
           subscribed = true;
           onPollIntervalChange(120000);
+          onSubscribed?.();
           if (hadDisconnect) {
             hadDisconnect = false;
             onRefresh({ ts: Date.now(), op: 'refresh' });

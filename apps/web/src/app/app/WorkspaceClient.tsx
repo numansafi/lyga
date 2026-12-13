@@ -802,6 +802,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   } = useWorkspaceActions({
     router,
     workspace,
+    setWorkspace,
+    setPairUrl,
     cryptoKey,
     hkdfKey,
     items,
