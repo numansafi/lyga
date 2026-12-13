@@ -11,6 +11,7 @@ import { MULTIPART_PART_WIRE_BYTES } from './constants.ts';
 import type { DecryptedFeedItem } from './feed-selectors.ts';
 import {
   downloadV2Streamed,
+  fileFingerprint,
   resolveUploadConcurrency,
   uploadFileMultipart,
 } from './multipart-client.ts';
@@ -593,7 +594,7 @@ describe('multipart-client upload & download resilience', () => {
 
   it('resolveUploadConcurrency adapts to desktop, mobile touch, and Save-Data/2G', () => {
     assert.equal(resolveUploadConcurrency({ isTouchMobile: false, saveData: false }), 6);
-    assert.equal(resolveUploadConcurrency({ isTouchMobile: true, saveData: false }), 4);
+    assert.equal(resolveUploadConcurrency({ isTouchMobile: true, saveData: false }), 2);
     assert.equal(resolveUploadConcurrency({ isTouchMobile: false, saveData: true }), 2);
     assert.equal(resolveUploadConcurrency({ isTouchMobile: false, effectiveType: '2g' }), 2);
     assert.equal(resolveUploadConcurrency({ isTouchMobile: false, effectiveType: 'slow-2g' }), 2);
@@ -607,6 +608,7 @@ describe('multipart-client upload & download resilience', () => {
     const file = new File([new Uint8Array([10, 20, 30, 40])], 'clip.mp4', { type: 'video/mp4' });
 
     const listeners = new Map<string, Set<() => void>>();
+    const winListeners = new Map<string, Set<() => void>>();
     const mockDoc = {
       visibilityState: 'visible' as 'visible' | 'hidden',
       addEventListener(type: string, fn: () => void) {
@@ -620,7 +622,17 @@ describe('multipart-client upload & download resilience', () => {
         for (const fn of Array.from(listeners.get(type) ?? [])) fn();
       },
     };
+    const mockWin = {
+      addEventListener(type: string, fn: () => void) {
+        if (!winListeners.has(type)) winListeners.set(type, new Set());
+        winListeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: () => void) {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
     (globalThis as { document?: unknown }).document = mockDoc;
+    (globalThis as { window?: unknown }).window = mockWin;
 
     let putAttempts = 0;
     const pauseEvents: Array<'background' | 'offline' | null> = [];
@@ -786,5 +798,147 @@ describe('multipart-client upload & download resilience', () => {
     }
     assert.equal(abortEndpointCalled, true);
     assert.equal(listeners.get('visibilitychange')?.size ?? 0, 0);
+  });
+
+  it('uploadFileMultipart does not burn retries when iOS fires XHR onerror after returning to visible', async () => {
+    installFastTimers();
+    const wmk = generateWorkspaceKey();
+    const cryptoKey = await importWorkspaceKey(wmk);
+    const hkdfKey = await importWorkspaceHkdfKey(wmk);
+    const file = new File([new Uint8Array([10, 20, 30, 40])], 'ios-freeze.mp4', {
+      type: 'video/mp4',
+    });
+
+    const listeners = new Map<string, Set<() => void>>();
+    const winListeners = new Map<string, Set<() => void>>();
+    const mockDoc = {
+      visibilityState: 'visible' as 'visible' | 'hidden',
+      addEventListener(type: string, fn: () => void) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: () => void) {
+        listeners.get(type)?.delete(fn);
+      },
+      dispatch(type: string) {
+        for (const fn of Array.from(listeners.get(type) ?? [])) fn();
+      },
+    };
+    const mockWin = {
+      addEventListener(type: string, fn: () => void) {
+        if (!winListeners.has(type)) winListeners.set(type, new Set());
+        winListeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: () => void) {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    (globalThis as { document?: unknown }).document = mockDoc;
+    (globalThis as { window?: unknown }).window = mockWin;
+
+    let putAttempts = 0;
+
+    class MockIosFreezeXhr {
+      status = 0;
+      upload: { onprogress?: (ev: { lengthComputable: boolean; loaded: number; total: number }) => void } = {};
+      onload?: () => void;
+      onerror?: () => void;
+      onabort?: () => void;
+      open() {}
+      setRequestHeader() {}
+      abort() {
+        this.onabort?.();
+      }
+      send() {
+        putAttempts += 1;
+        origSetTimeout(() => {
+          // Simulate iOS Safari freezing JS on background: tab goes hidden, then becomes visible
+          // BEFORE the killed XHR fires onerror. Repeat 5 times (> MAX_PART_ATTEMPTS = 4).
+          if (putAttempts <= 5) {
+            mockDoc.visibilityState = 'hidden';
+            mockDoc.dispatch('visibilitychange');
+            mockDoc.visibilityState = 'visible';
+            mockDoc.dispatch('visibilitychange');
+            this.onerror?.();
+          } else {
+            this.status = 200;
+            this.onload?.();
+          }
+        }, 0);
+      }
+    }
+    (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = MockIosFreezeXhr;
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/mvp/upload-multipart/init') {
+        return new Response(
+          JSON.stringify({
+            blobKey: 'ws_test/blob_ios_freeze_1',
+            uploadId: 'upload_ios_freeze_1234',
+            urls: [{ partNumber: 1, url: 'https://r2.test/part1' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/mvp/upload-multipart/parts') {
+        return new Response(
+          JSON.stringify({
+            urls: [{ partNumber: 1, url: 'https://r2.test/part1-refreshed' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/mvp/upload-multipart/complete') {
+        return new Response(
+          JSON.stringify({
+            item: {
+              id: 'item_ios_freeze_ok',
+              workspace_id: 'ws_test',
+              kind: 'media',
+              encrypted_meta: 'meta',
+              encrypted_body: null,
+              blob_key: 'ws_test/blob_ios_freeze_1',
+              size_bytes: 4,
+              chunk_count: 1,
+              expires_at: null,
+              created_at: new Date().toISOString(),
+            },
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    const result = await uploadFileMultipart(
+      'ws_test',
+      file,
+      cryptoKey,
+      hkdfKey,
+      { title: 'ios-freeze.mp4', fileName: 'ios-freeze.mp4', mimeType: 'video/mp4', sizeBytes: 4 },
+      'media',
+      {
+        onProgress: () => {},
+      }
+    );
+
+    assert.equal(result.ok, true);
+    assert.equal(putAttempts, 6);
+    assert.equal(listeners.get('visibilitychange')?.size ?? 0, 0);
+    assert.equal(winListeners.get('offline')?.size ?? 0, 0);
+  });
+
+  it('fileFingerprint stays stable across iOS Photos lastModified changes and distinguishes different content', async () => {
+    const fileA1 = new File([new Uint8Array([1, 2, 3, 4])], 'IMG_001.MOV', { lastModified: 1000 });
+    const fileA2 = new File([new Uint8Array([1, 2, 3, 4])], 'IMG_001.MOV', { lastModified: 9999 });
+    const fileB = new File([new Uint8Array([9, 8, 7, 6])], 'IMG_001.MOV', { lastModified: 1000 });
+
+    const fpA1 = await fileFingerprint('ws_test', fileA1);
+    const fpA2 = await fileFingerprint('ws_test', fileA2);
+    const fpB = await fileFingerprint('ws_test', fileB);
+
+    assert.equal(fpA1, fpA2);
+    assert.notEqual(fpA1, fpB);
   });
 });

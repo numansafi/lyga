@@ -22,6 +22,8 @@ const URL_PREFETCH_THRESHOLD = 8;
 const PREFETCH_ENCRYPT_AHEAD = 2;
 const PAUSED_URL_REFRESH_MS = 4 * 60 * 1000;
 const MAX_PART_ATTEMPTS = 4;
+const MAX_BACKGROUND_RETRIES = 20;
+const FINGERPRINT_SAMPLE_BYTES = 64 * 1024;
 
 export type UploadPauseReason = 'background' | 'offline';
 
@@ -46,7 +48,7 @@ export function resolveUploadConcurrency(overrides?: {
     (typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(pointer: coarse)').matches);
-  return isTouchMobile ? 4 : 6;
+  return isTouchMobile ? 2 : 6;
 }
 
 function isHiddenOrOffline(): UploadPauseReason | null {
@@ -94,8 +96,28 @@ interface ResumeRecord {
   updatedAt: number;
 }
 
-function fileFingerprint(workspaceId: string, file: File): string {
-  return `${workspaceId}::${MULTIPART_PART_PLAIN_BYTES}::${file.name}::${file.size}::${file.lastModified}`;
+export async function fileFingerprint(workspaceId: string, file: File): Promise<string> {
+  // Hash first + last 64 KiB instead of relying on file.lastModified:
+  // iOS Safari assigns a fresh lastModified on each Photos export, while a content
+  // sample prevents silently splicing parts from two different same-name/same-size files.
+  let sampleHash = '';
+  try {
+    const headLen = Math.min(file.size, FINGERPRINT_SAMPLE_BYTES);
+    const tailStart = Math.max(headLen, file.size - FINGERPRINT_SAMPLE_BYTES);
+    const headBuf = new Uint8Array(await file.slice(0, headLen).arrayBuffer());
+    const tailBuf =
+      tailStart < file.size
+        ? new Uint8Array(await file.slice(tailStart, file.size).arrayBuffer())
+        : new Uint8Array(0);
+    const combined = new Uint8Array(headBuf.byteLength + tailBuf.byteLength);
+    combined.set(headBuf, 0);
+    combined.set(tailBuf, headBuf.byteLength);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', combined));
+    sampleHash = Array.from(digest.subarray(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    sampleHash = String(file.lastModified);
+  }
+  return `${workspaceId}::${MULTIPART_PART_PLAIN_BYTES}::${file.name}::${file.size}::${sampleHash}`;
 }
 
 function openResumeDb(): Promise<IDBDatabase | null> {
@@ -192,59 +214,145 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+interface PutPartResult {
+  ok: boolean;
+  status: number;
+  networkError: boolean;
+  backgroundInterrupted: boolean;
+}
+
+function reportMultipartFailure(details: {
+  partNumber: number;
+  totalChunks: number;
+  attempts: number;
+  lastStatus: number;
+  lastNetworkError: boolean;
+  urlHost: string | null;
+  fileSizeBytes: number;
+}) {
+  if (typeof window === 'undefined') return;
+  const online = typeof navigator !== 'undefined' ? navigator.onLine : undefined;
+  const visibilityState =
+    typeof document !== 'undefined' ? document.visibilityState : undefined;
+  void import('@sentry/nextjs')
+    .then((Sentry) => {
+      Sentry.captureMessage('Multipart upload part failed', {
+        level: 'error',
+        tags: {
+          component: 'multipart-upload',
+          http_status: String(details.lastStatus),
+          network_error: String(details.lastNetworkError),
+        },
+        extra: {
+          ...details,
+          online,
+          visibilityState,
+        },
+      });
+    })
+    .catch(() => undefined);
+}
+
 function putPartWithXhr(
   url: string,
   body: Uint8Array,
   onProgress: (loaded: number) => void,
   signal: AbortSignal | undefined,
   activeXhrs: Set<XMLHttpRequest>
-): Promise<boolean> {
+): Promise<PutPartResult> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
-      resolve(false);
+      resolve({ ok: false, status: 0, networkError: false, backgroundInterrupted: false });
       return;
     }
 
     const xhr = new XMLHttpRequest();
     activeXhrs.add(xhr);
 
+    let sawBackgroundOrOffline = isHiddenOrOffline() !== null;
+    const onVisibilityOrOffline = () => {
+      if (isHiddenOrOffline() !== null) {
+        sawBackgroundOrOffline = true;
+      }
+    };
     const onAbort = () => {
       xhr.abort();
     };
+    const cleanup = () => {
+      activeXhrs.delete(xhr);
+      signal?.removeEventListener('abort', onAbort);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityOrOffline);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('offline', onVisibilityOrOffline);
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityOrOffline);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('offline', onVisibilityOrOffline);
+    }
     signal?.addEventListener('abort', onAbort, { once: true });
 
-    xhr.open('PUT', url);
-    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
     xhr.upload.onprogress = (ev) => {
       if (ev.lengthComputable) {
         onProgress(ev.loaded);
       }
     };
     xhr.onload = () => {
+      const ok = xhr.status >= 200 && xhr.status < 300;
+      const status = xhr.status;
       cleanup();
-      resolve(xhr.status >= 200 && xhr.status < 300);
+      resolve({
+        ok,
+        status,
+        networkError: false,
+        // Real HTTP responses (e.g. 400/403/500) are server rejections, not background socket kills.
+        backgroundInterrupted: false,
+      });
     };
     xhr.onerror = () => {
       cleanup();
-      resolve(false);
+      resolve({
+        ok: false,
+        status: xhr.status || 0,
+        networkError: true,
+        backgroundInterrupted: sawBackgroundOrOffline || isHiddenOrOffline() !== null,
+      });
     };
     xhr.onabort = () => {
       cleanup();
-      resolve(false);
+      resolve({
+        ok: false,
+        status: 0,
+        networkError: false,
+        backgroundInterrupted:
+          !signal?.aborted && (sawBackgroundOrOffline || isHiddenOrOffline() !== null),
+      });
     };
 
-    const cleanup = () => {
-      activeXhrs.delete(xhr);
-      signal?.removeEventListener('abort', onAbort);
-    };
-
-    const payload: BlobPart =
-      body.buffer instanceof ArrayBuffer &&
-      body.byteOffset === 0 &&
-      body.byteLength === body.buffer.byteLength
-        ? body.buffer
-        : (body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer);
-    xhr.send(new Blob([payload], { type: 'application/octet-stream' }));
+    try {
+      xhr.open('PUT', url);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      const payload: BlobPart =
+        body.buffer instanceof ArrayBuffer &&
+        body.byteOffset === 0 &&
+        body.byteLength === body.buffer.byteLength
+          ? body.buffer
+          : (body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer);
+      xhr.send(new Blob([payload], { type: 'application/octet-stream' }));
+    } catch {
+      cleanup();
+      resolve({
+        ok: false,
+        status: 0,
+        networkError: true,
+        backgroundInterrupted: sawBackgroundOrOffline || isHiddenOrOffline() !== null,
+      });
+    }
   });
 }
 
@@ -267,7 +375,7 @@ export async function uploadFileMultipart(
   | { ok: false; cancelled?: boolean; error: string; code?: string }
 > {
   const totalChunks = Math.max(1, Math.ceil(file.size / MULTIPART_PART_PLAIN_BYTES));
-  const fingerprint = fileFingerprint(workspaceId, file);
+  const fingerprint = await fileFingerprint(workspaceId, file);
   const v2Meta: DecryptedItemMeta = {
     ...meta,
     formatVersion: 2,
@@ -568,6 +676,10 @@ export async function uploadFileMultipart(
 
       let uploaded = false;
       let attempt = 0;
+      let backgroundRetries = 0;
+      let lastStatus = 0;
+      let lastNetworkError = false;
+      let lastUrlHost: string | null = null;
       while (attempt < MAX_PART_ATTEMPTS && !callbacks.signal?.aborted) {
         const prePauseReason = isHiddenOrOffline();
         if (prePauseReason) {
@@ -582,6 +694,8 @@ export async function uploadFileMultipart(
             await pauseUntilReady(postUrlPause);
             continue;
           }
+          lastStatus = 0;
+          lastNetworkError = true;
           attempt += 1;
           if (!callbacks.signal?.aborted && attempt < MAX_PART_ATTEMPTS) {
             await sleep(500 * 2 ** (attempt - 1));
@@ -589,8 +703,14 @@ export async function uploadFileMultipart(
           continue;
         }
 
+        try {
+          lastUrlHost = new URL(url, 'https://localhost').host;
+        } catch {
+          lastUrlHost = null;
+        }
+
         inFlightBytes.set(partNumber, 0);
-        const ok = await putPartWithXhr(
+        const putRes = await putPartWithXhr(
           url,
           frame,
           (loaded) => {
@@ -600,15 +720,29 @@ export async function uploadFileMultipart(
           callbacks.signal,
           activeXhrs
         );
-        if (ok) {
+        if (putRes.ok) {
           uploaded = true;
           break;
         }
 
+        lastStatus = putRes.status;
+        lastNetworkError = putRes.networkError;
         urlCache.delete(partNumber);
         const postFailPause = isHiddenOrOffline();
         if (postFailPause && !callbacks.signal?.aborted) {
           await pauseUntilReady(postFailPause);
+          continue;
+        }
+        // iOS Safari often freezes JS while backgrounded and fires XHR onerror right after
+        // visibilityState returns to 'visible'. Retry with a short delay without burning
+        // normal attempts, bounded by MAX_BACKGROUND_RETRIES.
+        if (
+          putRes.backgroundInterrupted &&
+          backgroundRetries < MAX_BACKGROUND_RETRIES &&
+          !callbacks.signal?.aborted
+        ) {
+          backgroundRetries += 1;
+          await sleep(300);
           continue;
         }
 
@@ -621,7 +755,16 @@ export async function uploadFileMultipart(
 
       inFlightBytes.delete(partNumber);
       if (!uploaded) {
-        if (!callbacks.signal?.aborted) {
+        if (!callbacks.signal?.aborted && !failedError) {
+          reportMultipartFailure({
+            partNumber,
+            totalChunks,
+            attempts: attempt,
+            lastStatus,
+            lastNetworkError,
+            urlHost: lastUrlHost,
+            fileSizeBytes: file.size,
+          });
           failedError = `Failed to upload part ${partNumber} of ${totalChunks}.`;
         }
         return;
