@@ -66,7 +66,6 @@ export default function LoginPage() {
   const showQrPanel = Boolean(!isSignUp && !pendingConfirmEmail);
   const getPostAuthPath = () => {
     if (typeof window === 'undefined') return getWorkspacePath();
-    initAnalytics();
     const params = new URLSearchParams(window.location.search);
     const next = params.get('next');
     if (next && next.startsWith('/') && !next.startsWith('//')) {
@@ -666,7 +665,11 @@ export default function LoginPage() {
                     className={styles.linkBtn}
                     disabled={loading}
                     onClick={() => {
-                      setIsSignUp((v) => !v);
+                      const nextIsSignUp = !isSignUp;
+                      setIsSignUp(nextIsSignUp);
+                      if (nextIsSignUp) {
+                        trackEvent('signup_started', { plan: requestedPlan ?? 'free' });
+                      }
                       setEmail('');
                       setPassword('');
                       setShowPassword(false);

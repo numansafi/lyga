@@ -126,12 +126,14 @@ export async function POST(req: Request) {
         cancel_url: `${workspaceUrl}?billing=cancelled`,
         metadata: {
           workspaceId: workspace.id,
+          ...(workspace.user_id ? { userId: workspace.user_id } : {}),
           interval,
           currency,
         },
         subscription_data: {
           metadata: {
             workspaceId: workspace.id,
+            ...(workspace.user_id ? { userId: workspace.user_id } : {}),
             interval,
             currency,
           },

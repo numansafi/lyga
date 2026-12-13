@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { CURRENCY_PRICING, PLANS } from '@/lib/pricingplan';
 import { MARKETING_SITE_URL } from '@/lib/seo';
 
+export const dynamic = 'force-static';
+
 export async function GET() {
   const gbp = CURRENCY_PRICING.gbp;
   const usd = CURRENCY_PRICING.usd;

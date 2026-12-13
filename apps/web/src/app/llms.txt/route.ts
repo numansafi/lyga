@@ -8,6 +8,8 @@ import {
   SITE_FAQS,
 } from '@/lib/seo';
 
+export const dynamic = 'force-static';
+
 export async function GET() {
   const lines = [
     '# Lyga',

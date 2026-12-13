@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { privateJson, withWorkspaceSession } from '@/lib/mvp/api-context';
 import {
   approveDeviceRequest,
@@ -5,7 +6,7 @@ import {
   createDeviceApproval,
   listPendingApprovalsForWorkspace,
 } from '@/lib/mvp/device-approve-store';
-import { getWorkspaceState } from '@/lib/mvp/workspace-store';
+import { verifyWorkspaceDevice } from '@/lib/mvp/workspace-store';
 
 export async function GET(req: Request) {
   return withWorkspaceSession(
@@ -13,8 +14,8 @@ export async function GET(req: Request) {
     'Unable to load device approval requests.',
     async ({ session }) => {
       const { workspaceId, deviceId } = session;
-      const state = await getWorkspaceState(workspaceId, deviceId);
-      if (!state) {
+      const verified = await verifyWorkspaceDevice(workspaceId, deviceId);
+      if (!verified) {
         return privateJson(
           { error: 'This device was disconnected.', code: 'DEVICE_DISCONNECTED' },
           401
@@ -57,8 +58,8 @@ export async function POST(req: Request) {
     'Unable to create device approval request.',
     async ({ session }) => {
       const { workspaceId, deviceId } = session;
-      const state = await getWorkspaceState(workspaceId, deviceId);
-      if (!state) {
+      const verified = await verifyWorkspaceDevice(workspaceId, deviceId);
+      if (!verified) {
         return privateJson(
           { error: 'This device was disconnected.', code: 'DEVICE_DISCONNECTED' },
           401
@@ -85,6 +86,36 @@ export async function POST(req: Request) {
         publicKeyB64,
         verificationCode,
       });
+
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (supabaseUrl && serviceRoleKey && process.env.LYGA_LOCAL_MODE !== 'true') {
+        after(async () => {
+          try {
+            await fetch(`${supabaseUrl.replace(/\/$/, '')}/realtime/v1/api/broadcast`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                apikey: serviceRoleKey,
+                Authorization: `Bearer ${serviceRoleKey}`,
+              },
+              body: JSON.stringify({
+                messages: [
+                  {
+                    topic: `ws:${workspaceId}`,
+                    event: 'refresh',
+                    payload: { ts: Date.now(), op: 'approval' },
+                  },
+                ],
+              }),
+              signal: AbortSignal.timeout(4000),
+            });
+          } catch {
+            // Non-fatal: client-side broadcast and visibility refresh remain as fallbacks.
+          }
+        });
+      }
+
       return privateJson({
         id: entry.id,
         expiresAt: entry.expiresAt,
@@ -99,8 +130,8 @@ export async function PATCH(req: Request) {
     'Unable to approve device request.',
     async ({ session }) => {
       const { workspaceId, deviceId } = session;
-      const state = await getWorkspaceState(workspaceId, deviceId);
-      if (!state) {
+      const verified = await verifyWorkspaceDevice(workspaceId, deviceId);
+      if (!verified) {
         return privateJson(
           { error: 'This device was disconnected.', code: 'DEVICE_DISCONNECTED' },
           401

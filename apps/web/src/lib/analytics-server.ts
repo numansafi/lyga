@@ -3,6 +3,7 @@ export async function captureServerEvent(params: {
   distinctId: string;
   event: string;
   properties?: Record<string, string | number | boolean>;
+  personProperties?: Record<string, string | number | boolean>;
   fetchImpl?: typeof fetch;
 }): Promise<void> {
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim();
@@ -24,6 +25,7 @@ export async function captureServerEvent(params: {
         distinct_id: params.distinctId,
         properties: {
           ...params.properties,
+          ...(params.personProperties ? { $set: params.personProperties } : {}),
           $lib: 'lyga-server',
         },
       }),

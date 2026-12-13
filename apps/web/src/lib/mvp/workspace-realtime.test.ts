@@ -6,8 +6,11 @@ import {
   buildWorkspaceBroadcastPayload,
   MAX_BROADCAST_ITEM_BYTES,
   parseWorkspaceBroadcastEvent,
+  REALTIME_CONNECTED_POLL_MS,
+  REALTIME_DISCONNECTED_POLL_MS,
   subscribeWorkspaceRealtime,
   type WorkspaceBroadcastEvent,
+  type WorkspaceRealtimeStatus,
 } from './workspace-realtime.ts';
 
 function makeItem(overrides: Partial<FeedItemRecord> = {}): FeedItemRecord {
@@ -27,9 +30,10 @@ function makeItem(overrides: Partial<FeedItemRecord> = {}): FeedItemRecord {
 }
 
 describe('mvp workspace-realtime', () => {
-  it('falls back to 4000ms polling instead of throwing when Safari blocks WebSocket construction', async () => {
+  it('falls back to disconnected polling instead of throwing when Safari blocks WebSocket construction', async () => {
     const prevWebSocket = globalThis.WebSocket;
     const pollIntervals: number[] = [];
+    const statuses: WorkspaceRealtimeStatus[] = [];
     let refreshCount = 0;
 
     globalThis.WebSocket = class BlockedWebSocket {
@@ -52,10 +56,14 @@ describe('mvp workspace-realtime', () => {
         onPollIntervalChange: (ms) => {
           pollIntervals.push(ms);
         },
+        onStatusChange: (status) => {
+          statuses.push(status);
+        },
       });
 
       assert.equal(handle.isSubscribed(), false);
-      assert.deepEqual(pollIntervals, [10000]);
+      assert.deepEqual(pollIntervals, [REALTIME_DISCONNECTED_POLL_MS]);
+      assert.deepEqual(statuses, ['connecting', 'disconnected']);
 
       // Calling notify/cleanup when Realtime failed to connect must also be safe
       assert.doesNotThrow(() => handle.notify());
@@ -112,7 +120,7 @@ describe('mvp workspace-realtime', () => {
 
     statusCb?.('SUBSCRIBED');
     assert.equal(handle.isSubscribed(), true);
-    assert.deepEqual(pollIntervals, [120000]);
+    assert.deepEqual(pollIntervals, [REALTIME_CONNECTED_POLL_MS]);
 
     broadcastCb?.();
     assert.equal(refreshCount, 1);
@@ -123,8 +131,8 @@ describe('mvp workspace-realtime', () => {
     handle.cleanup();
     assert.equal(removedChannel, fakeChannel);
     assert.equal(handle.isSubscribed(), false);
-    // Late CLOSED during removeChannel must NOT push 10000ms
-    assert.deepEqual(pollIntervals, [120000]);
+    // Late CLOSED during removeChannel must NOT push disconnected poll interval
+    assert.deepEqual(pollIntervals, [REALTIME_CONNECTED_POLL_MS]);
 
     // Late broadcast after cleanup must NOT trigger refresh
     broadcastCb?.();
@@ -132,6 +140,14 @@ describe('mvp workspace-realtime', () => {
   });
 
   it('builds and parses delete/upsert deltas and degrades oversized or malformed payloads to refresh', () => {
+    const approvalPayload = buildWorkspaceBroadcastPayload({ op: 'approval' });
+    assert.equal(approvalPayload.op, 'approval');
+    assert.deepEqual(parseWorkspaceBroadcastEvent({ payload: approvalPayload }), approvalPayload);
+
+    const dropLinksPayload = buildWorkspaceBroadcastPayload({ op: 'drop_links' });
+    assert.equal(dropLinksPayload.op, 'drop_links');
+    assert.deepEqual(parseWorkspaceBroadcastEvent({ payload: dropLinksPayload }), dropLinksPayload);
+
     const deletePayload = buildWorkspaceBroadcastPayload({
       op: 'delete',
       ids: ['id-1', 'id-2'],
@@ -233,17 +249,21 @@ describe('mvp workspace-realtime', () => {
     // Initial subscribe should not force an extra catch-up refresh
     statusCb?.('SUBSCRIBED');
     assert.equal(events.length, 0);
-    assert.deepEqual(pollIntervals, [120000]);
+    assert.deepEqual(pollIntervals, [REALTIME_CONNECTED_POLL_MS]);
 
     // Disconnect tightens poll interval
     statusCb?.('CHANNEL_ERROR');
     assert.equal(handle.isSubscribed(), false);
-    assert.deepEqual(pollIntervals, [120000, 10000]);
+    assert.deepEqual(pollIntervals, [REALTIME_CONNECTED_POLL_MS, REALTIME_DISCONNECTED_POLL_MS]);
 
-    // Reconnect restores 120s polling AND triggers immediate catch-up refresh
+    // Reconnect restores connected polling AND triggers immediate catch-up refresh
     statusCb?.('SUBSCRIBED');
     assert.equal(handle.isSubscribed(), true);
-    assert.deepEqual(pollIntervals, [120000, 10000, 120000]);
+    assert.deepEqual(pollIntervals, [
+      REALTIME_CONNECTED_POLL_MS,
+      REALTIME_DISCONNECTED_POLL_MS,
+      REALTIME_CONNECTED_POLL_MS,
+    ]);
     assert.equal(events.length, 1);
     assert.equal(events[0]?.op, 'refresh');
 
@@ -298,6 +318,26 @@ describe('mvp workspace-realtime', () => {
     statusCb?.('SUBSCRIBED');
     assert.equal(subscribedCount, 1);
 
+    handle.cleanup();
+  });
+
+  it('reports unavailable status and sets disconnected poll interval when Supabase browser client is null', () => {
+    const statuses: WorkspaceRealtimeStatus[] = [];
+    const pollIntervals: number[] = [];
+    const handle = subscribeWorkspaceRealtime({
+      supabase: null,
+      workspaceId: 'ws-local-mode',
+      onRefresh: () => {},
+      onPollIntervalChange: (ms) => {
+        pollIntervals.push(ms);
+      },
+      onStatusChange: (status) => {
+        statuses.push(status);
+      },
+    });
+    assert.equal(handle.isSubscribed(), false);
+    assert.deepEqual(statuses, ['unavailable']);
+    assert.deepEqual(pollIntervals, [REALTIME_DISCONNECTED_POLL_MS]);
     handle.cleanup();
   });
 });
