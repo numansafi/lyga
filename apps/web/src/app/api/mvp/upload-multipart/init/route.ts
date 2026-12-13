@@ -50,11 +50,14 @@ export async function POST(req: Request) {
         );
       }
 
-      const maxAllowedParts = Math.ceil(sizeBytes / MULTIPART_PART_PLAIN_BYTES) + 1;
-      if (totalParts > maxAllowedParts) {
+      const expectedParts = Math.max(1, Math.ceil(sizeBytes / MULTIPART_PART_PLAIN_BYTES));
+      if (totalParts !== expectedParts) {
         return NextResponse.json(
-          { error: 'totalParts exceeds declared file size.' },
-          { status: 400 }
+          {
+            error: 'App was updated — refresh the page and try again.',
+            code: 'CLIENT_VERSION_MISMATCH',
+          },
+          { status: 409 }
         );
       }
 
