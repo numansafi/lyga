@@ -529,7 +529,7 @@ export const WorkspaceRailPanel = memo(function WorkspaceRailPanel() {
                       {isMobileOverlay ? 'Scan with another device' : "Scan with your phone's camera"}
                     </div>
                     <div className={styles.mobileQrCopySub}>
-                      Pairs straight to this feed
+                      Connects your device directly
                     </div>
                     {devices.length >= maxDevices && workspaceLimits.plan !== 'pro' && (
                       <p className={styles.qrLimitHelper}>

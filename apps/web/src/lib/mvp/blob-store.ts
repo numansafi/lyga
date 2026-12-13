@@ -12,11 +12,28 @@ import {
 export type { MultipartPartSpec, UploadedPartInfo };
 
 const SAFE_KEY_REGEX = /^[a-zA-Z0-9_-]{8,128}$/;
-const SAFE_UPLOAD_ID_REGEX = /^[a-zA-Z0-9._~-]{8,256}$/;
+// R2/S3 UploadIds are opaque strings that can contain +, /, =, etc. and exceed 256 chars.
+const SAFE_UPLOAD_ID_REGEX = /^[^\x00-\x1f\x7f\s]{8,2048}$/;
+// Local filesystem multipart staging uses uploadId as a directory name.
+const SAFE_LOCAL_UPLOAD_ID_REGEX = /^[a-zA-Z0-9._~-]{8,256}$/;
 
 function assertSafeUploadId(uploadId: string): void {
-  if (!SAFE_UPLOAD_ID_REGEX.test(uploadId) || uploadId.includes('..')) {
+  if (!SAFE_UPLOAD_ID_REGEX.test(uploadId) || uploadId.includes('..') || uploadId.includes('\\')) {
     throw new Error('Invalid upload ID.');
+  }
+}
+
+function assertSafeLocalUploadId(uploadId: string): void {
+  if (!SAFE_LOCAL_UPLOAD_ID_REGEX.test(uploadId) || uploadId.includes('..')) {
+    throw new Error('Invalid upload ID.');
+  }
+}
+
+function assertSafeStorageUploadId(mode: 'r2' | 'local', uploadId: string): void {
+  if (mode === 'local') {
+    assertSafeLocalUploadId(uploadId);
+  } else {
+    assertSafeUploadId(uploadId);
   }
 }
 
@@ -121,7 +138,7 @@ export async function saveLocalMultipartPart(
   partNumber: number,
   data: Uint8Array
 ): Promise<void> {
-  assertSafeUploadId(uploadId);
+  assertSafeLocalUploadId(uploadId);
   if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
     throw new Error(`Invalid part number: ${partNumber}`);
   }
@@ -133,8 +150,9 @@ export async function listUploadedParts(
   uploadId: string
 ): Promise<UploadedPartInfo[]> {
   assertSafeBlobKey(blobKey);
-  assertSafeUploadId(uploadId);
-  return getBlobStorage().listUploadedParts(blobKey, uploadId);
+  const storage = getBlobStorage();
+  assertSafeStorageUploadId(storage.mode, uploadId);
+  return storage.listUploadedParts(blobKey, uploadId);
 }
 
 export async function completeMultipartUpload(
@@ -143,14 +161,16 @@ export async function completeMultipartUpload(
   expectedParts?: number
 ): Promise<{ sizeBytes: number }> {
   assertSafeBlobKey(blobKey);
-  assertSafeUploadId(uploadId);
-  return getBlobStorage().completeMultipartUpload(blobKey, uploadId, expectedParts);
+  const storage = getBlobStorage();
+  assertSafeStorageUploadId(storage.mode, uploadId);
+  return storage.completeMultipartUpload(blobKey, uploadId, expectedParts);
 }
 
 export async function abortMultipartUpload(blobKey: string, uploadId: string): Promise<void> {
   assertSafeBlobKey(blobKey);
-  assertSafeUploadId(uploadId);
-  await getBlobStorage().abortMultipartUpload(blobKey, uploadId);
+  const storage = getBlobStorage();
+  assertSafeStorageUploadId(storage.mode, uploadId);
+  await storage.abortMultipartUpload(blobKey, uploadId);
 }
 
 export async function readLocalBlobRange(
