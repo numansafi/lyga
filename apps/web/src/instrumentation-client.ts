@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
-import { scrubE2eeUrl, scrubSentryEvent } from '@/lib/sentry-scrub';
+import { isThirdPartyInjectedError, scrubE2eeUrl, scrubSentryEvent } from '@/lib/sentry-scrub';
 
 const dsn =
   process.env.NEXT_PUBLIC_SENTRY_DSN ||
@@ -15,6 +15,9 @@ Sentry.init({
     /Could not establish connection\. Receiving end does not exist\./i,
   ],
   beforeSend(event) {
+    if (isThirdPartyInjectedError(event)) {
+      return null;
+    }
     return scrubSentryEvent(event);
   },
   beforeSendTransaction(event) {

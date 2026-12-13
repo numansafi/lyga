@@ -1591,3 +1591,82 @@
     background: #99f6e4;
   }
 }
+
+.faqGuides {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(15, 23, 22, 0.1);
+}
+
+.faqGuidesHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+
+.faqGuidesTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.faqGuidesHubs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.faqGuidesHubLink {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  text-decoration: none;
+}
+
+.faqGuidesGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.faqGuideLink {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background-color: #ffffff;
+  border: 1px solid rgba(15, 23, 22, 0.08);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-primary);
+  text-decoration: none;
+  transition:
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .faqGuidesHubLink:hover {
+    text-decoration: underline;
+  }
+
+  .faqGuideLink:hover {
+    border-color: rgba(17, 94, 89, 0.35);
+    color: var(--accent-primary);
+  }
+}
+
+@media (max-width: 640px) {
+  .faqGuidesGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .faqGuideLink {
+    min-height: 44px;
+  }
+}

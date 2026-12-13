@@ -21,3 +21,19 @@ export function parseAllowedPairQrUrl(rawText: string, currentOrigin: string): s
     return null;
   }
 }
+
+/**
+ * Replaces the `code` query parameter in an existing `/pair` URL while preserving
+ * its origin, path, and `#wmk=` fragment key.
+ */
+export function replacePairUrlCode(pairUrl: string, nextPairCode: string): string {
+  const nextCode = nextPairCode.trim();
+  if (!pairUrl || !nextCode) return pairUrl;
+  try {
+    const parsed = new URL(pairUrl);
+    parsed.searchParams.set('code', nextCode);
+    return parsed.toString();
+  } catch {
+    return pairUrl;
+  }
+}

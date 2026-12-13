@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scrubE2eeUrl, scrubSentryEvent } from './sentry-scrub.ts';
+import { isThirdPartyInjectedError, scrubE2eeUrl, scrubSentryEvent } from './sentry-scrub.ts';
 
 test('scrubE2eeUrl redacts #wmk, #key, #k and multi-param fragments while preserving path and query', () => {
   assert.equal(
@@ -125,4 +125,72 @@ test('scrubSentryEvent redacts passcode and dropKey from extra while preserving 
     'https://lyga.app/drop/tok_1234567890abcdef#key=[REDACTED_KEY]'
   );
   assert.equal(ev.extra?.safeCount, 3);
+});
+
+test('isThirdPartyInjectedError detects Deno/Obscura and extension-only stacktraces', () => {
+  assert.equal(
+    isThirdPartyInjectedError({
+      exception: {
+        values: [
+          {
+            stacktrace: {
+              frames: [
+                { filename: 'ext:core/01_core.js' },
+                { filename: '<script>' },
+                { filename: '<obscura:bootstrap>' },
+                { filename: '<script>' },
+              ],
+            },
+          },
+        ],
+      },
+    }),
+    true
+  );
+
+  assert.equal(
+    isThirdPartyInjectedError({
+      exception: {
+        values: [
+          {
+            stacktrace: {
+              frames: [{ filename: 'chrome-extension://abcdef/content.js' }],
+            },
+          },
+        ],
+      },
+    }),
+    true
+  );
+});
+
+test('isThirdPartyInjectedError keeps app errors, mixed stacks, and stackless events', () => {
+  assert.equal(
+    isThirdPartyInjectedError({
+      exception: {
+        values: [
+          {
+            stacktrace: {
+              frames: [
+                { filename: '<script>' },
+                { filename: 'https://uselyga.com/_next/static/chunks/app.js' },
+              ],
+            },
+          },
+        ],
+      },
+    }),
+    false
+  );
+
+  assert.equal(
+    isThirdPartyInjectedError({
+      exception: {
+        values: [{ stacktrace: { frames: [{ filename: '<script>' }] } }],
+      },
+    }),
+    false
+  );
+
+  assert.equal(isThirdPartyInjectedError({}), false);
 });

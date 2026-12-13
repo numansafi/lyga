@@ -195,6 +195,10 @@
     white-space: nowrap;
   }
 
+  .linkDesktopOnly {
+    display: none;
+  }
+
   .ctaButton {
     min-height: 44px;
     padding: 6px 13px;

@@ -6,6 +6,33 @@ export function scrubE2eeUrl(raw: string): string {
   return raw.replace(/([#&](?:wmk|key|k)=)[^&\s]*/gi, '$1[REDACTED_KEY]');
 }
 
+const INJECTED_FRAME_RE = /^(?:ext:|<obscura:|(?:chrome|moz|safari|safari-web|edge)-extension:\/\/)/i;
+const OPAQUE_SCRIPT_RE = /^(?:<script>|<anonymous>)$/i;
+
+/**
+ * Returns true when every stack frame belongs to a browser-injected runtime or
+ * extension (e.g. `ext:core/...`, `<obscura:bootstrap>`, `chrome-extension://`)
+ * with zero frames from the app itself.
+ */
+export function isThirdPartyInjectedError(event: {
+  exception?: { values?: Array<{ stacktrace?: { frames?: Array<{ filename?: string }> } }> };
+}): boolean {
+  const frames =
+    event.exception?.values?.flatMap((ex) => ex.stacktrace?.frames ?? []) ?? [];
+  if (frames.length === 0) return false;
+
+  let hasInjectedOrigin = false;
+  for (const frame of frames) {
+    const filename = frame.filename ?? '';
+    if (INJECTED_FRAME_RE.test(filename)) {
+      hasInjectedOrigin = true;
+    } else if (!OPAQUE_SCRIPT_RE.test(filename)) {
+      return false;
+    }
+  }
+  return hasInjectedOrigin;
+}
+
 export function scrubSentryEvent<
   T extends {
     message?: string;
