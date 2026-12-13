@@ -265,4 +265,39 @@ describe('mvp workspace-realtime', () => {
 
     handle.cleanup();
   });
+
+  it('invokes onSubscribed when channel reaches SUBSCRIBED so newly paired devices can notify peers', () => {
+    let statusCb: ((status: string) => void) | undefined;
+    let subscribedCount = 0;
+
+    const fakeChannel = {
+      on: () => fakeChannel,
+      subscribe: (cb: (status: string) => void) => {
+        statusCb = cb;
+        return fakeChannel;
+      },
+      send: async () => 'ok',
+    };
+
+    const fakeSupabase = {
+      channel: () => fakeChannel,
+      removeChannel: async () => 'ok',
+    };
+
+    const handle = subscribeWorkspaceRealtime({
+      supabase: fakeSupabase as never,
+      workspaceId: 'ws-pair-notify',
+      onRefresh: () => {},
+      onPollIntervalChange: () => {},
+      onSubscribed: () => {
+        subscribedCount += 1;
+      },
+    });
+
+    assert.equal(subscribedCount, 0);
+    statusCb?.('SUBSCRIBED');
+    assert.equal(subscribedCount, 1);
+
+    handle.cleanup();
+  });
 });

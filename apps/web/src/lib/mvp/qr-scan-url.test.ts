@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseAllowedPairQrUrl } from './qr-scan-url.ts';
+import { parseAllowedPairQrUrl, replacePairUrlCode } from './qr-scan-url.ts';
 
 describe('parseAllowedPairQrUrl', () => {
   const origin = 'https://lyga.app';
@@ -27,6 +27,23 @@ describe('parseAllowedPairQrUrl', () => {
     assert.equal(
       parseAllowedPairQrUrl('https://lyga.app/pair?code=123#wmk=abc&v=1', origin),
       '/pair?code=123#wmk=abc&v=1'
+    );
+  });
+});
+
+describe('replacePairUrlCode', () => {
+  it('updates the code query param while preserving origin, path, and #wmk fragment', () => {
+    assert.equal(
+      replacePairUrlCode('https://app.uselyga.com/pair?code=OLDCODE#wmk=secret_123', 'NEWCODE'),
+      'https://app.uselyga.com/pair?code=NEWCODE#wmk=secret_123'
+    );
+  });
+
+  it('returns empty string when pairUrl is empty or nextPairCode is blank', () => {
+    assert.equal(replacePairUrlCode('', 'NEWCODE'), '');
+    assert.equal(
+      replacePairUrlCode('https://app.uselyga.com/pair?code=OLDCODE#wmk=secret_123', '  '),
+      'https://app.uselyga.com/pair?code=OLDCODE#wmk=secret_123'
     );
   });
 });
