@@ -190,6 +190,17 @@ describe('blob-store facade guards and local delegation', () => {
     await assert.rejects(() => createMultipartPartUrls(key, uploadId, [10001]), /Invalid part number/);
     await assert.rejects(() => saveLocalMultipartPart(uploadId, 0, new Uint8Array([1])), /Invalid part number/);
     await assert.rejects(() => saveLocalMultipartPart('bad..id!', 1, new Uint8Array([1])), /Invalid upload ID/);
+    await assert.rejects(() => saveLocalMultipartPart('has/slash/id', 1, new Uint8Array([1])), /Invalid upload ID/);
+    await assert.rejects(() => listUploadedParts(key, 'has/slash/id'), /Invalid upload ID/);
+    await assert.rejects(() => completeMultipartUpload(key, '////////'), /Invalid upload ID/);
+    await assert.rejects(() => abortMultipartUpload(key, '././././'), /Invalid upload ID/);
+
+    // Accepts opaque R2/S3-style upload IDs (+, /, =, >256 chars) for presigned URLs
+    const r2UploadId = `${'ABm+CD/EF0123456789='.repeat(15)}==`;
+    assert.ok(r2UploadId.length > 256);
+    const r2PartUrls = await createMultipartPartUrls(key, r2UploadId, [1]);
+    assert.equal(r2PartUrls.urls.length, 1);
+    assert.ok(r2PartUrls.urls[0].url.includes(encodeURIComponent(r2UploadId)));
 
     const partUrls = await createMultipartPartUrls(key, uploadId, [1, { partNumber: 2, contentLength: 4 }]);
     assert.equal(partUrls.mode, 'local');
