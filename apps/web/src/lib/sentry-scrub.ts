@@ -33,6 +33,70 @@ export function isThirdPartyInjectedError(event: {
   return hasInjectedOrigin;
 }
 
+const SENSITIVE_SECRET_KEYS = new Set([
+  'passcode',
+  'urlsecret',
+  'dropkey',
+  'passcodewrappedkey',
+]);
+
+const SENSITIVE_HEADER_SUFFIX_RE = /(?:^|\.)(?:cookie|authorization|set[-_]cookie)$/i;
+
+function scrubAttributeRecord(obj: Record<string, unknown> | undefined): void {
+  if (!obj) return;
+  for (const key of Object.keys(obj)) {
+    const lower = key.toLowerCase();
+    if (SENSITIVE_HEADER_SUFFIX_RE.test(lower)) {
+      delete obj[key];
+      continue;
+    }
+    if (SENSITIVE_SECRET_KEYS.has(lower)) {
+      obj[key] = '[REDACTED_SECRET]';
+      continue;
+    }
+    const val = obj[key];
+    if (typeof val === 'string') {
+      obj[key] = scrubE2eeUrl(val);
+    } else if (Array.isArray(val)) {
+      obj[key] = val.map((item) => (typeof item === 'string' ? scrubE2eeUrl(item) : item));
+    } else if (val && typeof val === 'object' && 'value' in val) {
+      const attrObj = val as { value: unknown };
+      if (typeof attrObj.value === 'string') {
+        attrObj.value = scrubE2eeUrl(attrObj.value);
+      } else if (Array.isArray(attrObj.value)) {
+        attrObj.value = attrObj.value.map((item) =>
+          typeof item === 'string' ? scrubE2eeUrl(item) : item
+        );
+      }
+    }
+  }
+}
+
+export function scrubSentrySpan<
+  T extends {
+    name?: string;
+    description?: string;
+    attributes?: Record<string, unknown>;
+    data?: Record<string, unknown>;
+    links?: Array<{ attributes?: Record<string, unknown> }>;
+  },
+>(span: T): T {
+  if (typeof span.name === 'string') {
+    span.name = scrubE2eeUrl(span.name);
+  }
+  if (typeof span.description === 'string') {
+    span.description = scrubE2eeUrl(span.description);
+  }
+  scrubAttributeRecord(span.attributes);
+  scrubAttributeRecord(span.data);
+  if (Array.isArray(span.links)) {
+    for (const link of span.links) {
+      scrubAttributeRecord(link.attributes);
+    }
+  }
+  return span;
+}
+
 export function scrubSentryEvent<
   T extends {
     message?: string;
@@ -44,22 +108,6 @@ export function scrubSentryEvent<
     spans?: Array<{ description?: string; data?: Record<string, unknown> }>;
   },
 >(event: T): T {
-  const redactSensitiveKeys = (obj: Record<string, unknown> | undefined) => {
-    if (!obj) return;
-    for (const key of Object.keys(obj)) {
-      const lower = key.toLowerCase();
-      if (
-        lower === 'passcode' ||
-        lower === 'urlsecret' ||
-        lower === 'dropkey' ||
-        lower === 'passcodewrappedkey'
-      ) {
-        obj[key] = '[REDACTED_SECRET]';
-      } else if (typeof obj[key] === 'string') {
-        obj[key] = scrubE2eeUrl(obj[key]);
-      }
-    }
-  };
   if (typeof event.message === 'string') {
     event.message = scrubE2eeUrl(event.message);
   }
@@ -77,7 +125,7 @@ export function scrubSentryEvent<
     event.request.url = scrubE2eeUrl(event.request.url);
   }
   if (event.extra) {
-    redactSensitiveKeys(event.extra);
+    scrubAttributeRecord(event.extra);
   }
   if (event.request?.headers) {
     for (const headerKey of Object.keys(event.request.headers)) {

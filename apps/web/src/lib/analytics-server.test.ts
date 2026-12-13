@@ -34,6 +34,7 @@ test('captureServerEvent posts event payload and swallows network errors', async
       distinctId: 'user-123',
       event: 'pro_upgraded',
       properties: { source: 'stripe_webhook' },
+      personProperties: { plan: 'pro' },
       fetchImpl: async (input, init) => {
         capturedUrl = String(input);
         capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -44,6 +45,9 @@ test('captureServerEvent posts event payload and swallows network errors', async
     assert.equal(capturedBody?.['api_key'], 'phc_test_key');
     assert.equal(capturedBody?.['event'], 'pro_upgraded');
     assert.equal(capturedBody?.['distinct_id'], 'user-123');
+    assert.deepEqual((capturedBody?.['properties'] as Record<string, unknown>)?.['$set'], {
+      plan: 'pro',
+    });
 
     await captureServerEvent({
       distinctId: 'user-123',

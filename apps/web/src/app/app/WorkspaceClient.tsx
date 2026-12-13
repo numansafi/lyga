@@ -48,6 +48,7 @@ import {
   type DeviceLimitState,
   type WorkspaceDeviceSummary,
 } from '@/lib/mvp/useWorkspaceSync';
+import type { WorkspaceBroadcastInput } from '@/lib/mvp/workspace-realtime';
 import type { InitialWorkspacePayload } from '@/lib/mvp/workspace-snapshot';
 import { WorkspaceStoreProvider } from '@/lib/mvp/workspace-client-store';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
@@ -218,8 +219,11 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     setUpgradeContext(ctx);
     setUpgradeModalOpen(true);
   }, []);
-  const notifyPeersRef = useRef<() => void>(() => {});
-  const notifyPeersStable = useCallback(() => notifyPeersRef.current(), []);
+  const notifyPeersRef = useRef<(event?: WorkspaceBroadcastInput) => void>(() => {});
+  const notifyDropLinksPeers = useCallback(
+    () => notifyPeersRef.current({ op: 'drop_links' }),
+    []
+  );
   const {
     dropLinks,
     setDropLinks,
@@ -241,7 +245,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     openProUpgrade,
     setErrorMsg,
     setInfoMsg,
-    notifyPeers: notifyPeersStable,
+    notifyPeers: notifyDropLinksPeers,
   });
   const [allSearchOpen, setAllSearchOpen] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
@@ -303,7 +307,14 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
 
   const inFlightDeleteIdsRef = useRef<Set<string>>(new Set());
 
-  const { loadWorkspace, notifyPeers, markLocalMutation, isSyncing } = useWorkspaceSync({
+  const {
+    loadWorkspace,
+    notifyPeers,
+    markLocalMutation,
+    isSyncing,
+    realtimeStatus,
+    approvalSignal,
+  } = useWorkspaceSync({
     router,
     workspaceId,
     initialPayload,
@@ -332,9 +343,11 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
   const identifiedUserRef = useRef<string | null>(null);
   useEffect(() => {
     const uid = workspace?.user_id;
-    if (!uid || identifiedUserRef.current === uid) return;
-    identifiedUserRef.current = uid;
-    identifyUser(uid, { plan: workspace?.plan ?? 'free' });
+    const plan = workspace?.plan ?? 'free';
+    const key = uid ? `${uid}:${plan}` : null;
+    if (!uid || !key || identifiedUserRef.current === key) return;
+    identifiedUserRef.current = key;
+    identifyUser(uid, { plan });
   }, [workspace?.user_id, workspace?.plan]);
 
   useEffect(() => {
@@ -749,7 +762,6 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
     const billing = params.get('billing');
     const sessionId = params.get('session_id');
     if (billing === 'success') {
-      trackEvent('pro_upgraded');
       setInfoMsg(
         `Welcome to Lyga Pro! ${PLANS.pro.maxFileLabel} uploads and ${PLANS.pro.maxStorageLabel} vault are now active.`
       );
@@ -1479,7 +1491,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         setDropLinks((curr) =>
           curr.map((d) => (d.id === dropLink.id ? dropLink : d))
         );
-        notifyPeers();
+        notifyPeers({ op: 'drop_links' });
       },
       onRevokeDropLink,
       onRequirePro: (ctx?: UpgradeContext) => {
@@ -1803,6 +1815,7 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
             setRecoveryDraft={setRecoveryDraft}
             unlockingKey={unlockingKey}
             onUnlockWithLink={handleUnlockWithLink}
+            onApprovalRequested={() => notifyPeers({ op: 'approval' })}
             onUnlocked={async (source) => {
               if (source === 'device') {
                 setNeedsPasswordSync(true);
@@ -1822,6 +1835,8 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
         ) : workspace ? (
           <WorkspaceKeySetupAndApproveBanners
             workspace={workspace}
+            realtimeStatus={realtimeStatus}
+            approvalSignal={approvalSignal}
             needsPasswordSync={needsPasswordSync}
             onDismissPasswordSync={() => setNeedsPasswordSync(false)}
             setErrorMsg={setErrorMsg}
@@ -1914,13 +1929,13 @@ export function WorkspaceClient({ initialPayload = null }: WorkspaceClientProps)
           if (shareAlbumTarget) {
             setSelectedIds([]);
           }
-          notifyPeers();
+          notifyPeers({ op: 'drop_links' });
         }}
         onDropLinkUpdated={(dropLink) => {
           setDropLinks((curr) =>
             curr.map((d) => (d.id === dropLink.id ? dropLink : d))
           );
-          notifyPeers();
+          notifyPeers({ op: 'drop_links' });
         }}
         onRevokeDropLink={onRevokeDropLink}
         onRequireProDropLink={(proReason) => {

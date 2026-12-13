@@ -71,11 +71,47 @@
 |---|---|---|---|
 | Direct | Plain words, short sentences | Hype or buzzwords | "Open Lyga on your PC, scan the QR code, and drop the file." |
 | Practical | Focuses on speed and file fidelity | Abstract security lectures | "Your 4K video arrives at full resolution, untouched." |
-| Calm | Honest about limits and tradeoffs | Sales pressure | "Free files expire after 7 days. Upgrade to Pro to keep up to 100 GB." |
+| Calm | Honest about limits and tradeoffs | Sales pressure | "Free files expire after 3 days. Upgrade to Pro to keep up to 100 GB." |
 
 ## Goals
 **Business goal:** Convert cross-device users from free QR transfers into paid Pro subscriptions (£5/mo Founder Rate or £45/yr) on the live workspace (`app.uselyga.com`).
 **Conversion action:** Interactive `/try` demo engagement and `/login` QR pairing → first file transfer → Pro upgrade via Stripe checkout.
+
+## Messaging & Copy Kit
+
+Use these canonical lines across social profiles, directories, and launches so brand voice and product facts stay consistent. For SEO/AI directories, vary the opening sentence using the channel variants below instead of copy-pasting the exact same block everywhere.
+
+### Canonical Links & Facts
+- **Website:** `https://uselyga.com`
+- **Interactive Demo:** `https://uselyga.com/try`
+- **Web App:** `https://app.uselyga.com`
+- **Pricing:** Free (£0/mo, 1 GB, 250 MB/file, 3-day expiry, 2 devices) · Pro (£5/mo Founder Rate or £8/mo Standard / £45/yr, 100 GB, 5 GB/file, persistent, 5 devices)
+- **Security:** Client-side AES-256-GCM encryption; Workspace Master Key stays in the `#wmk=` URL fragment and local browser storage—never sent to the server.
+
+### Taglines
+- **Primary / Product Hunt (37 chars):** `DM yourself 4K videos, links & files`
+- **Brand Motto (29 chars):** `DM yourself the important stuff.`
+- **Pain-First (57 chars):** `Send full-res 4K videos & files from phone to PC, E2EE`
+
+### Descriptions by Length
+- **Ultra-short (~60 chars):** `Encrypted phone-to-PC feed for 4K videos, links & files.`
+- **Meta / Bio (~150 chars):** `Move full-resolution 4K videos, RAW photos, links, and files between your phone and computer in any browser. No desktop install, no compression.`
+- **Standard Blurb (Product Hunt / Directories, ~455 chars):**
+  > Lyga is a private, encrypted feed for moving 4K videos, photos, links, and files between your phone and computer. Open it in any browser, scan a QR code, and drop what you need — no desktop app to install and no quality compression. Unlike local-only tools, transfers work across any network even if your laptop is asleep, and your encryption key never leaves your devices. Free to start; Pro adds 5 GB files, permanent storage, folder auto-save, HEIC-to-JPG, and share links.
+
+### Social Media Bios
+- **X / Twitter:** `DM yourself 4K videos, RAW photos, links & files between phone and PC. Zero desktop install, no compression, end-to-end encrypted in your browser. Try it: uselyga.com/try`
+- **LinkedIn:** `Lyga is a browser-based, end-to-end encrypted feed for moving full-resolution 4K videos, photos, links, and files between your phone and computer—without desktop installs or quality loss.`
+- **TikTok / YouTube / Instagram:** `Send full-res 4K videos & files from iPhone to Windows/Mac in any browser. No app install. No compression. 👇 uselyga.com/try`
+- **GitHub:** `Browser-first, end-to-end encrypted cross-device feed for full-resolution media, links, code, and files.`
+
+### Directory & Community Variants
+- **SaaS / Alternative Directories (AlternativeTo, SaaSHub):**
+  > A browser-based alternative to AirDrop, LocalSend, and messaging yourself on WhatsApp. Pair any phone and computer with a QR code—no desktop install, no 25 MB caps or media compression, and transfers work across any network even when your PC is asleep.
+- **Technical / Developer Communities (Hacker News `Show HN`, Dev directories):**
+  > Browser-first cross-device encrypted feed. Files and messages are encrypted client-side with AES-256-GCM before 16 MiB parallel multipart upload; the Workspace Master Key stays in the `#wmk=` URL fragment and local storage so the server never sees plaintext or keys.
+- **Founder Story Opener (Product Hunt / Reddit):**
+  > I built Lyga because I struggled with moving files, videos, and photos between my own devices without jumping through hoops—WhatsApp compresses 4K video, email caps at 25 MB, and local-only tools break across different networks or when my PC is asleep.
 
 ## Learnings
 *(Empty for now. Add findings from the 48-hour validation test and early user feedback here.)*

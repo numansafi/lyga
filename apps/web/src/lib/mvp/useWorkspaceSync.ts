@@ -37,6 +37,7 @@ import {
   type WorkspaceBroadcastEvent,
   type WorkspaceBroadcastInput,
   type WorkspaceRealtimeHandle,
+  type WorkspaceRealtimeStatus,
 } from '@/lib/mvp/workspace-realtime';
 import type { InitialWorkspacePayload } from '@/lib/mvp/workspace-snapshot';
 import {
@@ -132,6 +133,8 @@ export function useWorkspaceSync({
   } | null>(null);
   const didInitMountRef = useRef(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [realtimeStatus, setRealtimeStatus] = useState<WorkspaceRealtimeStatus>('connecting');
+  const [approvalSignal, setApprovalSignal] = useState(0);
   const syncIndicatorTimerRef = useRef<number | null>(null);
   const activeIndicatorLoadsRef = useRef(0);
 
@@ -312,7 +315,6 @@ export function useWorkspaceSync({
 
             if (res.status === 304) {
               consecutiveBackgroundFailuresRef.current = 0;
-              onWorkspaceHydratedRef.current?.();
               return;
             }
 
@@ -453,29 +455,36 @@ export function useWorkspaceSync({
   useEffect(() => {
     if (!workspaceId) return;
     let disposed = false;
-    let pollMs = 20000;
+    let pollMs = 30000;
     let pollTimer: number | null = null;
     let lastRefreshAt = 0;
 
-    const refreshIfVisible = (showSyncIndicator = false) => {
+    const refreshIfVisible = (showSyncIndicator = false, minCooldownMs = 400) => {
       if (disposed || document.visibilityState !== 'visible') return;
       const now = Date.now();
-      if (now - lastRefreshAt < 400) return;
+      if (now - lastRefreshAt < minCooldownMs) return;
       lastRefreshAt = now;
       void loadWorkspace({ background: true, showSyncIndicator });
     };
 
     const handleWakeRefresh = () => {
-      refreshIfVisible(true);
+      const subscribed = realtimeHandleRef.current?.isSubscribed() ?? false;
+      refreshIfVisible(true, subscribed ? 30_000 : 5_000);
+    };
+
+    const handleWindowFocus = () => {
+      if (realtimeHandleRef.current?.isSubscribed()) return;
+      refreshIfVisible(false, 1_000);
     };
 
     const handlePollRefresh = () => {
-      refreshIfVisible(false);
+      refreshIfVisible(false, 400);
     };
 
     const handlePageShow = (e: PageTransitionEvent) => {
       if (e.persisted || document.visibilityState === 'visible') {
-        refreshIfVisible(true);
+        const subscribed = realtimeHandleRef.current?.isSubscribed() ?? false;
+        refreshIfVisible(true, subscribed ? 30_000 : 5_000);
       }
     };
 
@@ -491,6 +500,14 @@ export function useWorkspaceSync({
 
     const handleRealtimeEvent = async (event?: WorkspaceBroadcastEvent) => {
       if (disposed) return;
+      if (event?.op === 'approval') {
+        setApprovalSignal((n) => n + 1);
+        return;
+      }
+      if (event?.op === 'drop_links') {
+        onWorkspaceHydratedRef.current?.();
+        return;
+      }
       if (event?.op === 'delete' && event.ids.length > 0) {
         mutationEpochRef.current += 1;
         for (const id of event.ids) {
@@ -522,9 +539,9 @@ export function useWorkspaceSync({
       void loadWorkspace({ background: true });
     };
 
-    // 20s poll fallback; relaxes to 120s once Supabase Realtime is SUBSCRIBED,
-    // or tightens to 10s if Realtime fails / WebSocket is unavailable
-    setPollInterval(20000);
+    // 30s initial poll fallback; relaxes to 5 min once Supabase Realtime is SUBSCRIBED,
+    // or tightens to 20s if Realtime fails / WebSocket is unavailable
+    setPollInterval(30000);
 
     const realtimeHandle = subscribeWorkspaceRealtime({
       supabase: getSupabaseBrowser(),
@@ -533,6 +550,11 @@ export function useWorkspaceSync({
         void handleRealtimeEvent(event);
       },
       onPollIntervalChange: setPollInterval,
+      onStatusChange: (status) => {
+        if (!disposed) {
+          setRealtimeStatus(status);
+        }
+      },
       onSubscribed: () => {
         try {
           if (window.sessionStorage.getItem('lyga:notify-peer-paired') === workspaceId) {
@@ -547,7 +569,7 @@ export function useWorkspaceSync({
     realtimeHandleRef.current = realtimeHandle;
 
     document.addEventListener('visibilitychange', handleWakeRefresh);
-    window.addEventListener('focus', handleWakeRefresh);
+    window.addEventListener('focus', handleWindowFocus);
     window.addEventListener('online', handleWakeRefresh);
     window.addEventListener('pageshow', handlePageShow);
 
@@ -565,7 +587,7 @@ export function useWorkspaceSync({
       activeIndicatorLoadsRef.current = 0;
       setIsSyncing(false);
       document.removeEventListener('visibilitychange', handleWakeRefresh);
-      window.removeEventListener('focus', handleWakeRefresh);
+      window.removeEventListener('focus', handleWindowFocus);
       window.removeEventListener('online', handleWakeRefresh);
       window.removeEventListener('pageshow', handlePageShow);
     };
@@ -583,5 +605,5 @@ export function useWorkspaceSync({
     realtimeHandleRef.current?.notify(event);
   }, []);
 
-  return { loadWorkspace, notifyPeers, markLocalMutation, isSyncing };
+  return { loadWorkspace, notifyPeers, markLocalMutation, isSyncing, realtimeStatus, approvalSignal };
 }

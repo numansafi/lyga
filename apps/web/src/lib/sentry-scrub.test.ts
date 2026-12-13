@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isThirdPartyInjectedError, scrubE2eeUrl, scrubSentryEvent } from './sentry-scrub.ts';
+import {
+  isThirdPartyInjectedError,
+  scrubE2eeUrl,
+  scrubSentryEvent,
+  scrubSentrySpan,
+} from './sentry-scrub.ts';
 
 test('scrubE2eeUrl redacts #wmk, #key, #k and multi-param fragments while preserving path and query', () => {
   assert.equal(
@@ -193,4 +198,44 @@ test('isThirdPartyInjectedError keeps app errors, mixed stacks, and stackless ev
   );
 
   assert.equal(isThirdPartyInjectedError({}), false);
+});
+
+test('scrubSentrySpan redacts E2EE fragments, sensitive headers, and secret attributes on streamed spans', () => {
+  const span = scrubSentrySpan({
+    trace_id: 'trace-1',
+    span_id: 'span-1',
+    name: 'GET https://lyga.app/pair?code=XYZ#wmk=streamSecret',
+    start_timestamp: 1000,
+    status: 'ok' as const,
+    is_segment: true,
+    attributes: {
+      'url.full': 'https://lyga.app/drop/tok_123#key=dropSecret',
+      'http.url': { value: 'https://lyga.app/app#k=wrappedSecret' },
+      'http.request.header.cookie': 'lyga_ws=abc',
+      'http.request.header.authorization': 'Bearer xyz',
+      'http.response.header.set_cookie': 'lyga_auth=def',
+      passcode: '123456',
+      dropKey: 'rawDropKey',
+      redirects: ['https://lyga.app/pair#wmk=arrSecret', 'https://lyga.app/app'],
+      'http.method': 'GET',
+      'http.status_code': 200,
+    } as Record<string, unknown>,
+  });
+
+  assert.equal(span.name, 'GET https://lyga.app/pair?code=XYZ#wmk=[REDACTED_KEY]');
+  assert.equal(span.attributes['url.full'], 'https://lyga.app/drop/tok_123#key=[REDACTED_KEY]');
+  assert.deepEqual(span.attributes['http.url'], {
+    value: 'https://lyga.app/app#k=[REDACTED_KEY]',
+  });
+  assert.equal(span.attributes['http.request.header.cookie'], undefined);
+  assert.equal(span.attributes['http.request.header.authorization'], undefined);
+  assert.equal(span.attributes['http.response.header.set_cookie'], undefined);
+  assert.equal(span.attributes.passcode, '[REDACTED_SECRET]');
+  assert.equal(span.attributes.dropKey, '[REDACTED_SECRET]');
+  assert.deepEqual(span.attributes.redirects, [
+    'https://lyga.app/pair#wmk=[REDACTED_KEY]',
+    'https://lyga.app/app',
+  ]);
+  assert.equal(span.attributes['http.method'], 'GET');
+  assert.equal(span.attributes['http.status_code'], 200);
 });

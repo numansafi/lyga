@@ -2,11 +2,17 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import type { FeedItemRecord } from './constants.ts';
 
 export const MAX_BROADCAST_ITEM_BYTES = 32_768;
+export const REALTIME_CONNECTED_POLL_MS = 300_000;
+export const REALTIME_DISCONNECTED_POLL_MS = 20_000;
 const MAX_BROADCAST_DELETE_IDS = 200;
 const VALID_FEED_ITEM_KINDS = new Set(['text', 'link', 'code', 'media', 'file']);
 
+export type WorkspaceRealtimeStatus = 'connecting' | 'connected' | 'disconnected' | 'unavailable';
+
 export type WorkspaceBroadcastInput =
   | { op: 'refresh' }
+  | { op: 'approval' }
+  | { op: 'drop_links' }
   | { op: 'delete'; ids: string[] }
   | { op: 'upsert'; item: FeedItemRecord };
 
@@ -24,6 +30,7 @@ interface SubscribeWorkspaceRealtimeOptions {
   onRefresh: (event?: WorkspaceBroadcastEvent) => void;
   onPollIntervalChange: (ms: number) => void;
   onSubscribed?: () => void;
+  onStatusChange?: (status: WorkspaceRealtimeStatus) => void;
 }
 
 function isValidFeedItemRecord(value: unknown): value is FeedItemRecord {
@@ -56,6 +63,12 @@ export function buildWorkspaceBroadcastPayload(
   const ts = Date.now();
   if (!input || input.op === 'refresh') {
     return { ts, op: 'refresh' };
+  }
+  if (input.op === 'approval') {
+    return { ts, op: 'approval' };
+  }
+  if (input.op === 'drop_links') {
+    return { ts, op: 'drop_links' };
   }
   if (input.op === 'delete') {
     const ids = input.ids.filter((id) => typeof id === 'string' && id.length > 0);
@@ -96,6 +109,13 @@ export function parseWorkspaceBroadcastEvent(raw: unknown): WorkspaceBroadcastEv
       : envelope;
   const ts = typeof payload.ts === 'number' && Number.isFinite(payload.ts) ? payload.ts : fallbackTs;
 
+  if (payload.op === 'approval') {
+    return { ts, op: 'approval' };
+  }
+  if (payload.op === 'drop_links') {
+    return { ts, op: 'drop_links' };
+  }
+
   if (payload.op === 'delete' && Array.isArray(payload.ids)) {
     const ids = payload.ids.filter(
       (id): id is string => typeof id === 'string' && id.length > 0
@@ -123,13 +143,18 @@ export function subscribeWorkspaceRealtime({
   onRefresh,
   onPollIntervalChange,
   onSubscribed,
+  onStatusChange,
 }: SubscribeWorkspaceRealtimeOptions): WorkspaceRealtimeHandle {
   let disposed = false;
   let subscribed = false;
   let hadDisconnect = false;
   let channel: RealtimeChannel | null = null;
 
-  if (supabase) {
+  if (!supabase) {
+    onStatusChange?.('unavailable');
+    onPollIntervalChange(REALTIME_DISCONNECTED_POLL_MS);
+  } else {
+    onStatusChange?.('connecting');
     let candidate: RealtimeChannel | null = null;
     try {
       candidate = supabase
@@ -146,7 +171,8 @@ export function subscribeWorkspaceRealtime({
         if (disposed) return;
         if (status === 'SUBSCRIBED') {
           subscribed = true;
-          onPollIntervalChange(120000);
+          onStatusChange?.('connected');
+          onPollIntervalChange(REALTIME_CONNECTED_POLL_MS);
           onSubscribed?.();
           if (hadDisconnect) {
             hadDisconnect = false;
@@ -155,7 +181,8 @@ export function subscribeWorkspaceRealtime({
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           subscribed = false;
           hadDisconnect = true;
-          onPollIntervalChange(10000);
+          onStatusChange?.('disconnected');
+          onPollIntervalChange(REALTIME_DISCONNECTED_POLL_MS);
         }
       });
 
@@ -167,7 +194,8 @@ export function subscribeWorkspaceRealtime({
       if (candidate) {
         void Promise.resolve(supabase.removeChannel(candidate)).catch(() => undefined);
       }
-      onPollIntervalChange(10000);
+      onStatusChange?.('disconnected');
+      onPollIntervalChange(REALTIME_DISCONNECTED_POLL_MS);
     }
   }
 

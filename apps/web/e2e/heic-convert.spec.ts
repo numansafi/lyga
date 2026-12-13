@@ -137,7 +137,7 @@ test.describe('1-click HEIC to JPG Pro feature', () => {
     await expect(
       page.getByText('Convert iPhone HEIC photos to universal JPG in one click with Lyga Pro.')
     ).toBeVisible();
-    await expect(page.getByText('1-click HEIC → JPG photo conversion')).toBeVisible();
+    await expect(page.getByText('HEIC → JPG & Share albums')).toBeVisible();
 
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(previewDialog).toHaveCount(0);
