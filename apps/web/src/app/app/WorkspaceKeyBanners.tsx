@@ -16,6 +16,7 @@ import {
 import { workspaceFetch } from '@/lib/mvp/client-auth';
 import { getWorkspaceKey, saveWorkspaceKey } from '@/lib/mvp/key-store';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
+import type { WorkspaceRealtimeStatus } from '@/lib/mvp/workspace-realtime';
 import styles from './Workspace.module.css';
 
 async function verifyAndWrapWithAccountPassword(
@@ -58,6 +59,7 @@ interface UnlockBannerProps {
   unlockingKey: boolean;
   onUnlockWithLink: (e: FormEvent) => Promise<void>;
   onUnlocked: (source?: UnlockSource) => Promise<void>;
+  onApprovalRequested?: () => void;
   setErrorMsg: (msg: string | null) => void;
   setInfoMsg: (msg: string | null) => void;
 }
@@ -70,6 +72,7 @@ export function WorkspaceKeyUnlockBanner({
   unlockingKey,
   onUnlockWithLink,
   onUnlocked,
+  onApprovalRequested,
   setErrorMsg,
   setInfoMsg,
 }: UnlockBannerProps) {
@@ -199,6 +202,7 @@ export function WorkspaceKeyUnlockBanner({
       const data = (await res.json()) as { id: string };
       approvalPrivateKeyRef.current = privateKey;
       setApprovalState({ id: data.id, code: verificationCode });
+      onApprovalRequested?.();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to request device approval.');
     } finally {
@@ -423,6 +427,8 @@ export function WorkspaceKeyUnlockBanner({
 
 interface SetupAndApproveProps {
   workspace: WorkspaceRecord;
+  realtimeStatus: WorkspaceRealtimeStatus;
+  approvalSignal: number;
   needsPasswordSync?: boolean;
   onDismissPasswordSync?: () => void;
   setErrorMsg: (msg: string | null) => void;
@@ -431,6 +437,8 @@ interface SetupAndApproveProps {
 
 export function WorkspaceKeySetupAndApproveBanners({
   workspace,
+  realtimeStatus,
+  approvalSignal,
   needsPasswordSync = false,
   onDismissPasswordSync,
   setErrorMsg,
@@ -442,8 +450,11 @@ export function WorkspaceKeySetupAndApproveBanners({
   const [syncPassword, setSyncPassword] = useState('');
   const [syncingPassword, setSyncingPassword] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const lastFetchedAtRef = useRef(0);
+  const prevRealtimeStatusRef = useRef<WorkspaceRealtimeStatus>(realtimeStatus);
 
   const fetchPendingApprovals = useCallback(async () => {
+    lastFetchedAtRef.current = Date.now();
     try {
       const res = await workspaceFetch('/api/mvp/device-approve', { cache: 'no-store' });
       if (!res.ok) return;
@@ -456,22 +467,47 @@ export function WorkspaceKeySetupAndApproveBanners({
 
   useEffect(() => {
     void fetchPendingApprovals();
-    const timer = window.setInterval(() => {
-      if (!document.hidden) {
-        void fetchPendingApprovals();
-      }
-    }, 5000);
     const onVisibility = () => {
-      if (!document.hidden) {
+      if (!document.hidden && Date.now() - lastFetchedAtRef.current >= 60_000) {
         void fetchPendingApprovals();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [fetchPendingApprovals]);
+
+  useEffect(() => {
+    const prev = prevRealtimeStatusRef.current;
+    prevRealtimeStatusRef.current = realtimeStatus;
+    if (realtimeStatus === 'connected' && prev !== 'connected') {
+      void fetchPendingApprovals();
+    }
+  }, [realtimeStatus, fetchPendingApprovals]);
+
+  useEffect(() => {
+    if (approvalSignal > 0) {
+      void fetchPendingApprovals();
+    }
+  }, [approvalSignal, fetchPendingApprovals]);
+
+  // Only fall back to periodic polling when Supabase Realtime is unavailable or disconnected
+  // (e.g., local mode or blocked WebSockets). When Realtime is connected, approval requests
+  // arrive instantly via `{ op: 'approval' }` broadcast with zero idle polling.
+  useEffect(() => {
+    if (realtimeStatus !== 'unavailable' && realtimeStatus !== 'disconnected') {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        void fetchPendingApprovals();
+      }
+    }, 5000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [realtimeStatus, fetchPendingApprovals]);
 
   const handleApproveDevice = async (req: PendingApprovalItem) => {
     setApprovingId(req.id);

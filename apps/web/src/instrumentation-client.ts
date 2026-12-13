@@ -1,5 +1,10 @@
 import * as Sentry from '@sentry/nextjs';
-import { isThirdPartyInjectedError, scrubE2eeUrl, scrubSentryEvent } from '@/lib/sentry-scrub';
+import {
+  isThirdPartyInjectedError,
+  scrubE2eeUrl,
+  scrubSentryEvent,
+  scrubSentrySpan,
+} from '@/lib/sentry-scrub';
 
 const dsn =
   process.env.NEXT_PUBLIC_SENTRY_DSN ||
@@ -20,8 +25,8 @@ Sentry.init({
     }
     return scrubSentryEvent(event);
   },
-  beforeSendTransaction(event) {
-    return scrubSentryEvent(event);
+  beforeSendSpan(span) {
+    return scrubSentrySpan(span);
   },
   beforeBreadcrumb(breadcrumb) {
     if (typeof breadcrumb.message === 'string') {

@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
-import { scrubSentryEvent } from '@/lib/sentry-scrub';
+import { scrubSentryEvent, scrubSentrySpan } from '@/lib/sentry-scrub';
 
 const dsn =
   process.env.SENTRY_DSN ||
@@ -14,7 +14,7 @@ Sentry.init({
   beforeSend(event) {
     return scrubSentryEvent(event);
   },
-  beforeSendTransaction(event) {
-    return scrubSentryEvent(event);
+  beforeSendSpan(span) {
+    return scrubSentrySpan(span);
   },
 });

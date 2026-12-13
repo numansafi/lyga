@@ -19,11 +19,13 @@ async function loadPostHog(): Promise<PostHogClient | null> {
         if (!initialized) {
           ph.init(key, {
             api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://eu.i.posthog.com',
+            ui_host: 'https://eu.posthog.com',
             capture_pageview: false,
             capture_pageleave: false,
             autocapture: false,
             disable_session_recording: true,
-            persistence: 'localStorage',
+            persistence: 'localStorage+cookie',
+            cross_subdomain_cookie: true,
             sanitize_properties: (properties) => {
               const next = { ...properties };
               for (const propKey of ['$current_url', '$referrer', '$initial_current_url']) {
@@ -35,6 +37,14 @@ async function loadPostHog(): Promise<PostHogClient | null> {
               return next;
             },
           });
+          const internalParam = new URLSearchParams(window.location.search).get('lyga_internal');
+          if (internalParam === '1') {
+            ph.register({ $internal_or_test_user: true });
+            ph.setPersonProperties({ $internal_or_test_user: true });
+          } else if (internalParam === '0') {
+            ph.unregister('$internal_or_test_user');
+            ph.setPersonProperties({ $internal_or_test_user: false });
+          }
           initialized = true;
         }
         return ph;

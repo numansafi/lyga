@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import type Stripe from 'stripe';
 import {
   findWorkspaceByStripeCustomerId,
+  getWorkspaceOwnerUserId,
   setWorkspacePlan,
 } from '@/lib/mvp/workspace-store';
 import { getStripeClient } from '@/lib/stripe';
@@ -63,11 +64,16 @@ export async function POST(req: Request) {
           stripeSubscriptionId: subscriptionId,
           subscriptionStatus: 'active',
         });
-        void captureServerEvent({
-          distinctId: session.metadata?.userId ?? workspaceId,
-          event: 'pro_upgraded',
-          properties: { source: 'stripe_webhook', $host: 'app.uselyga.com' },
-        });
+        const ownerUserId =
+          session.metadata?.userId ?? (await getWorkspaceOwnerUserId(workspaceId)) ?? workspaceId;
+        after(() =>
+          captureServerEvent({
+            distinctId: ownerUserId,
+            event: 'pro_upgraded',
+            properties: { source: 'stripe_webhook', $host: 'app.uselyga.com' },
+            personProperties: { plan: 'pro' },
+          })
+        );
       }
       break;
     }
@@ -97,11 +103,19 @@ export async function POST(req: Request) {
           currentPeriodEnd: getPeriodEndIso(sub),
         });
         if (event.type === 'customer.subscription.deleted') {
-          void captureServerEvent({
-            distinctId: matchedWs?.user_id ?? workspaceId,
-            event: 'pro_cancelled',
-            properties: { source: 'stripe_webhook', $host: 'app.uselyga.com' },
-          });
+          const ownerUserId =
+            sub.metadata?.userId ??
+            matchedWs?.user_id ??
+            (await getWorkspaceOwnerUserId(workspaceId)) ??
+            workspaceId;
+          after(() =>
+            captureServerEvent({
+              distinctId: ownerUserId,
+              event: 'pro_cancelled',
+              properties: { source: 'stripe_webhook', $host: 'app.uselyga.com' },
+              personProperties: { plan: 'free' },
+            })
+          );
         }
       }
       break;
