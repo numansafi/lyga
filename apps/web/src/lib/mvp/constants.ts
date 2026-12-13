@@ -3,7 +3,7 @@ import { PLANS } from '../pricingplan.ts';
 export const FREE_MAX_FILE_BYTES = PLANS.free.maxFileBytes;
 export const FREE_MAX_STORAGE_BYTES = PLANS.free.maxStorageBytes;
 export const FREE_MAX_DEVICES = PLANS.free.maxDevices;
-export const MULTIPART_PART_PLAIN_BYTES = 16 * 1024 * 1024; // 16 MiB per frame/part (format v2)
+export const MULTIPART_PART_PLAIN_BYTES = 8 * 1024 * 1024; // 8 MiB per frame/part (format v2)
 export const MULTIPART_FRAME_OVERHEAD_BYTES = 4 + 12 + 16; // 4B len + 12B IV + 16B GCM tag
 export const MULTIPART_PART_WIRE_BYTES = MULTIPART_PART_PLAIN_BYTES + MULTIPART_FRAME_OVERHEAD_BYTES;
 export const MULTIPART_THRESHOLD_BYTES = MULTIPART_PART_PLAIN_BYTES;

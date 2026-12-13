@@ -105,7 +105,7 @@ export interface WorkspaceStreamSlice {
 export interface ComposerUploadStatus {
   fileName: string;
   sizeBytes: number;
-  stage: 'Preparing' | 'Encrypting' | 'Uploading' | 'Saving';
+  stage: 'Preparing' | 'Encrypting' | 'Uploading' | 'Paused' | 'Saving';
   pct: number;
 }
 

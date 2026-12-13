@@ -18,7 +18,7 @@ export async function POST(req: Request) {
 
     if (sizeBytes <= 0 || sizeBytes > MULTIPART_THRESHOLD_BYTES) {
       return NextResponse.json(
-        { error: 'Valid sizeBytes up to 16 MiB is required.' },
+        { error: 'Valid sizeBytes up to 8 MiB is required.' },
         { status: 400 }
       );
     }

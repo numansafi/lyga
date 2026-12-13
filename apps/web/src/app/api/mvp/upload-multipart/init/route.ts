@@ -17,7 +17,7 @@ import {
   reserveUploadQuota,
 } from '@/lib/mvp/workspace-store';
 
-const INITIAL_URL_BATCH = 10;
+const INITIAL_URL_BATCH = 50;
 
 export async function POST(req: Request) {
   return withWorkspaceSession(
