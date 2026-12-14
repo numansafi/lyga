@@ -10,10 +10,17 @@ import { importWorkspaceKey } from '@/lib/mvp/crypto';
 import {
   detectDeviceName,
   getOrCreateBrowserInstanceId,
+  getStoredBrowserInstanceId,
   getStoredDeviceId,
+  setStoredBrowserInstanceId,
   setStoredDeviceId,
 } from '@/lib/mvp/device-label';
-import { saveWorkspaceKey, setSharedDeviceMode } from '@/lib/mvp/key-store';
+import {
+  getDeviceIdentityBackup,
+  saveDeviceIdentityBackup,
+  saveWorkspaceKey,
+  setSharedDeviceMode,
+} from '@/lib/mvp/key-store';
 import styles from './Pair.module.css';
 
 export default function PairPage() {
@@ -59,8 +66,22 @@ export default function PairPage() {
         }
 
         const label = detectDeviceName();
-        const clientId = getOrCreateBrowserInstanceId();
-        const knownDeviceId = getStoredDeviceId();
+        let knownDeviceId = getStoredDeviceId();
+        let clientId = getStoredBrowserInstanceId();
+        if (!knownDeviceId || !clientId) {
+          const backup = await getDeviceIdentityBackup();
+          if (!knownDeviceId && backup.deviceId) {
+            knownDeviceId = backup.deviceId;
+            setStoredDeviceId(backup.deviceId);
+          }
+          if (!clientId && backup.browserInstanceId) {
+            clientId = backup.browserInstanceId;
+            setStoredBrowserInstanceId(backup.browserInstanceId);
+          }
+        }
+        if (!clientId) {
+          clientId = getOrCreateBrowserInstanceId();
+        }
 
         const res = await fetch('/api/mvp/pair', {
           method: 'POST',
@@ -82,11 +103,14 @@ export default function PairPage() {
         }
 
         const data = (await res.json()) as { workspaceId: string; deviceId?: string };
+        setSharedDeviceMode(false);
         if (data.deviceId) {
           setStoredDeviceId(data.deviceId);
         }
-        setSharedDeviceMode(false);
-        await saveWorkspaceKey(data.workspaceId, wmk);
+        await Promise.all([
+          saveWorkspaceKey(data.workspaceId, wmk),
+          saveDeviceIdentityBackup(data.deviceId ?? knownDeviceId, clientId),
+        ]);
         try {
           window.sessionStorage.setItem('lyga:notify-peer-paired', data.workspaceId);
         } catch {

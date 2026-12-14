@@ -116,6 +116,7 @@ describe('workspace-snapshot', () => {
     );
     assert.equal(ready.status, 'ready');
     if (ready.status === 'ready') {
+      assert.equal(ready.clientInstanceId, 'client-snap-1');
       assert.equal(ready.payload.workspace.id, workspace.id);
       assert.equal(ready.payload.deviceId, device.id);
       assert.equal(ready.payload.userEmail, 'snap@lyga.app');

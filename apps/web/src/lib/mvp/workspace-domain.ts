@@ -81,11 +81,11 @@ export function normalizeClientIds(raw?: string | readonly string[]): string[] {
 
 export function findMatchingDevice(
   devices: readonly DeviceRecord[],
-  reuseId: string | undefined,
+  reuseId: string | readonly string[] | undefined,
   clientIds: readonly string[]
 ): DeviceRecord | undefined {
-  if (reuseId) {
-    const byId = devices.find((d) => d.id === reuseId);
+  for (const candidateId of normalizeClientIds(reuseId)) {
+    const byId = devices.find((d) => d.id === candidateId);
     if (byId) return byId;
   }
   for (const cid of clientIds) {
@@ -103,11 +103,11 @@ export function findMatchingDevice(
 export function resolveMatchedDeviceClientIdUpdate(
   matched: DeviceRecord,
   devices: readonly DeviceRecord[],
-  reuseId: string | undefined,
+  reuseId: string | readonly string[] | undefined,
   clientId: string | undefined
 ): string | undefined {
   if (!clientId || matched.client_instance_id === clientId) return undefined;
-  const matchedByReuseId = Boolean(reuseId && matched.id === reuseId);
+  const matchedByReuseId = normalizeClientIds(reuseId).includes(matched.id);
   if (matched.client_instance_id && !matchedByReuseId) return undefined;
   if (devices.some((d) => d.id !== matched.id && d.client_instance_id === clientId)) {
     return undefined;

@@ -10,6 +10,7 @@ import {
   type SetStateAction,
 } from 'react';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { getAppOrigin } from '@/lib/hosts';
 import type { FeedItemRecord, WorkspaceRecord } from '@/lib/mvp/constants';
 import {
   buildItemFieldAad,
@@ -22,12 +23,14 @@ import {
 import {
   buildDeviceAttachParams,
   detectDeviceName,
+  getOrCreateBrowserInstanceId,
   setStoredDeviceId,
 } from '@/lib/mvp/device-label';
 import type { DecryptedFeedItem } from '@/lib/mvp/feed-selectors';
 import {
   clearSharedDeviceSessionState,
   getWorkspaceKey,
+  saveDeviceIdentityBackup,
   saveWorkspaceKey,
   setSharedDeviceMode,
 } from '@/lib/mvp/key-store';
@@ -205,6 +208,9 @@ export function useWorkspaceSync({
         if (typeof data.isSharedDevice === 'boolean') {
           setSharedDeviceMode(data.isSharedDevice);
         }
+        if (!data.isSharedDevice) {
+          void saveDeviceIdentityBackup(data.deviceId, getOrCreateBrowserInstanceId());
+        }
 
         let wmk = await getWorkspaceKey(data.workspace.id);
         if (!wmk) {
@@ -244,7 +250,8 @@ export function useWorkspaceSync({
         setCryptoKey(imported);
         setHkdfKey(importedHkdf);
 
-        const url = `${window.location.origin}/pair?code=${encodeURIComponent(data.workspace.pair_code)}#wmk=${wmk}`;
+        const pairOrigin = getAppOrigin(window.location.host, window.location.protocol);
+        const url = `${pairOrigin}/pair?code=${encodeURIComponent(data.workspace.pair_code)}#wmk=${wmk}`;
         setPairUrl(url);
 
         const decrypted = await decryptItems(data.items, imported);
