@@ -402,6 +402,9 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   const trayRef = useRef<HTMLDivElement | null>(null);
   const foregroundRef = useRef<HTMLDivElement | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTriggeredRef = useRef(false);
   const touchState = useRef<{
     startX: number;
     startY: number;
@@ -451,14 +454,24 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
       setMeasuredTrayWidth(0);
       syncRestStyles(false);
       touchState.current.lock = null;
+      longPressTriggeredRef.current = false;
     }
   }, [isSwiped]);
 
   useEffect(() => {
     return () => {
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+      if (longPressResetTimerRef.current) clearTimeout(longPressResetTimerRef.current);
     };
   }, []);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
 
   const triggerActionWithFlash = (
     action: 'pin' | 'share' | 'save' | 'copy' | 'edit' | 'delete',
@@ -476,11 +489,19 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   };
 
   const handleTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
-    if (e.touches.length !== 1) return;
+    if (e.touches.length !== 1) {
+      clearLongPress();
+      return;
+    }
     syncRestStyles(isSwiped);
     const touch = e.touches[0];
     const trayWidth = getTrayWidth();
     const baseOffset = isSwiped ? (isSelf ? -trayWidth : trayWidth) : 0;
+    if (longPressResetTimerRef.current) {
+      clearTimeout(longPressResetTimerRef.current);
+      longPressResetTimerRef.current = null;
+    }
+    longPressTriggeredRef.current = false;
     touchState.current = {
       startX: touch.clientX,
       startY: touch.clientY,
@@ -489,10 +510,20 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
       currentOffset: baseOffset,
       didVibrate: isSwiped,
     };
+    clearLongPress();
+    longPressTimerRef.current = setTimeout(() => {
+      longPressTimerRef.current = null;
+      if (touchState.current.lock !== null) return;
+      longPressTriggeredRef.current = true;
+      if (typeof navigator !== 'undefined') navigator.vibrate?.(10);
+      setSelectedBubbleId((curr) => (curr === item.raw.id ? null : item.raw.id));
+    }, 450);
   };
 
   const handleTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (longPressTriggeredRef.current) return;
     if (e.touches.length !== 1) {
+      clearLongPress();
       syncRestStyles(isSwiped);
       touchState.current.lock = null;
       return;
@@ -504,6 +535,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
 
     if (st.lock === null) {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      clearLongPress();
       st.lock = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'h' : 'v';
     }
     if (st.lock !== 'h') return;
@@ -540,6 +572,7 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   };
 
   const handleTouchEnd = () => {
+    clearLongPress();
     const st = touchState.current;
     if (st.lock === 'h') {
       const trayWidth = getTrayWidth();
@@ -548,8 +581,14 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
         : st.currentOffset > trayWidth * 0.4;
       syncRestStyles(pastThreshold);
       setSelectedBubbleId(pastThreshold ? item.raw.id : null);
-    } else {
+    } else if (!longPressTriggeredRef.current) {
       syncRestStyles(isSwiped);
+    } else {
+      if (longPressResetTimerRef.current) clearTimeout(longPressResetTimerRef.current);
+      longPressResetTimerRef.current = setTimeout(() => {
+        longPressTriggeredRef.current = false;
+        longPressResetTimerRef.current = null;
+      }, 400);
     }
     st.lock = null;
   };
@@ -557,23 +596,6 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
   const activeTrayWidth = measuredTrayWidth || getTrayWidth();
   const snappedOffset = isSwiped ? (isSelf ? -activeTrayWidth : activeTrayWidth) : 0;
   const isTrayVisible = isSwiped;
-
-  const mobileMoreBtn = (
-    <button
-      type="button"
-      className={`${styles.mobileBubbleMoreBtn} ${
-        isSwiped ? styles.mobileBubbleMoreBtnActive : ''
-      }`}
-      aria-label="Show message actions"
-      aria-expanded={isSwiped}
-      onClick={(e) => {
-        e.stopPropagation();
-        setSelectedBubbleId((curr) => (curr === item.raw.id ? null : item.raw.id));
-      }}
-    >
-      <MoreHorizontal size={15} aria-hidden="true" />
-    </button>
-  );
 
   const hoverActions = (
     <div className={styles.bubbleHoverActions}>
@@ -829,7 +851,18 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
+          onContextMenu={(e) => {
+            if (longPressTriggeredRef.current) {
+              e.preventDefault();
+            }
+          }}
           onClickCapture={(e) => {
+            if (longPressTriggeredRef.current) {
+              longPressTriggeredRef.current = false;
+              e.preventDefault();
+              e.stopPropagation();
+              return;
+            }
             if (isSwiped) {
               e.preventDefault();
               e.stopPropagation();
@@ -839,7 +872,6 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
         >
           <div className={styles.bubbleCluster}>
             {isSelf && hoverActions}
-            {isSelf && mobileMoreBtn}
 
             <div
               className={`${isSelf ? styles.bubbleOut : `${styles.bubbleIn} ${peerClass}`} ${
@@ -1053,7 +1085,6 @@ const StreamBubbleRow = memo(function StreamBubbleRow({
                   );
                 })()}
             </div>
-            {!isSelf && mobileMoreBtn}
             {!isSelf && hoverActions}
           </div>
         </div>

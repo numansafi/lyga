@@ -4,10 +4,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   detectDeviceName,
   getOrCreateBrowserInstanceId,
+  getStoredBrowserInstanceId,
   getStoredDeviceId,
+  setStoredBrowserInstanceId,
   setStoredDeviceId,
 } from './device-label';
-import { saveWorkspaceKey, setSharedDeviceMode } from './key-store';
+import {
+  getDeviceIdentityBackup,
+  saveDeviceIdentityBackup,
+  saveWorkspaceKey,
+  setSharedDeviceMode,
+} from './key-store';
 import { createEphemeralQrKey, decryptWmkFromQr } from './qr-crypto';
 
 export function useQrLoginSession(opts: {
@@ -79,8 +86,22 @@ export function useQrLoginSession(opts: {
       inFlight = true;
       try {
         const label = encodeURIComponent(detectDeviceName());
-        const knownDeviceId = getStoredDeviceId();
-        const clientId = getOrCreateBrowserInstanceId();
+        let knownDeviceId = getStoredDeviceId();
+        let clientId = getStoredBrowserInstanceId();
+        if (!sharedDeviceRef.current && (!knownDeviceId || !clientId)) {
+          const backup = await getDeviceIdentityBackup();
+          if (!knownDeviceId && backup.deviceId) {
+            knownDeviceId = backup.deviceId;
+            setStoredDeviceId(backup.deviceId);
+          }
+          if (!clientId && backup.browserInstanceId) {
+            clientId = backup.browserInstanceId;
+            setStoredBrowserInstanceId(backup.browserInstanceId);
+          }
+        }
+        if (!clientId) {
+          clientId = getOrCreateBrowserInstanceId();
+        }
         const deviceParam = knownDeviceId ? `&deviceId=${encodeURIComponent(knownDeviceId)}` : '';
         const clientParam = clientId ? `&clientId=${encodeURIComponent(clientId)}` : '';
         const sharedParam = `&sharedDevice=${sharedDeviceRef.current ? '1' : '0'}`;
@@ -118,6 +139,9 @@ export function useQrLoginSession(opts: {
             if (!active) return;
             if (data.deviceId) {
               setStoredDeviceId(data.deviceId);
+            }
+            if (!sharedDeviceRef.current) {
+              await saveDeviceIdentityBackup(data.deviceId ?? knownDeviceId, clientId);
             }
             onApprovedRef.current();
           } catch {

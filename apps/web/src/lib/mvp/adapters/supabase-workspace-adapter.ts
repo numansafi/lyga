@@ -488,13 +488,13 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
   async pairDeviceByCode(
     pairCode: string,
     deviceLabel: string,
-    existingDeviceId?: string,
+    existingDeviceId?: string | readonly string[],
     clientInstanceId?: string | readonly string[]
   ): Promise<PairDeviceResult> {
     const code = pairCode.trim().toUpperCase();
     const now = new Date().toISOString();
     const label = deviceLabel.slice(0, 40) || 'Phone Browser';
-    const reuseId = existingDeviceId?.trim();
+    const reuseIds = normalizeClientIds(existingDeviceId);
     const clientIds = normalizeClientIds(clientInstanceId);
     const clientId = clientIds[0];
 
@@ -515,10 +515,10 @@ export class SupabaseWorkspaceAdapter implements WorkspaceRepository {
     if (devsErr) throw new Error(`Supabase pair device list error: ${devsErr.message}`);
     const devList = (devsData ?? []) as DeviceRecord[];
 
-    const existing = findMatchingDevice(devList, reuseId, clientIds);
+    const existing = findMatchingDevice(devList, reuseIds, clientIds);
     if (existing) {
       const updates: Record<string, unknown> = { last_seen_at: now };
-      const nextClientId = resolveMatchedDeviceClientIdUpdate(existing, devList, reuseId, clientId);
+      const nextClientId = resolveMatchedDeviceClientIdUpdate(existing, devList, reuseIds, clientId);
       if (nextClientId) {
         updates.client_instance_id = nextClientId;
       }

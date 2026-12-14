@@ -147,6 +147,8 @@ export async function deleteWorkspaceKey(workspaceId: string): Promise<void> {
 }
 
 const DROP_KEY_PREFIX = 'drop:';
+const META_DEVICE_ID_KEY = 'meta:device_id';
+const META_BROWSER_ID_KEY = 'meta:browser_id';
 
 export async function saveLocalDropKey(token: string, keyBase64Url: string): Promise<void> {
   return saveWorkspaceKey(`${DROP_KEY_PREFIX}${token}`, keyBase64Url);
@@ -158,6 +160,37 @@ export async function getLocalDropKey(token: string): Promise<string | null> {
 
 export async function deleteLocalDropKey(token: string): Promise<void> {
   return deleteWorkspaceKey(`${DROP_KEY_PREFIX}${token}`);
+}
+
+/**
+ * Mirror device & browser identity into IndexedDB (same store as E2EE keys)
+ * so Safari `localStorage` eviction doesn't create duplicate devices on re-pair.
+ */
+export async function saveDeviceIdentityBackup(
+  deviceId?: string | null,
+  browserInstanceId?: string | null
+): Promise<void> {
+  if (isSharedDeviceMode()) return;
+  const tasks: Promise<void>[] = [];
+  const cleanDeviceId = deviceId?.trim();
+  const cleanBrowserId = browserInstanceId?.trim();
+  if (cleanDeviceId) tasks.push(saveWorkspaceKey(META_DEVICE_ID_KEY, cleanDeviceId));
+  if (cleanBrowserId) tasks.push(saveWorkspaceKey(META_BROWSER_ID_KEY, cleanBrowserId));
+  if (tasks.length > 0) await Promise.all(tasks);
+}
+
+export async function getDeviceIdentityBackup(): Promise<{
+  deviceId: string | null;
+  browserInstanceId: string | null;
+}> {
+  if (isSharedDeviceMode()) {
+    return { deviceId: null, browserInstanceId: null };
+  }
+  const [deviceId, browserInstanceId] = await Promise.all([
+    getWorkspaceKey(META_DEVICE_ID_KEY),
+    getWorkspaceKey(META_BROWSER_ID_KEY),
+  ]);
+  return { deviceId, browserInstanceId };
 }
 
 export async function clearSharedDeviceSessionState(): Promise<void> {
@@ -182,6 +215,10 @@ export async function clearSharedDeviceSessionState(): Promise<void> {
   for (const wsId of sessionWorkspaceIds) {
     await deleteWorkspaceKey(wsId);
   }
+  await Promise.all([
+    deleteWorkspaceKey(META_DEVICE_ID_KEY),
+    deleteWorkspaceKey(META_BROWSER_ID_KEY),
+  ]);
   memoryFallback.clear();
   setSharedDeviceMode(false);
 

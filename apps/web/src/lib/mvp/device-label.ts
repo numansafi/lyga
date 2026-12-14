@@ -56,16 +56,35 @@ export function clearDeviceIdentityStorage(): void {
   }
 }
 
+export function getStoredBrowserInstanceId(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    return sanitizeClientInstanceId(window.localStorage.getItem(BROWSER_INSTANCE_ID_KEY));
+  } catch {
+    return undefined;
+  }
+}
+
+export function setStoredBrowserInstanceId(clientId: string): void {
+  const clean = sanitizeClientInstanceId(clientId);
+  if (typeof window === 'undefined' || !clean) return;
+  try {
+    window.localStorage.setItem(BROWSER_INSTANCE_ID_KEY, clean);
+  } catch {
+    // ignore storage restriction
+  }
+}
+
 export function getOrCreateBrowserInstanceId(): string | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
-    const existing = sanitizeClientInstanceId(window.localStorage.getItem('lyga_browser_id'));
+    const existing = sanitizeClientInstanceId(window.localStorage.getItem(BROWSER_INSTANCE_ID_KEY));
     if (existing) return existing;
     const created =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `br_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
-    window.localStorage.setItem('lyga_browser_id', created);
+    window.localStorage.setItem(BROWSER_INSTANCE_ID_KEY, created);
     return created;
   } catch {
     return undefined;

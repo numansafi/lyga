@@ -1246,34 +1246,7 @@
   color: #fecaca;
 }
 
-.mobileBubbleMoreBtn {
-  display: none;
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: rgba(204, 251, 241, 0.48);
-  min-width: 36px;
-  min-height: 44px;
-  padding: 0 6px;
-  border-radius: 10px;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out);
-}
-
-.mobileBubbleMoreBtnActive {
-  color: #5eead4;
-  background: rgba(94, 234, 212, 0.12);
-}
-
-.mobileBubbleMoreBtn:focus-visible {
-  outline: 2px solid #5eead4;
-  outline-offset: 2px;
-}
-
-@media (hover: none), (max-width: 920px) {
+@media (hover: none) {
   .swipeViewport {
     overflow: hidden;
   }
@@ -1281,14 +1254,11 @@
   .swipeForeground {
     transform: translate3d(0, 0, 0);
     will-change: transform;
+    -webkit-touch-callout: none;
   }
 
   .bubbleHoverActions {
     display: none;
-  }
-
-  .mobileBubbleMoreBtn {
-    display: inline-flex;
   }
 
   .swipeTray {
@@ -3579,7 +3549,7 @@
 
   .bubbleCluster {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 4px;
     max-width: 86%;
@@ -3600,7 +3570,7 @@
     justify-content: flex-start;
   }
 
-  .msgRow:not(.msgSelected):not(:has(:focus-visible)):not(:has([aria-expanded="true"])) .bubbleHoverActions {
+  .msgRow:not(:hover):not(.msgSelected):not(:has(:focus-visible)):not(:has([aria-expanded="true"])) .bubbleHoverActions {
     display: none;
   }
 
@@ -10215,19 +10185,6 @@
 
 :global([data-workspace-theme='light']) .swipeTrayBtn {
   color: var(--light-ws-text-soft);
-}
-
-:global([data-workspace-theme='light']) .mobileBubbleMoreBtn {
-  color: var(--light-ws-text-muted);
-}
-
-:global([data-workspace-theme='light']) .mobileBubbleMoreBtnActive {
-  color: var(--light-ws-spruce);
-  background: var(--light-ws-spruce-tint);
-}
-
-:global([data-workspace-theme='light']) .mobileBubbleMoreBtn:focus-visible {
-  outline-color: var(--light-ws-spruce);
 }
 
 :global([data-workspace-theme='light']) .swipeTrayBtn:active {

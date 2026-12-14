@@ -768,6 +768,19 @@ describe('mvp session & workspace-store', () => {
     if (!guarded.ok) return;
     assert.equal(guarded.device.id, first.deviceId);
     assert.equal(guarded.device.client_instance_id, 'fresh_client_id_0003');
+
+    // Passing multiple candidate deviceIds (e.g. session cookie from another workspace + localStorage deviceId)
+    // still reuses the matching device in the target workspace instead of creating a duplicate
+    const multiCandidate = await pairDeviceByCode(
+      first.workspace.pair_code,
+      'iPhone · Safari',
+      ['foreign-workspace-device-id', second.deviceId],
+      'brand_new_client_id_0004'
+    );
+    assert.equal(multiCandidate.ok, true);
+    if (!multiCandidate.ok) return;
+    assert.equal(multiCandidate.device.id, second.deviceId);
+    assert.equal(multiCandidate.device.client_instance_id, 'brand_new_client_id_0004');
   });
 
   it('allows allowLastDevice removal only on account-backed workspaces so shared sign-out leaves no duplicate', async () => {

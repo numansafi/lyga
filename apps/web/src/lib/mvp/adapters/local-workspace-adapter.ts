@@ -347,13 +347,13 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
   async pairDeviceByCode(
     pairCode: string,
     deviceLabel: string,
-    existingDeviceId?: string,
+    existingDeviceId?: string | readonly string[],
     clientInstanceId?: string | readonly string[]
   ): Promise<PairDeviceResult> {
     const code = pairCode.trim().toUpperCase();
     const now = new Date().toISOString();
     const label = deviceLabel.slice(0, 40) || 'Phone Browser';
-    const reuseId = existingDeviceId?.trim();
+    const reuseIds = normalizeClientIds(existingDeviceId);
     const clientIds = normalizeClientIds(clientInstanceId);
     const clientId = clientIds[0];
 
@@ -363,14 +363,14 @@ export class LocalJsonWorkspaceAdapter implements WorkspaceRepository {
       if (!workspace) return { ok: false, reason: 'not_found' };
 
       const existingDevices = data.devices.filter((d) => d.workspace_id === workspace.id);
-      const existing = findMatchingDevice(existingDevices, reuseId, clientIds);
+      const existing = findMatchingDevice(existingDevices, reuseIds, clientIds);
 
       if (existing) {
         existing.last_seen_at = now;
         const nextClientId = resolveMatchedDeviceClientIdUpdate(
           existing,
           existingDevices,
-          reuseId,
+          reuseIds,
           clientId
         );
         if (nextClientId) {
