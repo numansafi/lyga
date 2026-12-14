@@ -139,7 +139,7 @@ export interface WorkspaceRepository {
   pairDeviceByCode(
     pairCode: string,
     deviceLabel: string,
-    existingDeviceId?: string,
+    existingDeviceId?: string | readonly string[],
     clientInstanceId?: string | readonly string[]
   ): Promise<PairDeviceResult>;
   addFeedItem(input: AddFeedItemInput): Promise<AddFeedItemResult>;

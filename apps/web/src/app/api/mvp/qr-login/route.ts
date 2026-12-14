@@ -10,6 +10,7 @@ import {
   SHARED_DEVICE_COOKIE_NAME,
 } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
+import { decodeSessionToken, SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import {
   createQrLoginChallenge,
   pollQrLoginChallenge,
@@ -53,6 +54,10 @@ export async function GET(req: Request) {
     }
 
     const cookieStore = await cookies();
+    const existingSession = decodeSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+    const candidateDeviceIds = [existingSession?.deviceId, deviceId].filter(
+      (id): id is string => Boolean(id)
+    );
     const { candidateIds, assignedClientId } = resolveClientInstanceIds(
       cookieStore.get(CLIENT_ID_COOKIE_NAME)?.value,
       url.searchParams.get('clientId')
@@ -61,7 +66,7 @@ export async function GET(req: Request) {
     const paired = await pairDeviceByCode(
       state.pairCode,
       label,
-      deviceId,
+      candidateDeviceIds,
       candidateIds.length > 0 ? candidateIds : [assignedClientId]
     );
     if (!paired.ok) {

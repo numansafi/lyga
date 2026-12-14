@@ -17,7 +17,7 @@ export interface InitialWorkspacePayload {
 }
 
 export type WorkspaceSnapshotResult =
-  | { status: 'ready'; payload: InitialWorkspacePayload }
+  | { status: 'ready'; payload: InitialWorkspacePayload; clientInstanceId?: string | null }
   | { status: 'unauthenticated' }
   | { status: 'needs_attach' }
   | { status: 'disconnected' };
@@ -86,8 +86,10 @@ export async function loadSessionWorkspaceSnapshot(
         }
       }
       const isSharedDevice = cookieReader.get(SHARED_DEVICE_COOKIE_NAME)?.value === '1';
+      const activeDevice = state.devices.find((d) => d.id === session.deviceId);
       return {
         status: 'ready',
+        clientInstanceId: activeDevice?.client_instance_id ?? null,
         payload: {
           workspace: sanitizeWorkspace(state.workspace),
           devices: sanitizeDevices(state.devices),

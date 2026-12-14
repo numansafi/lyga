@@ -11,7 +11,10 @@ import {
   withWorkspaceSession,
 } from '@/lib/mvp/api-context';
 import { AUTH_COOKIE_NAME, decodeAuthToken } from '@/lib/mvp/auth';
-import { detectDeviceNameFromUserAgent } from '@/lib/mvp/device-label';
+import {
+  detectDeviceNameFromUserAgent,
+  sanitizeClientInstanceId,
+} from '@/lib/mvp/device-label';
 import { SESSION_COOKIE_NAME } from '@/lib/mvp/session';
 import {
   loadSessionWorkspaceSnapshot,
@@ -47,15 +50,23 @@ export async function GET(req: Request) {
         hash.update(`|${it.id}:${it.kind}:${it.encrypted_meta}:${it.encrypted_body ?? ''}`);
       }
       const etag = `W/"${hash.digest('hex').slice(0, 16)}"`;
-      if (req.headers.get('if-none-match') === etag) {
+      const backfillClientId = sanitizeClientInstanceId(snapshot.clientInstanceId);
+      const needsClientIdCookie = Boolean(
+        backfillClientId && !sanitizeClientInstanceId(cookieStore.get(CLIENT_ID_COOKIE_NAME)?.value)
+      );
+      if (!needsClientIdCookie && req.headers.get('if-none-match') === etag) {
         return new NextResponse(null, {
           status: 304,
           headers: { ETag: etag, 'Cache-Control': 'private, no-cache' },
         });
       }
-      return NextResponse.json(payload, {
+      const res = NextResponse.json(payload, {
         headers: { ETag: etag, 'Cache-Control': 'private, no-cache' },
       });
+      if (needsClientIdCookie && backfillClientId) {
+        setClientIdCookie(res, backfillClientId, Boolean(payload.isSharedDevice));
+      }
+      return res;
     }
 
     if (snapshot.status === 'disconnected') {

@@ -101,7 +101,7 @@ export async function getWorkspaceQuotaSummary(
 export async function pairDeviceByCode(
   pairCode: string,
   deviceLabel = 'Phone Browser',
-  existingDeviceId?: string,
+  existingDeviceId?: string | readonly string[],
   clientInstanceId?: string | readonly string[]
 ): Promise<PairDeviceResult> {
   return getWorkspaceRepository().pairDeviceByCode(

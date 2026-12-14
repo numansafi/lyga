@@ -523,8 +523,7 @@
   gap: 0 !important;
 }
 
-.phoneViewport [class*='bubbleHoverActions'],
-.phoneViewport [class*='mobileBubbleMoreBtn'] {
+.phoneViewport [class*='bubbleHoverActions'] {
   display: none !important;
 }
 
@@ -849,10 +848,6 @@
 
   .browserViewport [class*='chatSubEncryptedText'] {
     display: inline !important;
-  }
-
-  .browserViewport [class*='mobileBubbleMoreBtn'] {
-    display: none !important;
   }
 
   .browserViewport [class*='groupTableColsFile'],

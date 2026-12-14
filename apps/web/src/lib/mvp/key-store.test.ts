@@ -4,9 +4,11 @@ import {
   clearSharedDeviceSessionState,
   deleteLocalDropKey,
   deleteWorkspaceKey,
+  getDeviceIdentityBackup,
   getLocalDropKey,
   getWorkspaceKey,
   isSharedDeviceMode,
+  saveDeviceIdentityBackup,
   saveLocalDropKey,
   saveWorkspaceKey,
   setSharedDeviceMode,
@@ -34,6 +36,29 @@ describe('mvp key-store memory fallback', () => {
     assert.equal(await getWorkspaceKey('token_1234567890abcdef'), 'wmk-ws-key');
 
     await deleteWorkspaceKey('token_1234567890abcdef');
+  });
+
+  it('mirrors device identity in personal mode, bypasses in shared mode, and wipes on clearSharedDeviceSessionState()', async () => {
+    setSharedDeviceMode(false);
+    await saveDeviceIdentityBackup('dev-backup-1', 'browser_backup_id_1234');
+    assert.deepEqual(await getDeviceIdentityBackup(), {
+      deviceId: 'dev-backup-1',
+      browserInstanceId: 'browser_backup_id_1234',
+    });
+
+    setSharedDeviceMode(true);
+    assert.deepEqual(await getDeviceIdentityBackup(), {
+      deviceId: null,
+      browserInstanceId: null,
+    });
+    await saveDeviceIdentityBackup('dev-shared-ignored', 'browser_shared_ignored');
+
+    await clearSharedDeviceSessionState();
+    assert.equal(isSharedDeviceMode(), false);
+    assert.deepEqual(await getDeviceIdentityBackup(), {
+      deviceId: null,
+      browserInstanceId: null,
+    });
   });
 
   it('keeps keys out of persistent storage and uses sessionStorage in shared-device mode', async () => {
